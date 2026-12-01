@@ -1,10 +1,11 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Main.Views;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
 using ORT一键报告.Services.Sim44;
 using System;
+using System.Linq;
 using System.Windows;
 
 namespace ORT一键报告.Plans.Views
@@ -101,6 +102,34 @@ namespace ORT一键报告.Plans.Views
             finally
             {
                 btn_probe.IsEnabled = true;
+            }
+        }
+
+        /// <summary>
+        /// 探测数据源：用本机保存的账号密码，逐个 tnsnames 别名试登录并查一次 SIM621，
+        /// 看是「账号没权限」还是「连错了库」（老程式的 BDE 别名可能指向别的库）。
+        /// </summary>
+        private void Btn_ProbeSources_Click(object sender, RoutedEventArgs e)
+        {
+            btn_probeSources.IsEnabled = false;
+            txt_probe.Text = LanguageService.Get("Sim44_Settings_ProbeSourcesRunning");
+            try
+            {
+                System.Collections.Generic.List<Services.Sim44.Sim44SourceProbe> probes =
+                    _service.ProbeDataSources();
+                txt_probe.Text = probes.Count == 0
+                    ? LanguageService.Get("Sim44_Settings_ProbeEmpty")
+                    : string.Join(Environment.NewLine, probes.Select(probe => probe.Display));
+                _logger.Info("数据源探测：" + txt_probe.Text.Replace(Environment.NewLine, "；"));
+            }
+            catch (Exception ex)
+            {
+                txt_probe.Text = ex.Message;
+                _logger.Warn("数据源探测失败：" + ex.Message);
+            }
+            finally
+            {
+                btn_probeSources.IsEnabled = true;
             }
         }
 

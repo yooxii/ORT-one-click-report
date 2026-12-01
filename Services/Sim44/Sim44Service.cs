@@ -473,6 +473,72 @@ namespace ORT一键报告.Services.Sim44
             return _client.Probe();
         }
 
+        /// <summary>老程式可能用到的几个数据源（tnsnames 别名），逐个试「能不能看到 SIM621」</summary>
+        public static readonly string[] DefaultSourceCandidates =
+        [
+            "NT_BSFC.WORLD",        // BDE 别名 BSFC 指向的库（192.168.125.33）
+            "NT_BSFC_old.WORLD",    // 旧的 BSFC（192.168.125.13）
+            "AIX_BSFC2.WORLD",      // BSFC2（192.168.125.28）
+            "NT_BSFCE.WORLD"        // BSFCE（192.168.125.37）
+        ];
+
+        /// <summary>
+        /// 用本机保存的账号密码，逐个数据源试登录并查一次 SIM621，看哪个库能看到 ORT 表。
+        /// 用来排查「登录成功但访问不到 SIM621」到底是账号没权限，还是连错了库。
+        /// 每个数据源只试一次，避免反复错密码把账号锁掉。
+        /// </summary>
+        public System.Collections.Generic.List<Sim44SourceProbe> ProbeDataSources(
+            System.Collections.Generic.IReadOnlyList<string> aliases = null)
+        {
+            Sim44Credential credential = Sim44CredentialStore.Read();
+            if (credential == null || string.IsNullOrWhiteSpace(credential.Username))
+            {
+                throw new Sim44Exception("nocred", "本机还没有保存 MES 账号密码，请先在登录框登录一次并勾选「记住密码」");
+            }
+            string password = Sim44CredentialStore.DecryptPassword(credential.PasswordEnc);
+            if (string.IsNullOrEmpty(password))
+            {
+                throw new Sim44Exception("nocred", "本机保存的密码解不出来，请重新登录一次");
+            }
+
+            System.Collections.Generic.IReadOnlyList<string> list =
+                aliases == null || aliases.Count == 0 ? DefaultSourceCandidates : aliases;
+            var probes = new System.Collections.Generic.List<Sim44SourceProbe>();
+            foreach (string alias in list)
+            {
+                var probe = new Sim44SourceProbe { Alias = alias };
+                try
+                {
+                    using var client = new Sim44BridgeClient();
+                    _ = client.Login(credential.Username, password, alias, "SIM44", 20000);
+                    probe.LoginOk = true;
+                    try
+                    {
+                        // 登录成功后再看 SIM621 在不在：查 1 条就能判断（看不到表会抛 notable）
+                        _ = client.OrtQuery("", "", "", "", "", "", 1, 20000);
+                        probe.CanSeeOrt = true;
+                        probe.Message = "可以访问 SIM621";
+                    }
+                    catch (Sim44Exception ex)
+                    {
+                        probe.Message = "登录成功，但看不到 SIM621：" + ex.Message;
+                    }
+                }
+                catch (Sim44Exception ex)
+                {
+                    probe.Message = "登录失败：" + ex.Message;
+                }
+                catch (Exception ex)
+                {
+                    probe.Message = "探测失败：" + ex.Message;
+                }
+                probes.Add(probe);
+                _logger.Info($"数据源探测 {alias}：{(probe.LoginOk ? "登录成功" : "登录失败")}"
+                             + $"／{(probe.CanSeeOrt ? "可见 SIM621" : "看不到 SIM621")}｜{probe.Message}");
+            }
+            return probes;
+        }
+
         /// <summary>
         /// 改数据库密码：成功后会同步更新本机保存的密码与「上次改密日期」（90 天重新计时）。
         /// </summary>
@@ -582,5 +648,30 @@ namespace ORT一键报告.Services.Sim44
 
         /// <summary>界面上识别这一行的简短标签</summary>
         public string Summary => MoNo + " / " + (string.IsNullOrEmpty(LineName) ? LineNo : LineName) + " / " + StartDate;
+    }
+
+    /// <summary>
+    /// 一次「数据源探测」的结果：这个 tnsnames 别名能不能登录、能不能看到 SIM621。
+    /// 用来判断「登录成功却访问不到 SIM621」是账号没权限、还是连错了库。
+    /// </summary>
+    public sealed class Sim44SourceProbe
+    {
+        /// <summary>数据源（tnsnames 别名）</summary>
+        public string Alias { get; set; } = "";
+
+        /// <summary>账号密码能不能登录这个库</summary>
+        public bool LoginOk { get; set; }
+
+        /// <summary>登录成功且 SIM621 可见</summary>
+        public bool CanSeeOrt { get; set; }
+
+        /// <summary>结论说明（失败原因或 MES 原话）</summary>
+        public string Message { get; set; } = "";
+
+        /// <summary>一行显示文本</summary>
+        public string Display => (CanSeeOrt ? "✔ " : "✘ ") + Alias + "："
+                                 + (CanSeeOrt
+                                     ? "可以访问 SIM621"
+                                     : (LoginOk ? "登录成功但看不到 SIM621" : Message));
     }
 }

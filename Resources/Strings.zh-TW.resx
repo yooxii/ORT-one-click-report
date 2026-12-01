@@ -4411,23 +4411,23 @@
     <value>提示</value>
   </data>
   <data name="Ort_RegisterOnSave" xml:space="preserve">
-    <value>同時登記 MES 測試記錄（ORT）</value>
+    <value>登記 e-lab 測試記錄</value>
   </data>
   <data name="Ort_RegisterOnSaveHint" xml:space="preserve">
-    <value>勾選後，提交保存成功會按這一行自動在 MES（SIM621）建一條測試記錄；失敗不影響已保存的記錄。</value>
+    <value>勾選後，提交保存成功會按這一行自動在 e-lab（MES 的 SIM621）建一條測試記錄；失敗不影響已保存的記錄。</value>
   </data>
   <data name="Ort_Msg_LoginSkipped" xml:space="preserve">
-    <value>已保存；MES 測試記錄未登記（未登入 MES 資料庫）</value>
+    <value>已保存；e-lab 測試記錄未登記（未登入 MES 資料庫）</value>
   </data>
   <data name="Ort_Msg_RegisterSummary" xml:space="preserve">
-    <value>MES 測試記錄：成功 {0} 條，失敗 {1} 條</value>
+    <value>e-lab 測試記錄：成功 {0} 條，失敗 {1} 條</value>
   </data>
   <data name="Ort_Msg_RegisterFailedFormat" xml:space="preserve">
-    <value>以下 MES 測試記錄沒登記成功（主記錄已保存）：
+    <value>以下 e-lab 測試記錄沒登記成功（主記錄已保存）：
 {0}</value>
   </data>
   <data name="Ort_Msg_RegisterError" xml:space="preserve">
-    <value>MES 測試記錄登記異常（主記錄已保存）</value>
+    <value>e-lab 測試記錄登記異常（主記錄已保存）</value>
   </data>
   <data name="OrtUpload_Title" xml:space="preserve">
     <value>ORT 報告上傳</value>
@@ -4566,5 +4566,14 @@
   </data>
   <data name="OrtUpload_OpenFromCheck" xml:space="preserve">
     <value>上傳這條…</value>
+  </data>
+  <data name="Sim44_Settings_ProbeSources" xml:space="preserve">
+    <value>探測資料源</value>
+  </data>
+  <data name="Sim44_Settings_ProbeSourcesHint" xml:space="preserve">
+    <value>用本機保存的帳號密碼，逐個資料源試登入並查一次 SIM621，看是帳號沒權限還是連錯了庫（每個資料源只試一次，避免鎖帳號）</value>
+  </data>
+  <data name="Sim44_Settings_ProbeSourcesRunning" xml:space="preserve">
+    <value>正在逐個探測資料源（每個庫一次登入，可能要十幾秒）…</value>
   </data>
 </root>

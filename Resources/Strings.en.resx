@@ -5020,23 +5020,23 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Notice</value>
   </data>
   <data name="Ort_RegisterOnSave" xml:space="preserve">
-    <value>Also create the MES test record (ORT)</value>
+    <value>Create e-lab test record</value>
   </data>
   <data name="Ort_RegisterOnSaveHint" xml:space="preserve">
-    <value>When checked, saving also creates a test record in MES (SIM621); a failure does not affect the saved record.</value>
+    <value>When checked, saving also creates a test record in e-lab (MES SIM621); a failure does not affect the saved record.</value>
   </data>
   <data name="Ort_Msg_LoginSkipped" xml:space="preserve">
-    <value>Saved. The MES test record was not created (not signed in to MES).</value>
+    <value>Saved. The e-lab test record was not created (not signed in to MES).</value>
   </data>
   <data name="Ort_Msg_RegisterSummary" xml:space="preserve">
-    <value>MES test records: {0} created, {1} failed</value>
+    <value>e-lab test records: {0} created, {1} failed</value>
   </data>
   <data name="Ort_Msg_RegisterFailedFormat" xml:space="preserve">
-    <value>These MES test records were not created (the record itself is saved):
+    <value>These e-lab test records were not created (the record itself is saved):
 {0}</value>
   </data>
   <data name="Ort_Msg_RegisterError" xml:space="preserve">
-    <value>Error while creating the MES test record (the record itself is saved)</value>
+    <value>Error while creating the e-lab test record (the record itself is saved)</value>
   </data>
   <data name="OrtUpload_Title" xml:space="preserve">
     <value>ORT Report Upload</value>
@@ -5175,5 +5175,14 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   </data>
   <data name="OrtUpload_OpenFromCheck" xml:space="preserve">
     <value>Upload this…</value>
+  </data>
+  <data name="Sim44_Settings_ProbeSources" xml:space="preserve">
+    <value>Probe data sources</value>
+  </data>
+  <data name="Sim44_Settings_ProbeSourcesHint" xml:space="preserve">
+    <value>Sign in to each data source with the saved credential and try reading SIM621 once, to tell a permission problem from a wrong database (one attempt each, to avoid locking the account).</value>
+  </data>
+  <data name="Sim44_Settings_ProbeSourcesRunning" xml:space="preserve">
+    <value>Probing data sources one by one (one sign-in each, this may take a while)…</value>
   </data>
 </root>

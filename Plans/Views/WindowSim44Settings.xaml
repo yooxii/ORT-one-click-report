@@ -54,8 +54,13 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <Button x:Name="btn_probe" Content="{lex:Loc Sim44_Settings_Probe}" Padding="10,3"
-                    ToolTip="{lex:Loc Sim44_Settings_ProbeHint}" Click="Btn_Probe_Click"/>
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="btn_probe" Content="{lex:Loc Sim44_Settings_Probe}" Padding="10,3"
+                        ToolTip="{lex:Loc Sim44_Settings_ProbeHint}" Click="Btn_Probe_Click"/>
+                <Button x:Name="btn_probeSources" Content="{lex:Loc Sim44_Settings_ProbeSources}" Padding="10,3"
+                        Margin="8,0,0,0" ToolTip="{lex:Loc Sim44_Settings_ProbeSourcesHint}"
+                        Click="Btn_ProbeSources_Click"/>
+            </StackPanel>
             <Button Grid.Column="2" Content="{lex:Loc Common_Save}" Width="90" Padding="0,3" Margin="0,0,0,0"
                     Click="Btn_Save_Click" IsDefault="True"/>
             <Button Grid.Column="3" Content="{lex:Loc Common_Close}" Width="90" Padding="0,3" Margin="10,0,0,0"
