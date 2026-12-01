@@ -27,6 +27,8 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <Label Content="{lex:Loc Sim44_Settings_DataSource}" VerticalContentAlignment="Center"/>
@@ -57,6 +59,11 @@
 
             <TextBlock Grid.Row="7" Grid.Column="1" Text="{lex:Loc Mes_Settings_BusinessHint}" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,0,0,0"/>
+
+            <!--月排程/准备领用：IVM540 与 IVM530_MP 在 BMRP2 库，旧程式连的就是 bmrp2 别名-->
+            <Label Grid.Row="8" Content="{lex:Loc Mes_Settings_ScheduleSource}" VerticalContentAlignment="Center"/>
+            <TextBox x:Name="txt_scheduleSource" Grid.Row="8" Grid.Column="1" Margin="4,3"
+                     VerticalContentAlignment="Center" ToolTip="{lex:Loc Mes_Settings_ScheduleSourceHint}"/>
         </Grid>
 
         <TextBlock x:Name="txt_probe" TextWrapping="Wrap" Margin="0,10,0,0"

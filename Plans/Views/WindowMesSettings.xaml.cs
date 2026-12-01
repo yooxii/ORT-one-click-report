@@ -34,6 +34,7 @@ namespace ORT一键报告.Plans.Views
             txt_dataSource.Text = settings.DataSource ?? "";
             txt_table.Text = settings.Table ?? "";
             txt_bridge.Text = settings.BridgePath ?? "";
+            txt_scheduleSource.Text = settings.ScheduleDataSource ?? "";
             MesCredential credential = MesCredentialStore.Read();
             txt_businessUser.Text = credential?.BusinessUser ?? "";
             // 密码框留空 = 不改已保存的密码（有保存过时，提示里会说明）
@@ -51,6 +52,7 @@ namespace ORT一键报告.Plans.Views
             string bridge = (txt_bridge.Text ?? "").Trim();
             string businessUser = (txt_businessUser.Text ?? "").Trim();
             string businessPassword = txt_businessPassword.Password ?? "";
+            string scheduleSource = (txt_scheduleSource.Text ?? "").Trim();
             if (string.IsNullOrEmpty(dataSource))
             {
                 MessageBoxEx.Show(this, LanguageService.Get("Sim44_Settings_MsgDataSourceRequired"),
@@ -71,6 +73,7 @@ namespace ORT一键报告.Plans.Views
                     s.DataSource = dataSource;
                     s.Table = table;
                     s.BridgePath = string.IsNullOrEmpty(bridge) ? null : bridge;
+                    s.ScheduleDataSource = string.IsNullOrEmpty(scheduleSource) ? null : scheduleSource;
                 });
                 // 作業（共用）賬號：密码框留空表示沿用已保存的密码
                 if (!string.IsNullOrEmpty(businessUser) || !string.IsNullOrEmpty(businessPassword))

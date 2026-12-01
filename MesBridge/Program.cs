@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data.OracleClient;
 using System.Globalization;
@@ -367,6 +367,25 @@ namespace MesBridge
                         BridgeProtocol.Str(request, "rowId"), BridgeProtocol.Str(request, "partNo"),
                         BridgeProtocol.Str(request, "product"), BridgeProtocol.Str(request, "updTime"));
                     Write(new Dictionary<string, object> { ["ok"] = true });
+                    return;
+                }
+
+                case "switchsource":
+                {
+                    // 不同旧程式连不同的库（SIM621/SIM44 在 BSFC，月排程/准备领用在 BMRP2），
+                    // 查询前按业务域切一次；用同一个账号密码重连，密码不离开本进程。
+                    if (repo == null || !repo.IsOpen)
+                    {
+                        WriteError("nologin", "尚未登录数据库");
+                        return;
+                    }
+                    repo.SwitchSource(BridgeProtocol.Str(request, "dataSource"));
+                    Write(new Dictionary<string, object>
+                    {
+                        ["ok"] = true,
+                        ["dataSource"] = repo.DataSource,
+                        ["user"] = repo.CurrentUser,
+                    });
                     return;
                 }
 

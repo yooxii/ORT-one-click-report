@@ -4588,4 +4588,10 @@
   <data name="Mes_Login_BusinessHint" xml:space="preserve">
     <value>用你自己的賬號登錄以驗證身份；查表請在「連接設置」裡配置作業（共用）賬號。</value>
   </data>
+  <data name="Mes_Settings_ScheduleSource" xml:space="preserve">
+    <value>月排程/準備領用資料源</value>
+  </data>
+  <data name="Mes_Settings_ScheduleSourceHint" xml:space="preserve">
+    <value>IVM540 / IVM530_MP 在 BMRP2 庫：舊程式連的就是 bmrp2 別名（AIX_BMRP2.world）。留空表示與上面的資料源相同。</value>
+  </data>
 </root>

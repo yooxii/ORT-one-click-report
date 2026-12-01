@@ -79,6 +79,9 @@ namespace ORT一键报告.Services.Mes
                         PasswordEnc = string.IsNullOrEmpty(plainPassword) ? existing?.PasswordEnc : Encrypt(plainPassword),
                         LastChangedAt = lastChangedAt ?? existing?.LastChangedAt,
                         LastLoginAt = lastLoginAt ?? existing?.LastLoginAt,
+                        // 作业（共用）账号与个人账号存在同一个文件里，保存个人账号时要原样保留
+                        BusinessUser = existing?.BusinessUser,
+                        BusinessPasswordEnc = existing?.BusinessPasswordEnc,
                     };
                     WriteNoLock(cred);
                 }

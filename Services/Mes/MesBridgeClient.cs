@@ -1,4 +1,4 @@
-﻿using NLog;
+using NLog;
 using Newtonsoft.Json.Linq;
 using ORT一键报告.Models;
 using System;
@@ -34,6 +34,9 @@ namespace ORT一键报告.Services.Mes
 
         /// <summary>当前登录的数据库账号（未登录为空）</summary>
         public string CurrentUser { get; private set; }
+
+        /// <summary>当前连接的数据源（tnsnames 别名），切换平台/业务域时变化</summary>
+        public string CurrentSource { get; private set; } = "";
 
         /// <summary>桥接程序实际路径（找不到时为预期路径，用于报错提示）</summary>
         public string BridgePath => ResolveBridgePath();
@@ -254,6 +257,7 @@ namespace ORT一键报告.Services.Mes
             };
             JObject reply = Send(request, timeoutMs);
             CurrentUser = reply.Value<string>("user") ?? user;
+            CurrentSource = dataSource ?? "";
             LastLoginDiagnostics = reply["tables"] is JArray tables
                 ? string.Join("；", tables.Select(t => t.ToString()))
                 : "";
@@ -348,6 +352,22 @@ namespace ORT一键报告.Services.Mes
                 }
             }
             return lines;
+        }
+
+        /// <summary>
+        /// 切换到另一个数据源（同一个账号密码）：不同旧程式连不同的库
+        /// （SIM621/SIM44 在 BSFC，月排程/准备领用在 BMRP2）。需要已登录。
+        /// </summary>
+        public string SwitchSource(string dataSource, int timeoutMs = 30000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "switchsource",
+                ["dataSource"] = dataSource ?? "",
+            }, timeoutMs);
+            string actual = reply.Value<string>("dataSource") ?? dataSource ?? "";
+            CurrentSource = actual;
+            return actual;
         }
 
         /// <summary>OQC 测试记录主查询（托盘级汇总）</summary>

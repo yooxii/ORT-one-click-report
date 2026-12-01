@@ -45,9 +45,36 @@ namespace MesBridge
         /// <summary>解析结果（逻辑名 → 实际表名），登录后回传给主程序记录</summary>
         internal IReadOnlyDictionary<string, string> ResolvedTables => _resolved;
 
-        internal string DataSource { get; }
-
         internal string CurrentUser => _user;
+
+        /// <summary>最近一次登录用的密码（只留在内存里，用于按业务域切换数据源时重连，绝不出本进程）</summary>
+        private string _password = "";
+
+        /// <summary>当前连的数据源（可按业务域切换：SIM621 在 BSFC，月排程/准备领用在 BMRP2）</summary>
+        internal string DataSource { get; private set; }
+
+        /// <summary>
+        /// 换一个数据源重连（还是同一个账号密码）。旧程式按业务分别连 BSFC / BMRP2 / DACCT，
+        /// 我们的桥接只有一条连接，所以查询前按业务域切过去。
+        /// </summary>
+        internal void SwitchSource(string dataSource)
+        {
+            if (!IsOpen || string.IsNullOrEmpty(_user))
+            {
+                throw new BridgeException("nologin", "尚未登录数据库");
+            }
+            string target = string.IsNullOrWhiteSpace(dataSource) ? DefaultDataSource : dataSource.Trim();
+            if (string.Equals(target, DataSource, StringComparison.OrdinalIgnoreCase))
+            {
+                return;   // 已经在这个库上，什么都不用做
+            }
+            string user = _user;
+            string password = _password;
+            Close();
+            DataSource = target;
+            _resolved.Clear();          // 表名解析结果跟库相关，换库必须重新探测
+            _ = Open(user, password);
+        }
 
         internal bool IsOpen => _conn != null && _conn.State == ConnectionState.Open;
 
@@ -85,6 +112,7 @@ namespace MesBridge
         internal string Open(string user, string password)
         {
             Close();
+            _password = password ?? "";
             OracleConnectionStringBuilder builder = new OracleConnectionStringBuilder
             {
                 DataSource = DataSource,
@@ -568,8 +596,7 @@ namespace MesBridge
             return Convert.ToString(value).Trim();
         }
 
-        internal void Close()
-        {
+        internal void Close()        {
             try
             {
                 _conn?.Close();

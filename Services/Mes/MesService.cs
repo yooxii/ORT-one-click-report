@@ -506,7 +506,7 @@ namespace ORT一键报告.Services.Mes
         public System.Data.DataTable QuerySchedule(string dateFrom, string dateTo, string pcb, int limit = 500)
         {
             RequireLogin();
-            return ToTable(_client.QuerySchedule(dateFrom, dateTo, pcb, limit));
+            return RunOnSource(MesSettings.ScheduleDomain, () => ToTable(_client.QuerySchedule(dateFrom, dateTo, pcb, limit)));
         }
 
         /// <summary>准备领用单（IVM530_MP）查询</summary>
@@ -514,7 +514,43 @@ namespace ORT一键报告.Services.Mes
             string vchnoTo, string partFrom, string partTo, int limit = 500)
         {
             RequireLogin();
-            return ToTable(_client.QueryPrepareIssue(dateFrom, dateTo, user, vchnoFrom, vchnoTo, partFrom, partTo, limit));
+            return RunOnSource(MesSettings.ScheduleDomain,
+                () => ToTable(_client.QueryPrepareIssue(dateFrom, dateTo, user, vchnoFrom, vchnoTo, partFrom, partTo, limit)));
+        }
+
+        /// <summary>
+        /// 在指定业务域的库上跑一次查询：旧程式是各连各的库（月排程/准备领用在 BMRP2），
+        /// 跑完再切回默认库，避免影响后面的 SIM621/SIM44 查询。
+        /// </summary>
+        private T RunOnSource<T>(string domain, Func<T> action)
+        {
+            MesSettings settings = ReadSettings();
+            string target = settings.DataSourceFor(domain);
+            string current = _client.CurrentSource;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(target)
+                    && !string.Equals(target, current, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    _ = _client.SwitchSource(target);
+                }
+                return action();
+            }
+            finally
+            {
+                if (!string.IsNullOrWhiteSpace(current)
+                    && !string.Equals(current, settings.DataSource, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        _ = _client.SwitchSource(current);
+                    }
+                    catch (MesException ex)
+                    {
+                        _logger.Warn($"切回默认数据源失败：{ex.Message}");
+                    }
+                }
+            }
         }
 
         /// <summary>成品库存查询（按料号 + 入库日期区间）</summary>

@@ -5197,4 +5197,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="Mes_Login_BusinessHint" xml:space="preserve">
     <value>Sign in with your own account for identity; configure the shared account in Connection settings for table access.</value>
   </data>
+  <data name="Mes_Settings_ScheduleSource" xml:space="preserve">
+    <value>Schedule data source</value>
+  </data>
+  <data name="Mes_Settings_ScheduleSourceHint" xml:space="preserve">
+    <value>IVM540 / IVM530_MP live in the BMRP2 database — the legacy programs connect via the bmrp2 alias (AIX_BMRP2.world). Leave blank to use the data source above.</value>
+  </data>
 </root>

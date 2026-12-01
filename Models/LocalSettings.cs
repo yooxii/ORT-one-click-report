@@ -69,8 +69,31 @@ namespace ORT一键报告.Models
     /// </summary>
     public class MesSettings
     {
+        /// <summary>业务域：默认库（SIM44 / SIM621 / OQC / 库存都在这）</summary>
+        public const string BaseDomain = "base";
+
+        /// <summary>业务域：月排程 / 准备领用（IVM540 / IVM530_MP 在 BMRP2）</summary>
+        public const string ScheduleDomain = "schedule";
+
         /// <summary>Oracle 连接别名（tnsnames.ora 里的名字）</summary>
         public string DataSource { get; set; } = "NT_BSFC.WORLD";
+
+        /// <summary>
+        /// 月排程 / 准备领用用的数据源：这两张表（IVM540 / IVM530_MP）在 BMRP2 库，
+        /// 旧程式 C_IVI540_BL / C_IVR621_BL 的 BDE 别名就是 bmrp2 → AIX_BMRP2.world。
+        /// 留空表示和默认库一样。
+        /// </summary>
+        public string ScheduleDataSource { get; set; } = "AIX_BMRP2.world";
+
+        /// <summary>按业务域取数据源（空值回退到默认库）</summary>
+        public string DataSourceFor(string domain)
+        {
+            if (string.Equals(domain, ScheduleDomain, StringComparison.Ordinal))
+            {
+                return string.IsNullOrWhiteSpace(ScheduleDataSource) ? DataSource : ScheduleDataSource.Trim();
+            }
+            return DataSource;
+        }
 
         /// <summary>表名（可带 schema，默认 SIM44）</summary>
         public string Table { get; set; } = "SIM44";
