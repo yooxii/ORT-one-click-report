@@ -1,0 +1,299 @@
+C_SIM529.EXE —— ORT e-Lab 管理系統（報告上傳／查詢）
+================================================================
+逆向日期：2026-12-01    分析对象：C:\actelap\C_SIM529.EXE（1,030,144 B）
+配套登录器：C:\SAPLOGIN.EXE（23,552 B）
+
+本文给后续「在本项目里直接对接 ORT 报告上传」用：先记清原程式的登录链路、
+两张界面的取数/写库语句、上传文件放到哪，再谈怎么用桥接把它换掉。
+
+
+一、程式指纹
+----------------------------------------------------------------
+  PE       x86 (0x14C) / GUI 子系统 / Delphi 5 (Borland VCL，Vcl50.bpl)
+  章节     CODE 820,736 B、DATA 9,728 B、.rsrc 125,440 B
+  数据库   清一色 BDE（Idapi）+ Oracle 8.1.7，别名 database（= BSFC）
+  资源     15 个 DFM 窗体，全部是 VCL 标准单元里的类：
+             TMASTERFM / TFORM2 / TFORM3 / TFORM4 / TFORMQBE / TFORMSQL
+             TApiLoginDialog / TLoginDialog / TPasswordDialog
+             TSWQUERYFORM / TSWFORMCALENDAR / TSWMASKFORM / TFORMDBTOFILE …
+
+  主窗体标题（DFM）：「ORT e-Lab 管理系統」= 用户截图里的那个主界面。
+  TFORM2 标题：「Test Report」= 报告上传子窗口（用户截图二）。
+
+
+二、登录链路（用户说「用 SAPLOGIN.EXE 登录」）
+----------------------------------------------------------------
+C_SIM529 自己不弹标准 BDE 登录框，它读登录器写下的单点登录文件：
+
+  C:\CSLoginM.ini     ← 由 C:\SAPLOGIN.EXE 在登录成功后写出
+
+程序里读的键（字符串都在 0x0ba2f5 附近）：
+
+  [DBE_DBNAME]        数据源名（BDE 别名，BSE 里对应 BSFC / BSFC2）
+  [Caption]           登录窗口标题
+  Division_Code       → 事业部代码，后续所有写库都带这个值
+  Division_Name
+  USER NAME           Oracle 账号（= MES 使用者代码）
+  PASSWORD            Oracle 密码
+
+读不到文件时的原话：「CSLoginM.ini 不存在」；文件在但读不出键也会拦下来。
+
+SAPLOGIN.EXE 的职责（23 KB 的 TLoginFM + ListBox1，属于公司统一登录器）：
+  1. 检查 BDE 装了没：注册表 \SOFTWARE\BORLAND\DataBase Engine 下找 CONFIGFILE01，
+     没有就报「Borland DataBase Engine 未安裝」；
+  2. 检查 Oracle 客户端：\SOFTWARE\ORACLE 下找 ORACLE_HOME，没有就报
+     「Oracle SQL Net 未安裝」；并把 tnsnames.ora / sqlnetv2.cfg 复制到
+     network\admin、net80\admin、network\cfg 三个目录；
+  3. 弹「使用者Login」列表（ListBox1）让用户选账号 + 密码；
+  4. 校验账号状态，原话：
+       使用者代碼尚未建檔 / 使用者代碼未啟用 / 使用者代碼已超過使用期限
+       使用者代碼暫停使用          / 無此程式執行權請結束
+  5. 写 C:\CSLoginM.ini，然后按 G:\MGEXE\BSFCMENU.EXE 拉起菜单
+     （「Menu執行檔不存在」「無法建立目錄」是这步的报错）。
+     另有 G:\bullitin.txt 公告、「沒有訊息存在！」「資料有誤，請與資訊部人員連絡！」。
+
+授权表（529 里内嵌的登录/权限单元，全部裸表名、走 BDE 别名）：
+
+  SELECT * FROM MGM01        -- 使用者主檔（USER_ID / …
+  SELECT * FROM MGM02
+  SELECT * FROM MGM03
+  SELECT * FROM MGM04
+  SELECT * FROM MGM06
+  SELECT * FROM GLM07
+
+  拼条件的片段：
+    WHERE User_ID ='<使用者代碼>'
+    WHERE Division_Code= '<事业部>'
+    WHERE Division_Code='<事业部>' AND User_ID = <代碼> and Prog_No = <程式号>
+    WHERE Prog_No ='<Program No>'
+    WHERE Prog_No ='<Program No>'          -- 再比对 Prog_Name 与 XXX.EXE
+    WHERE Prog_No ='<Program No>'          -- Tool_No
+
+  529 自己的程式号就是 C_SIM529（比对时拼 ".EXE" 与 Prog_Name）。
+  C:\actelap 下那两个 BSFCMENU_MGM01_P.DB / BSFCMENU_MGM03_P.DB 是菜单用的
+  Paradox 本地缓存，说明权限校验在客户端也留了一份。
+
+  ⇒ 对我们项目有意义的一点：**MES 各程式用的是同一组 Oracle 账号**
+    （CSLoginM.ini 里的 USER NAME / PASSWORD，别名 DBE_DBNAME 通常就是 BSFC）。
+    上一轮 SIM44 卡在「账号没有 SIM44 表的权限」，如果那台机器已经用 SAPLOGIN
+    登录过，本程序完全可以读 CSLoginM.ini 免密复用同一组凭据，而不是让用户
+    再输一次密码。
+
+
+三、主窗体 TMASTERFM：SIM621 的查询 / 新增 / 修改 / 删除
+----------------------------------------------------------------
+菜单：新增(N) 修改(M) 删除(X) 下载(Y) | Test Report | Report Query Download | 結束(Z)
+
+▶ 查询（quSIM621，走 TQuery，别名 database）
+  用户截图一里那一排条件全部拼进 where，参数一律 `NVL(字段,' ') like :参数`：
+
+    select * from apitech.sim621
+    where NVL(pallet_no,' ')     like :pallet_no
+        and NVL(part_no,' ')     like :part_no
+        and NVL(mo_no,' ')       like :mo_no
+        and NVL(internal_sr,' ') like :internal_sr
+        and NVL(bar_code,' ')    like :bar_code
+        and NVL(division_code,' ') like :division_code
+        and NVL(result,' ')      like :result
+        and NVL(cust_name,' ')   like :cust_name
+        and NVL(prod_type,' ')   like :prod_type
+        and NVL(product,' ')     like :product
+        and NVL(test_type,' ')   like :test_type
+        and NVL(test_project,' ') like :test_project
+        and file_path is not null            -- 只列已上传过文件的
+    order by …（ORDER BY 是运行时拼的，网格点表头就按该列排）
+
+  网格列（DFM 里的 Title.Caption）：
+    PRODUCT 產品階段 / TEST_TYPE 測試類別 / TEST_PROJECT 測試項目 /
+    BAR_CODE 外控 / INTERNAL_SR 內控 / PART_NO 機種 / MO_NO 工令 /
+    PART_VER 版本 / PART_NAME 品名規格 / CUST_NAME 客戶別 / PROD_TYPE 產品別 /
+    DISPOSE 處理 / START_DATE 開始時間 / DATE_CODE 周期 / TEST_USER 測試人員 /
+    QTY 數量 / STATUS 單據狀態 / FILE_PATH 文件上傳 / UPLOAD_USER 上傳人員
+
+▶ 新增（UpdateSQL.InsertSQL，网格里按「新增」逐笔插）
+    insert into apitech.sim621(
+        part_no, mo_no, seq_no, internal_sr, bar_code, fac_code, pallet_no,
+        division_code, part_ver, upd_user, upd_date, upd_time, product,
+        test_type, test_project, dispose, qty, status, start_date, date_code,
+        test_user, part_name, cust_name, prod_type)
+    values(
+        :part_no, :mo_no, :seq_no, :internal_sr, :bar_code, :fac_code, :pallet_no,
+        :division_code, :part_ver, :upd_user,
+        to_char(sysdate,'YYYYMMDD'), to_char(SYSDATE,'HH24:MI:SS'),
+        :product, :test_type, :test_project, :dispose, :qty, :status,
+        :start_date, :date_code, :test_user, :part_name, :cust_name, :prod_type)
+
+▶ 整批新增（N1Click，另一个 TQuery：insert_sim621）
+    insert into apitech.sim621(
+        part_no, mo_no, bar_code, fac_code, pallet_no, division_code, part_ver,
+        upd_user, upd_date, upd_time, product, test_type, test_project, dispose,
+        qty, start_date, date_code, test_user, part_name, cust_name, prod_type)
+    values(
+        :part_no, :mo_no, :bar_code, :fac_code, :pallet_no, :division_code,
+        :part_ver, :upd_user, to_char(sysdate,'YYYYMMDD'),
+        to_char(SYSDATE,'HH24:MI:SS'), :product, :test_type, :test_project,
+        :dispose, :qty, :start_date, :date_code, :test_user, :part_name,
+        :cust_name, :prod_type)
+
+  两者差 seq_no：整批新增不指定序号，逐笔新增会带 :seq_no。
+  序号来源（0x0f… 附近的 QuSIM620）：`select nvl(max(seq_no),0)+1 as seq_no from apitech.sim620`。
+
+▶ 修改（UpdateSQL.ModifySQL；**注意这是主窗体的版本，只改这几列**）
+    UPDATE APITECH.SIM621
+    SET
+        internal_sr=:internal_sr,
+        bar_code=:bar_code,
+        upd_date=to_char(sysdate,'YYYYMMDD'),
+        upd_time=to_char(SYSDATE,'HH24:MI:SS'),
+        dispose=:dispose,
+        qty=:qty,
+        start_date=:start_date,
+        date_code=:date_code,
+        test_user=:test_user
+    WHERE ROWID=:OLD_ROWID
+
+▶ 删除（UpdateSQL.DeleteSQL）
+    DELETE FROM APITECH.SIM621
+    WHERE ROWID=:OLD_ROWID
+
+▶ 外键/联动（下拉框带出）——全部内嵌 SQL，别名 database
+    -- 测试人员、上传人员（工号 → 姓名）
+    select EMP_NO, EMP_CNAME from apitech.hmm01_V1
+    select EMP_NO, EMP_CNAME from apitech.hmm01  where emp_no=:emp_no
+    select emp_cname from apitech.hmm01           where emp_no=:emp_no
+
+    -- 机种 → 品名规格（截断 30 字）
+    select SUBSTRB(RPAD(PART_DESCRP,20,' ')||' '||PART_SPEC,1,30) AS PART_NAME
+      from apitech.bmm04 where part_no=:part_no
+
+    -- 外控条码 → SIM94（内外控对应）
+    SELECT * FROM APITECH.SIM94 WHERE BAR_CODE=:BAR_CODE
+    SELECT * FROM APITECH.SIM94 WHERE PALLET_NO=:PALLET_NO
+    select bar_code from apitech.sim94 where …
+    （另有 @bsfc2_db 的链接版本，BSE 里已并入同一库时可省略）
+
+    -- 内控条码 → SIM53 工令（GET_MO_MODEL_NO 反解机种）
+    select mo_no, GET_MO_MODEL_NO(mo_no) part_no from apitech.sim53
+     where internal_sr=:internal_sr
+
+    -- 栈板 → SIM92 版本
+    select part_ver from apitech.sim92 where pallet_no=:pallet_no
+
+    -- 机种 → 客户简称 / 产品别（走 BMRP2 链接）
+    select END_CUST_SHNM from apitech.IVM81@bmrp2_db   where part_no=:part_no
+    select PROD_TYPE     from apitech.IVM81@bmrp2_db.world where part_no=:part_no
+    SELECT * FROM APITECH.IVM81@BMRP2_DB.WORLD WHERE PART_NO=:PART_NO
+
+    -- 周期（周别）
+    SELECT APITECH.GET_WEEKS1(:DATE) WEEK FROM DUAL
+    select to_char(sysdate,'yymm') DTIME from dual
+
+    -- ORT 排程校验：该工令是不是 ORT 计划内的（SIM94_YN='Y'）
+    SELECT COUNT(*) QTY FROM IVM540_ORT@Bmrp2_Db
+     WHERE MO_NO =:MO_NO AND SIM94_YN = 'Y'
+
+
+四、子窗体 TFORM2「Test Report」：报告上传（我们要复刻的部分）
+----------------------------------------------------------------
+用户截图二的字段：ORT_NO / 機種 / 測試項目 / 工令 / 外控 / 內控 / 數量 /
+開始日期 / 試驗報告名稱 / 報告版本 / 測試結果 / 上傳人員 / 試驗報告上傳 /
+完成日期，按钮：查詢、打開、上傳、確認、放棄、呈核。
+
+▶ 查询栏：机种 + 日期起止 + ORT_NO/测试项目/测试人员 → 查 SIM621（同一张表）
+▶ 明细区：选中一行 → 菜单「修改」→ 下面这些字段可改，其中
+
+    FILE_NAME    試驗報告名稱   ← 一般填「报告文件夹名」
+    FILE_VER     報告版本       ← A0 …
+    FILE_PATH    試驗報告上傳   ← 上传后的共享路径
+    UPLOAD_USER  上傳人員       ← 工号
+    END_DATE     完成日期       ← yyyyMMdd
+    RESULT       測試結果       ← OK / Fail
+
+▶ 「上傳」按钮（Button5Click）的真正写库语句（UpdateSQL.ModifySQL）
+    update apitech.sim621
+       set file_name=:file_name,
+           file_ver=:file_ver,
+           file_path=:file_path,
+           upload_user=:upload_user,
+           end_date=:end_date,
+           result=:result
+     where rowid=:old_rowid
+
+▶ 上传前后还调了一次存储过程（TStoredProc）
+    SEND_ORT_SIM621(:XROWID, :XPART_NO, :XPRODUCT, :XUPD_TIME)
+    四个参数都是 ftString / ptInput。过程体在库里，本机看不到——
+    从命名与入参看，是「把这一笔 ORT 上传结果同步给排程/看板」的钩子
+    （入参只给 ROWID + 机种 + 产品阶段 + 更新时间，说明它自己按 ROWID 回查）。
+
+▶ 上传前的卡控（原文，Big5）
+    試驗報告名稱、報告版本、測試結果未填寫不可上傳試驗報告
+    資料已經存在，是否覆蓋?           ← 目标文件已存在时的确认框
+    上傳完成！
+
+▶ 文件落到哪
+    共享根目录常量：\\bnt56\e-lab$\
+    本机映射盘：    E:\ORT\      （「下載」把共享上的文件拷到这里，也会拉起 Explorer）
+    报错：「文件不存在，請檢查！」「找不到該附件, 請確認該文件是否存在!」「下載完成！」
+
+  说明：
+    * 上传是「用户先选一个本地文件（OpenDialog1）→ 拷到共享根目录」这种模式，
+      FILE_PATH 记的是共享上的落地路径；
+    * 下载（下載 Y / Report Query Download）按 FILE_PATH 反着拷回 E:\ORT\；
+    * 现网实际用的共享位置是 \\bnt56\品保部\ORT實驗資料\2. Reliability Test Report\
+      1. 初始報告 (待審核)\ （见 UploadTools 的已完成清单样本），
+      即共享根目录这一常量在不同站点会不同，落地前以现场为准。
+
+
+五、SIM621 的字段全貌（从 DFM 字段对象与 SQL 里逐列收集）
+----------------------------------------------------------------
+PART_NO        機種        MO_NO      工令        SEQ_NO     序号
+INTERNAL_SR    內控        BAR_CODE   外控        PALLET_NO  栈板
+FAC_CODE       廠別        DIVISION_CODE 事業部    PART_VER   版本
+PRODUCT        產品階段    TEST_TYPE  測試類別    TEST_PROJECT 測試項目
+DISPOSE        處理        QTY        數量        STATUS     單據狀態
+START_DATE     開始時間    END_DATE   完成日期    DATE_CODE  周期
+TEST_USER      測試人員    FILE_NAME  報告名稱    FILE_VER   報告版本
+FILE_PATH      文件路徑    UPLOAD_USER 上傳人員   RESULT     測試結果
+PART_NAME      品名規格    CUST_NAME  客戶別      PROD_TYPE  產品別
+UPD_USER / UPD_DATE / UPD_TIME   更新人员与 to_char 形式的时间戳
+ROWID          主键定位（原程式一律按 ROWID 更新/删除）
+
+日期列都是 CHAR(8) 的 yyyyMMdd（写入用 to_char(sysdate,'YYYYMMDD')），
+时间列是 CHAR(8) 的 HH24:MI:SS —— 不是 DATE 型，做原生写入时不要传 DateTime。
+
+
+六、对我们项目意味着什么（下一轮做上传时的落点）
+----------------------------------------------------------------
+把 Python 工具（UploadTools）里「检查/打包/清单」搬到本程序之后，上传这一步可以
+完全绕开界面自动化，直接按上面两段 SQL 写库：
+
+  1. 主档：按清单里的 机种 / SN(外控条码) / 开始日期 查 SIM621 那笔；
+     没有就按「整批新增」的 insert_sim621 补一笔（seq_no 取 SIM620 max+1）；
+  2. 报告：把 zip 拷到共享根目录（现场配置），FILE_PATH 记共享路径，
+     FILE_NAME=报告文件夹名，FILE_VER=A0/A1…，UPLOAD_USER=工号，
+     END_DATE=清单结束日期，RESULT=OK/Fail；
+  3. 再执行 SEND_ORT_SIM621(XROWID, XPART_NO, XPRODUCT, XUPD_TIME)；
+  4. 回写清单状态（已完成/失败 + 原因），并写「已完成清单」归档。
+
+  仍然未知、需要上现场后用 SQL 确认的三件事：
+    a) SEND_ORT_SIM621 失败会不会回滚 / 它到底更新哪张表
+       （查 ALL_SOURCE 里该过程体即可，需要 Oracle 侧权限）；
+    b 共享根目录这一常量在各事业部的实际值；
+    c) DIVISION_CODE / FAC_CODE 的取值来源（CSLoginM.ini 的 Division_Code +
+       BDE 别名对应的厂别），原生写入时必须带对，否则 MES 报表口径会串。
+
+
+七、本轮取数方法（可复现）
+----------------------------------------------------------------
+  .analysis\exe_scan.py     PE 头/节表/字符串/SQL 候选粗筛
+  .analysis\dfm_sql.py      资源里的 DFM 窗体（TPF0 签名）与 SQL.Strings
+  .analysis\pool_big5.py    按 Delphi 短字符串池顺序走、cp950 解码（还原 Big5 中文提示）
+  .analysis\walk.py…walk4.py 同上，逐步细化（看偏移、看属性名、看参数表）
+  .analysis\*.txt           导出的字符串池，便于 grep
+
+  经验：
+    * 这家的旧程式都是 Delphi 5 + BDE，字符串是「长度前缀 + Big5 字节」，
+      按长度前缀顺序走才不会串行；按「全可打印」过滤会漏掉中文并导致错位；
+    * SQL 都是运行时用 `'…' + #13#10 + '…'` 拼的，常量池里是碎片的相邻片段，
+      按偏移顺序读回来再拼即可；
+    * 中文提示一律 Big5（cp950），不是 GBK。
