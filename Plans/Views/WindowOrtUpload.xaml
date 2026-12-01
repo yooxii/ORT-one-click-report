@@ -1,0 +1,168 @@
+<Window x:Class="ORT一键报告.Plans.Views.WindowOrtUpload"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        mc:Ignorable="d"
+        Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+        Title="{lex:Loc OrtUpload_Title}" Height="780" Width="1220" MinHeight="620" MinWidth="980"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!--查询条件：机种 / 测试项目 / ORT_NO(栈板号) / 测试人员 / 开始日期区间-->
+        <GroupBox Grid.Row="0" Header="{lex:Loc OrtUpload_QuerySection}" Padding="8" Margin="0,0,0,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Content="{lex:Loc OrtUpload_Field_PartNo}" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_partNo" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Column="2" Content="{lex:Loc OrtUpload_Field_TestProject}" Margin="8,0,0,0"
+                       VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_testProject" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Column="4" Content="{lex:Loc OrtUpload_Field_OrtNo}" Margin="8,0,0,0"
+                       VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_palletNo" Grid.Column="5" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Row="1" Content="{lex:Loc OrtUpload_Field_TestUser}" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_testUser" Grid.Row="1" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Row="1" Grid.Column="2" Content="{lex:Loc OrtUpload_Field_DateRange}" Margin="8,0,0,0"
+                       VerticalContentAlignment="Center"/>
+                <Grid Grid.Row="1" Grid.Column="3" Margin="4,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <DatePicker x:Name="dp_from" VerticalContentAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="~" VerticalAlignment="Center" Margin="4,0"/>
+                    <DatePicker x:Name="dp_to" Grid.Column="2" VerticalContentAlignment="Center"/>
+                </Grid>
+
+                <StackPanel Grid.Row="1" Grid.Column="4" Grid.ColumnSpan="2" Orientation="Horizontal"
+                            HorizontalAlignment="Right" Margin="8,0,0,0">
+                    <Button x:Name="btn_query" Content="{lex:Loc Common_Query}" Padding="16,3" IsDefault="True"
+                            Margin="0,0,8,0" Click="Btn_Query_Click"/>
+                    <Button x:Name="btn_settings" Content="{lex:Loc OrtUpload_Settings}" Padding="12,3"
+                            Click="Btn_Settings_Click"/>
+                </StackPanel>
+            </Grid>
+        </GroupBox>
+
+        <!--查询结果：没上传的排前面（按开始日期倒序）-->
+        <GroupBox Grid.Row="1" Header="{lex:Loc OrtUpload_ResultSection}" Padding="6">
+            <DataGrid x:Name="grid_records" AutoGenerateColumns="False" IsReadOnly="True"
+                      CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      SelectionMode="Single" SelectionUnit="FullRow"
+                      SelectionChanged="Grid_Records_SelectionChanged"
+                      MouseDoubleClick="Grid_Records_MouseDoubleClick">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_OrtNo}" Binding="{Binding PalletNo}" Width="130"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_Month}" Binding="{Binding Month}" Width="70"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_PartNo}" Binding="{Binding PartNo}" Width="130"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_MoNo}" Binding="{Binding MoNo}" Width="150"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_BarCode}" Binding="{Binding BarCode}" Width="150"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_TestProject}" Binding="{Binding TestProject}" Width="*"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_TestType}" Binding="{Binding TestType}" Width="100"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_StartDate}" Binding="{Binding StartDate}" Width="86"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_Result}" Binding="{Binding Result}" Width="60"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_FileVer}" Binding="{Binding FileVer}" Width="60"/>
+                    <DataGridTextColumn Header="{lex:Loc OrtUpload_Col_UploadState}" Binding="{Binding UploadState}" Width="70"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </GroupBox>
+
+        <!--待填：报告名 / 版本 / 结果 / 上传人 / 压缩包 / 完成日期 / 落地路径-->
+        <GroupBox Grid.Row="2" Header="{lex:Loc OrtUpload_EditSection}" Padding="8" Margin="0,8,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="2*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Content="{lex:Loc OrtUpload_Field_FileName}" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_fileName" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Column="2" Content="{lex:Loc OrtUpload_Field_FileVer}" Margin="8,0,0,0"
+                       VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_fileVer" Grid.Column="3" Width="70" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Column="4" Content="{lex:Loc OrtUpload_Field_Result}" Margin="8,0,0,0"
+                       VerticalContentAlignment="Center"/>
+                <ComboBox x:Name="cb_result" Grid.Column="5" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Row="1" Content="{lex:Loc OrtUpload_Field_UploadUser}" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_uploadUser" Grid.Row="1" Grid.Column="1" Margin="4,3"
+                         VerticalContentAlignment="Center"/>
+
+                <Label Grid.Row="1" Grid.Column="2" Content="{lex:Loc OrtUpload_Field_Zip}" Margin="8,0,0,0"
+                       VerticalContentAlignment="Center"/>
+                <Grid Grid.Row="1" Grid.Column="3" Grid.ColumnSpan="3" Margin="4,3">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="txt_zip" VerticalContentAlignment="Center"/>
+                    <Button Grid.Column="1" Content="{lex:Loc OrtUpload_Browse}" Padding="10,3" Margin="6,0,0,0"
+                            Click="Btn_Browse_Click"/>
+                    <Label Grid.Column="2" Content="{lex:Loc OrtUpload_Field_EndDate}" Margin="12,0,0,0"
+                           VerticalContentAlignment="Center"/>
+                    <DatePicker x:Name="dp_endDate" Grid.Column="3" Margin="4,0,0,0" VerticalContentAlignment="Center"/>
+                </Grid>
+            </Grid>
+        </GroupBox>
+
+        <!--底部：状态 + 按钮-->
+        <Grid Grid.Row="3" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center">
+                <TextBlock x:Name="txt_status" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                <TextBlock x:Name="txt_target" TextWrapping="Wrap" Margin="0,2,0,0"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button x:Name="btn_upload" Content="{lex:Loc OrtUpload_Upload}" Padding="16,3" Margin="0,0,8,0"
+                        Click="Btn_Upload_Click"/>
+                <Button x:Name="btn_signOff" Content="{lex:Loc OrtUpload_SignOff}" Padding="16,3" Margin="0,0,8,0"
+                        Click="Btn_SignOff_Click"/>
+                <Button Content="{lex:Loc Common_Close}" Width="90" Padding="0,3" IsCancel="True"
+                        Click="Btn_Close_Click"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

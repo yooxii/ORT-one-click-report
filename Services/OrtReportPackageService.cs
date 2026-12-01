@@ -1119,6 +1119,102 @@ namespace ORT一键报告.Services
             File.WriteAllText(full, json, new UTF8Encoding(false));
         }
 
+        /// <summary>
+        /// 上传成功后把这一条记进「已完成清单」归档（与检查打包工具共用同一份记录）：
+        /// 按「报告文件夹 + SN」去重，重复只更新完成时间；顺带写一份同名 csv 方便打开。
+        /// 返回是否真的写了（目录不可写等异常吞掉，不影响上传本身）。
+        /// </summary>
+        /// <param name="ledgerPath">已完成清单的 json 路径</param>
+        /// <param name="row">这一条报告（机种 / 文件夹 / SN / 起止日期 / 压缩包）</param>
+        /// <param name="zipPath">实际落地在共享上的压缩包路径</param>
+        /// <param name="source">来源标记：auto（自动上传）/ manual（手工标记）</param>
+        public static bool AppendDoneRecord(string ledgerPath, OrtReportRow row, string zipPath, string source = "auto")
+        {
+            if (string.IsNullOrWhiteSpace(ledgerPath) || row == null || string.IsNullOrWhiteSpace(row.Folder))
+            {
+                return false;
+            }
+
+            try
+            {
+                string full = Path.GetFullPath(ledgerPath);
+                string dir = Path.GetDirectoryName(full);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                JObject document;
+                if (File.Exists(full))
+                {
+                    try
+                    {
+                        document = JObject.Parse(File.ReadAllText(full, Encoding.UTF8));
+                    }
+                    catch (Exception)
+                    {
+                        // 归档坏了就重开一份，不能让上传本身失败
+                        document = new JObject();
+                    }
+                }
+                else
+                {
+                    document = new JObject();
+                }
+
+                var items = document["items"] as JArray ?? new JArray();
+                string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+                string key = (row.Folder ?? string.Empty).Trim().ToLowerInvariant()
+                             + "|" + (row.Sn ?? string.Empty).Trim().ToLowerInvariant();
+                JObject existing = null;
+                foreach (JToken token in items)
+                {
+                    if (token is not JObject item)
+                    {
+                        continue;
+                    }
+                    string itemKey = (item.Value<string>("folder") ?? string.Empty).Trim().ToLowerInvariant()
+                                     + "|" + (item.Value<string>("sn") ?? string.Empty).Trim().ToLowerInvariant();
+                    if (itemKey == key)
+                    {
+                        existing = item;
+                        break;
+                    }
+                }
+
+                JObject record = existing ?? new JObject();
+                record["model"] = row.Model ?? string.Empty;
+                record["folder"] = row.Folder ?? string.Empty;
+                record["sn"] = row.Sn ?? string.Empty;
+                record["start_date"] = row.StartDate ?? string.Empty;
+                record["end_date"] = row.EndDate ?? string.Empty;
+                record["zip"] = string.IsNullOrWhiteSpace(zipPath) ? row.Zip ?? string.Empty : zipPath;
+                record["status"] = OrtReportStatus.Done;
+                record["note"] = row.Note ?? string.Empty;
+                record["completed_at"] = now;
+                record["source"] = source ?? "auto";
+                if (record["first_at"] == null)
+                {
+                    record["first_at"] = now;
+                }
+                if (existing == null)
+                {
+                    items.Add(record);
+                }
+
+                document["updated"] = now;
+                document["count"] = items.Count;
+                document["items"] = items;
+                File.WriteAllText(full, document.ToString(Formatting.Indented), new UTF8Encoding(false));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                LogManager.GetCurrentClassLogger().Warn($"写已完成清单失败（不影响上传结果）：{ex.Message}");
+                return false;
+            }
+        }
+
         /* ################################  内部实现  ################################ */
 
         /// <summary>调用界面给的日志回调；回调本身出错也不影响主流程</summary>

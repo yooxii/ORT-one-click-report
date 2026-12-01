@@ -4429,4 +4429,142 @@
   <data name="Ort_Msg_RegisterError" xml:space="preserve">
     <value>MES 测试记录登记异常（主记录已保存）</value>
   </data>
+  <data name="OrtUpload_Title" xml:space="preserve">
+    <value>ORT 报告上传</value>
+  </data>
+  <data name="OrtUpload_Menu" xml:space="preserve">
+    <value>ORT 报告上传…</value>
+  </data>
+  <data name="OrtUpload_MenuToolTip" xml:space="preserve">
+    <value>查 MES 里的 ORT 测试记录，把报告压缩包上传到共享目录并呈核（相当于 C_SIM529 的 Test Report）</value>
+  </data>
+  <data name="OrtUpload_QuerySection" xml:space="preserve">
+    <value>查询测试记录</value>
+  </data>
+  <data name="OrtUpload_ResultSection" xml:space="preserve">
+    <value>查询结果（未上传的排在前面）</value>
+  </data>
+  <data name="OrtUpload_EditSection" xml:space="preserve">
+    <value>上传信息</value>
+  </data>
+  <data name="OrtUpload_Field_PartNo" xml:space="preserve">
+    <value>机种</value>
+  </data>
+  <data name="OrtUpload_Field_TestProject" xml:space="preserve">
+    <value>测试项目</value>
+  </data>
+  <data name="OrtUpload_Field_OrtNo" xml:space="preserve">
+    <value>ORT_NO（栈板号）</value>
+  </data>
+  <data name="OrtUpload_Field_TestUser" xml:space="preserve">
+    <value>测试人员（工号）</value>
+  </data>
+  <data name="OrtUpload_Field_DateRange" xml:space="preserve">
+    <value>开始日期</value>
+  </data>
+  <data name="OrtUpload_Field_FileName" xml:space="preserve">
+    <value>试验报告名称</value>
+  </data>
+  <data name="OrtUpload_Field_FileVer" xml:space="preserve">
+    <value>报告版本</value>
+  </data>
+  <data name="OrtUpload_Field_Result" xml:space="preserve">
+    <value>测试结果</value>
+  </data>
+  <data name="OrtUpload_Field_UploadUser" xml:space="preserve">
+    <value>上传人员</value>
+  </data>
+  <data name="OrtUpload_Field_Zip" xml:space="preserve">
+    <value>报告压缩包</value>
+  </data>
+  <data name="OrtUpload_Field_EndDate" xml:space="preserve">
+    <value>完成日期</value>
+  </data>
+  <data name="OrtUpload_Col_OrtNo" xml:space="preserve">
+    <value>栈板号 / ORT_NO</value>
+  </data>
+  <data name="OrtUpload_Col_Month" xml:space="preserve">
+    <value>月份</value>
+  </data>
+  <data name="OrtUpload_Col_PartNo" xml:space="preserve">
+    <value>机种</value>
+  </data>
+  <data name="OrtUpload_Col_MoNo" xml:space="preserve">
+    <value>工令</value>
+  </data>
+  <data name="OrtUpload_Col_BarCode" xml:space="preserve">
+    <value>外控</value>
+  </data>
+  <data name="OrtUpload_Col_TestProject" xml:space="preserve">
+    <value>测试项目</value>
+  </data>
+  <data name="OrtUpload_Col_TestType" xml:space="preserve">
+    <value>测试类别</value>
+  </data>
+  <data name="OrtUpload_Col_StartDate" xml:space="preserve">
+    <value>开始日期</value>
+  </data>
+  <data name="OrtUpload_Col_Result" xml:space="preserve">
+    <value>结果</value>
+  </data>
+  <data name="OrtUpload_Col_FileVer" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="OrtUpload_Col_UploadState" xml:space="preserve">
+    <value>上传</value>
+  </data>
+  <data name="OrtUpload_Settings" xml:space="preserve">
+    <value>连接设置…</value>
+  </data>
+  <data name="OrtUpload_Browse" xml:space="preserve">
+    <value>选择…</value>
+  </data>
+  <data name="OrtUpload_Upload" xml:space="preserve">
+    <value>上传</value>
+  </data>
+  <data name="OrtUpload_SignOff" xml:space="preserve">
+    <value>呈核</value>
+  </data>
+  <data name="OrtUpload_Msg_Ready" xml:space="preserve">
+    <value>先按「查询」查出测试记录，再选一条上传报告。</value>
+  </data>
+  <data name="OrtUpload_Msg_NeedLogin" xml:space="preserve">
+    <value>还没登录 MES 数据库，先登录再查询。</value>
+  </data>
+  <data name="OrtUpload_Msg_QueryDone" xml:space="preserve">
+    <value>查到 {0} 条，其中 {1} 条还没上传。</value>
+  </data>
+  <data name="OrtUpload_Msg_QueryFailed" xml:space="preserve">
+    <value>查询失败：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_PickRecord" xml:space="preserve">
+    <value>请先在列表里选一条测试记录。</value>
+  </data>
+  <data name="OrtUpload_Msg_UploadOk" xml:space="preserve">
+    <value>报告已上传：{0}（已回写计划表 {1} 条）</value>
+  </data>
+  <data name="OrtUpload_Msg_UploadFailed" xml:space="preserve">
+    <value>上传失败：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_ConfirmOverwrite" xml:space="preserve">
+    <value>共享目录已有同名报告</value>
+  </data>
+  <data name="OrtUpload_Msg_SignOffOk" xml:space="preserve">
+    <value>已呈核：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_SignOffFailed" xml:space="preserve">
+    <value>呈核失败：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_TargetFormat" xml:space="preserve">
+    <value>报告将放到：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_NoShareRoot" xml:space="preserve">
+    <value>还没有配置报告共享目录（连接设置里填写）。</value>
+  </data>
+  <data name="OrtUpload_PickZip" xml:space="preserve">
+    <value>选择报告压缩包</value>
+  </data>
+  <data name="OrtUpload_OpenFromCheck" xml:space="preserve">
+    <value>上传这条…</value>
+  </data>
 </root>

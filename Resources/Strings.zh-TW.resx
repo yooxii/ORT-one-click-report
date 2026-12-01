@@ -4429,4 +4429,142 @@
   <data name="Ort_Msg_RegisterError" xml:space="preserve">
     <value>MES 測試記錄登記異常（主記錄已保存）</value>
   </data>
+  <data name="OrtUpload_Title" xml:space="preserve">
+    <value>ORT 報告上傳</value>
+  </data>
+  <data name="OrtUpload_Menu" xml:space="preserve">
+    <value>ORT 報告上傳…</value>
+  </data>
+  <data name="OrtUpload_MenuToolTip" xml:space="preserve">
+    <value>查 MES 裡的 ORT 測試記錄，把報告壓縮檔上傳到共享目錄並呈核（相當於 C_SIM529 的 Test Report）</value>
+  </data>
+  <data name="OrtUpload_QuerySection" xml:space="preserve">
+    <value>查詢測試記錄</value>
+  </data>
+  <data name="OrtUpload_ResultSection" xml:space="preserve">
+    <value>查詢結果（未上傳的排在前面）</value>
+  </data>
+  <data name="OrtUpload_EditSection" xml:space="preserve">
+    <value>上傳資訊</value>
+  </data>
+  <data name="OrtUpload_Field_PartNo" xml:space="preserve">
+    <value>機種</value>
+  </data>
+  <data name="OrtUpload_Field_TestProject" xml:space="preserve">
+    <value>測試項目</value>
+  </data>
+  <data name="OrtUpload_Field_OrtNo" xml:space="preserve">
+    <value>ORT_NO（棧板號）</value>
+  </data>
+  <data name="OrtUpload_Field_TestUser" xml:space="preserve">
+    <value>測試人員（工號）</value>
+  </data>
+  <data name="OrtUpload_Field_DateRange" xml:space="preserve">
+    <value>開始日期</value>
+  </data>
+  <data name="OrtUpload_Field_FileName" xml:space="preserve">
+    <value>試驗報告名稱</value>
+  </data>
+  <data name="OrtUpload_Field_FileVer" xml:space="preserve">
+    <value>報告版本</value>
+  </data>
+  <data name="OrtUpload_Field_Result" xml:space="preserve">
+    <value>測試結果</value>
+  </data>
+  <data name="OrtUpload_Field_UploadUser" xml:space="preserve">
+    <value>上傳人員</value>
+  </data>
+  <data name="OrtUpload_Field_Zip" xml:space="preserve">
+    <value>報告壓縮檔</value>
+  </data>
+  <data name="OrtUpload_Field_EndDate" xml:space="preserve">
+    <value>完成日期</value>
+  </data>
+  <data name="OrtUpload_Col_OrtNo" xml:space="preserve">
+    <value>棧板號 / ORT_NO</value>
+  </data>
+  <data name="OrtUpload_Col_Month" xml:space="preserve">
+    <value>月份</value>
+  </data>
+  <data name="OrtUpload_Col_PartNo" xml:space="preserve">
+    <value>機種</value>
+  </data>
+  <data name="OrtUpload_Col_MoNo" xml:space="preserve">
+    <value>工令</value>
+  </data>
+  <data name="OrtUpload_Col_BarCode" xml:space="preserve">
+    <value>外控</value>
+  </data>
+  <data name="OrtUpload_Col_TestProject" xml:space="preserve">
+    <value>測試項目</value>
+  </data>
+  <data name="OrtUpload_Col_TestType" xml:space="preserve">
+    <value>測試類別</value>
+  </data>
+  <data name="OrtUpload_Col_StartDate" xml:space="preserve">
+    <value>開始日期</value>
+  </data>
+  <data name="OrtUpload_Col_Result" xml:space="preserve">
+    <value>結果</value>
+  </data>
+  <data name="OrtUpload_Col_FileVer" xml:space="preserve">
+    <value>版本</value>
+  </data>
+  <data name="OrtUpload_Col_UploadState" xml:space="preserve">
+    <value>上傳</value>
+  </data>
+  <data name="OrtUpload_Settings" xml:space="preserve">
+    <value>連線設定…</value>
+  </data>
+  <data name="OrtUpload_Browse" xml:space="preserve">
+    <value>選擇…</value>
+  </data>
+  <data name="OrtUpload_Upload" xml:space="preserve">
+    <value>上傳</value>
+  </data>
+  <data name="OrtUpload_SignOff" xml:space="preserve">
+    <value>呈核</value>
+  </data>
+  <data name="OrtUpload_Msg_Ready" xml:space="preserve">
+    <value>先按「查詢」查出測試記錄，再選一條上傳報告。</value>
+  </data>
+  <data name="OrtUpload_Msg_NeedLogin" xml:space="preserve">
+    <value>還沒登入 MES 資料庫，先登入再查詢。</value>
+  </data>
+  <data name="OrtUpload_Msg_QueryDone" xml:space="preserve">
+    <value>查到 {0} 條，其中 {1} 條還沒上傳。</value>
+  </data>
+  <data name="OrtUpload_Msg_QueryFailed" xml:space="preserve">
+    <value>查詢失敗：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_PickRecord" xml:space="preserve">
+    <value>請先在清單裡選一條測試記錄。</value>
+  </data>
+  <data name="OrtUpload_Msg_UploadOk" xml:space="preserve">
+    <value>報告已上傳：{0}（已回寫計畫表 {1} 條）</value>
+  </data>
+  <data name="OrtUpload_Msg_UploadFailed" xml:space="preserve">
+    <value>上傳失敗：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_ConfirmOverwrite" xml:space="preserve">
+    <value>共享目錄已有同名報告</value>
+  </data>
+  <data name="OrtUpload_Msg_SignOffOk" xml:space="preserve">
+    <value>已呈核：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_SignOffFailed" xml:space="preserve">
+    <value>呈核失敗：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_TargetFormat" xml:space="preserve">
+    <value>報告將放到：{0}</value>
+  </data>
+  <data name="OrtUpload_Msg_NoShareRoot" xml:space="preserve">
+    <value>還沒有設定報告共享目錄（連線設定裡填寫）。</value>
+  </data>
+  <data name="OrtUpload_PickZip" xml:space="preserve">
+    <value>選擇報告壓縮檔</value>
+  </data>
+  <data name="OrtUpload_OpenFromCheck" xml:space="preserve">
+    <value>上傳這條…</value>
+  </data>
 </root>

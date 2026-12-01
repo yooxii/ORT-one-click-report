@@ -120,6 +120,8 @@
                     领退表与计划表共用这一个入口（工具菜单是两张表共用的）-->
                 <MenuItem Header="{lex:Loc OrtCheck_Menu}" Click="Menu_OrtReportCheck_Click"
                           ToolTip="{lex:Loc OrtCheck_MenuToolTip}"/>
+                <MenuItem Header="{lex:Loc OrtUpload_Menu}" Click="Menu_OrtUpload_Click"
+                          ToolTip="{lex:Loc OrtUpload_MenuToolTip}"/>
                 <Separator/>
                 <MenuItem Header="{lex:Loc Plans_ReturnTransfer}" Click="Btn_ReturnLine_Click"/>
                 <Separator/>

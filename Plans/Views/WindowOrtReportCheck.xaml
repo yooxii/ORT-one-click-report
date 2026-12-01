@@ -99,6 +99,9 @@
                         Click="Btn_Stop_Click" IsEnabled="False"/>
                 <Button x:Name="btn_export" Content="{lex:Loc OrtCheck_Export}" Padding="16,3" Margin="0,0,8,0"
                         Click="Btn_Export_Click" IsEnabled="False"/>
+                <Button x:Name="btn_uploadOne" Content="{lex:Loc OrtUpload_OpenFromCheck}" Padding="16,3"
+                        Margin="0,0,8,0" Click="Btn_UploadOne_Click"
+                        ToolTip="{lex:Loc OrtUpload_MenuToolTip}"/>
                 <Button x:Name="btn_openOut" Content="{lex:Loc OrtCheck_OpenOutDir}" Padding="16,3"
                         Click="Btn_OpenOutDir_Click"/>
             </StackPanel>

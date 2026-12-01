@@ -146,6 +146,9 @@ namespace ORT一键报告.Models
         /// <summary>是否已经上传过报告（有 FILE_PATH 就算）</summary>
         public bool HasReport => !string.IsNullOrWhiteSpace(FilePath);
 
+        /// <summary>上传状态（只用于列表显示）</summary>
+        public string UploadState => HasReport ? "已上传" : "未上传";
+
         /// <summary>开始日期的月份（yyyyMM），用于「按开始时间判断报告归属哪个月」</summary>
         public string Month => OrtRecordRules.MonthOf(StartDate);
     }

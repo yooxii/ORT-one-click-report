@@ -130,6 +130,7 @@ namespace ORT一键报告
                 services.AddSingleton<ReviewService>();
                 services.AddSingleton<Services.Sim44.Sim44Service>();
                 services.AddSingleton<Services.OrtRegistrationService>();
+                services.AddSingleton<Services.OrtUploadService>();
                 services.AddSingleton<MailService>();
                 services.AddSingleton<MailNotifier>();
                 services.AddSingleton<ReportGenerationService>();

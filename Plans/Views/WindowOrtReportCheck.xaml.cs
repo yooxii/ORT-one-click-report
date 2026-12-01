@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
@@ -90,8 +91,7 @@ namespace ORT一键报告.Plans.Views
 
         private void Btn_ClearFolders_Click(object sender, RoutedEventArgs e) => txt_paths.Clear();
 
-        private void Btn_BrowseOut_Click(object sender, RoutedEventArgs e)
-        {
+        private void Btn_BrowseOut_Click(object sender, RoutedEventArgs e)        {
             using (var dialog = new System.Windows.Forms.FolderBrowserDialog())
             {
                 dialog.Description = LanguageService.Get("OrtCheck_PickOutDir");
@@ -189,6 +189,28 @@ namespace ORT一键报告.Plans.Views
                 MessageBoxEx.Show(string.Format(LanguageService.Get("OrtCheck_Msg_ExportFail"), ex.Message),
                     Title, MessageBoxButton.OK, MessageBoxImage.Warning);
             }
+        }
+
+        /// <summary>
+        /// 「上传这条…」：把选中这行的报告名与压缩包带到 ORT 报告上传窗口，省得再手填。
+        /// </summary>
+        private void Btn_UploadOne_Click(object sender, RoutedEventArgs e)
+        {
+            if (grid_results.SelectedItem is not ResultRow row || row.Result == null)
+            {
+                MessageBoxEx.Show(LanguageService.Get("OrtUpload_Msg_PickRecord"), Title,
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            Services.OrtUploadService service = App.ServiceProvider.GetRequiredService<Services.OrtUploadService>();
+            DatabaseService db = App.ServiceProvider.GetRequiredService<DatabaseService>();
+            string zip = row.Result.Zip;
+            if (string.IsNullOrWhiteSpace(zip))
+            {
+                zip = Services.OrtReportPackageService.ZipTarget(row.Result.Folder, null, true);
+            }
+            WindowOrtUpload window = new(service, db, row.Result.Model, zip, row.Result.Name) { Owner = this };
+            _ = window.ShowDialog();
         }
 
         private void Btn_Close_Click(object sender, RoutedEventArgs e)
