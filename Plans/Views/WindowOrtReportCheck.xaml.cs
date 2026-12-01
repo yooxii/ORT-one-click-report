@@ -136,7 +136,7 @@ namespace ORT一键报告.Plans.Views
             string[] paths = SplitPaths(txt_paths.Text).ToArray();
             if (paths.Length == 0)
             {
-                MessageBox.Show(LanguageService.Get("OrtCheck_Msg_NoPath"),
+                MessageBoxEx.Show(LanguageService.Get("OrtCheck_Msg_NoPath"),
                     LanguageService.Get("Cap_NoPermission"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -144,7 +144,7 @@ namespace ORT一键报告.Plans.Views
             string missing = paths.FirstOrDefault(p => !Directory.Exists(p));
             if (missing != null)
             {
-                MessageBox.Show(string.Format(LanguageService.Get("OrtCheck_Msg_PathMissing"), missing),
+                MessageBoxEx.Show(string.Format(LanguageService.Get("OrtCheck_Msg_PathMissing"), missing),
                     Title, MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -186,14 +186,14 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "导出上传清单失败");
-                MessageBox.Show(string.Format(LanguageService.Get("OrtCheck_Msg_ExportFail"), ex.Message),
+                MessageBoxEx.Show(string.Format(LanguageService.Get("OrtCheck_Msg_ExportFail"), ex.Message),
                     Title, MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
         private void Btn_Close_Click(object sender, RoutedEventArgs e)
         {
-            if (_running && MessageBox.Show(LanguageService.Get("OrtCheck_Msg_ConfirmClose"), Title,
+            if (_running && MessageBoxEx.Show(LanguageService.Get("OrtCheck_Msg_ConfirmClose"), Title,
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;

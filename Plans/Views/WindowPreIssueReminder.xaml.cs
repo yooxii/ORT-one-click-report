@@ -54,7 +54,7 @@ namespace ORT一键报告.Plans.Views
             string dailyTime = (txt_daily_time.Text ?? "").Trim();
             if (!IsValidTime(weeklyTime) || !IsValidTime(dailyTime))
             {
-                _ = MessageBox.Show(LanguageService.Get("PreIssue_ReminderTimeInvalid"), Title,
+                _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_ReminderTimeInvalid"), Title,
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }

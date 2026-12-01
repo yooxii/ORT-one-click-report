@@ -112,13 +112,13 @@ namespace ORT一键报告.Main.Views
                 txt_status.Text = result.Message;
                 if (!result.Success)
                 {
-                    _ = MessageBox.Show(result.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    _ = MessageBoxEx.Show(result.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "手动备份失败");
-                _ = MessageBox.Show(ex.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
@@ -135,17 +135,17 @@ namespace ORT一键报告.Main.Views
             List<BackupRow> selected = [.. dg_backups.SelectedItems.OfType<BackupRow>()];
             if (selected.Count != 1)
             {
-                _ = MessageBox.Show(LanguageService.Get("Backup_NoSelection"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Backup_NoSelection"), LanguageService.Get("Cap_Info"));
                 return;
             }
             DatabaseBackupEntry target = selected[0].Entry;
             if (!target.CanRestore)
             {
-                _ = MessageBox.Show(target.Problem, LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(target.Problem, LanguageService.Get("Cap_Info"));
                 return;
             }
             string kind = LanguageService.Get(target.Kind == DatabaseBackupKind.Full ? "Backup_Kind_Full" : "Backup_Kind_Incremental");
-            if (MessageBox.Show(
+            if (MessageBoxEx.Show(
                     string.Format(LanguageService.Get("Backup_RestoreConfirm"), target.CreatedAt.ToString("yyyy/M/d HH:mm:ss"), kind),
                     LanguageService.Get("Backup_RestoreTitle"), MessageBoxButton.YesNo, MessageBoxImage.Warning)
                 != MessageBoxResult.Yes)
@@ -174,12 +174,12 @@ namespace ORT一键报告.Main.Views
             if (!result.Success)
             {
                 SetBusy(false, null);
-                _ = MessageBox.Show(result.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(result.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 RefreshList();
                 return;
             }
             // 还原成功：数据库连接已释放、库文件已替换，必须重启程序才能继续用
-            _ = MessageBox.Show(string.Format(LanguageService.Get("Backup_RestoreDone"), result.Message),
+            _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Backup_RestoreDone"), result.Message),
                 LanguageService.Get("Backup_RestoreDoneTitle"), MessageBoxButton.OK, MessageBoxImage.Information);
             Application.Current.Shutdown();
         }
@@ -192,10 +192,10 @@ namespace ORT一键报告.Main.Views
             List<BackupRow> selected = [.. dg_backups.SelectedItems.OfType<BackupRow>()];
             if (selected.Count == 0)
             {
-                _ = MessageBox.Show(LanguageService.Get("Backup_NoSelection"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Backup_NoSelection"), LanguageService.Get("Cap_Info"));
                 return;
             }
-            if (MessageBox.Show(string.Format(LanguageService.Get("Backup_DeleteConfirm"), selected.Count),
+            if (MessageBoxEx.Show(string.Format(LanguageService.Get("Backup_DeleteConfirm"), selected.Count),
                     LanguageService.Get("Cap_DeleteConfirm"), MessageBoxButton.YesNo, MessageBoxImage.Warning)
                 != MessageBoxResult.Yes)
             {
@@ -208,7 +208,7 @@ namespace ORT一键报告.Main.Views
                 if (!result.Success)
                 {
                     failed++;
-                    _ = MessageBox.Show(result.Message, LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    _ = MessageBoxEx.Show(result.Message, LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
             RefreshList();
@@ -228,7 +228,7 @@ namespace ORT一键报告.Main.Views
             catch (Exception ex)
             {
                 _logger.Warn($"打开备份文件夹失败: {ex.Message}");
-                _ = MessageBox.Show(ex.Message, LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

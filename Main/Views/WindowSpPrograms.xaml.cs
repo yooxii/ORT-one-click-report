@@ -225,7 +225,7 @@ namespace ORT一键报告.Main.Views
                     OpenExternal(row);
                     return;
                 default:
-                    MessageBox.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name),
+                    MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name),
                         LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
             }
@@ -264,7 +264,7 @@ namespace ORT一键报告.Main.Views
                 window.ShowDialog();
                 return;
             }
-            MessageBox.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name),
+            MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name),
                 LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
@@ -283,7 +283,7 @@ namespace ORT一键报告.Main.Views
             string path = row.Path;
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             {
-                MessageBox.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_NotFoundFormat"), path),
+                MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_NotFoundFormat"), path),
                     LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -312,7 +312,7 @@ namespace ORT一键报告.Main.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, $"SP程序集：启动 {path} 失败");
-                MessageBox.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_LaunchFailedFormat"), ex.Message),
+                MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_LaunchFailedFormat"), ex.Message),
                     LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }

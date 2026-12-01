@@ -63,7 +63,7 @@ namespace ORT一键报告.Reports.ViewModels
                 if (string.IsNullOrWhiteSpace(templatePath) || !File.Exists(templatePath))
                 {
                     _logger.Warn($"未找到{ReportType}报告模板，无法生成报告");
-                    MessageBox.Show($"未找到{ReportType}报告模板，无法生成报告", LanguageService.Get("Cap_Error"));
+                    MessageBoxEx.Show($"未找到{ReportType}报告模板，无法生成报告", LanguageService.Get("Cap_Error"));
                     return;
                 }
                 FileInfo reportFI = new(templatePath);
@@ -182,11 +182,11 @@ namespace ORT一键报告.Reports.ViewModels
             catch (Exception ex)
             {
                 _logger.Error(ex, $"{ReportType}模版生成失败");
-                MessageBox.Show(ex + $"{ReportType}模版生成失败");
+                MessageBoxEx.Show(ex + $"{ReportType}模版生成失败");
                 return;
             }
             _logger.Info($"{ReportType}报告生成完成, 保存在{saveReportPath}");
-            MessageBox.Show($"{ReportType}报告生成完成, 保存在{saveReportPath}", LanguageService.Get("Cap_Success"));
+            MessageBoxEx.Show($"{ReportType}报告生成完成, 保存在{saveReportPath}", LanguageService.Get("Cap_Success"));
         }
 
         private RelayCommand finishCommand;

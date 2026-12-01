@@ -157,6 +157,9 @@ namespace ORT一键报告.Plans.Views
 
             // 「保存并继续」只在新增时有意义（编辑模式保存后表单没有下一条可录）
             btn_saveAndContinue.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
+            // 「同时登记 MES 测试记录」只在新增时给（编辑既有记录时不该顺手再建一条 MES 记录）
+            chk_registerOrt.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
+            chk_registerOrt.IsChecked = editTarget == null && Services.Sim44.Sim44Service.ReadSettings().OrtRegisterByDefault;
 
             // 领用日期变化：开始时间跟着走；工作编号/回线RT工令还是自动生成的那个（没手动改过）就一起刷新
             dp_reqDate.SelectedDateChanged += (s, e) => OnReqDateChanged();
@@ -476,7 +479,7 @@ namespace ORT一键报告.Plans.Views
             {
                 if (force)
                 {
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillReqDate"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillReqDate"), LanguageService.Get("Cap_Info"));
                 }
                 return;
             }
@@ -492,14 +495,14 @@ namespace ORT一键报告.Plans.Views
         {
             if (dp_reqDate.SelectedDate is not DateTime dt)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillReqDate"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillReqDate"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (cb_disposition.SelectedItem as string != RequisitionDispositionKind.StockIn)
             {
                 if (force)
                 {
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_ReturnRtNeedsStockIn"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_ReturnRtNeedsStockIn"), LanguageService.Get("Cap_Info"));
                 }
                 return;
             }
@@ -879,22 +882,22 @@ namespace ORT一键报告.Plans.Views
             // 必填校验
             if (dp_reqDate.SelectedDate == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillReqDate"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillReqDate"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (string.IsNullOrWhiteSpace(txt_reqNo.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillDocNo"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillDocNo"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (string.IsNullOrWhiteSpace(txt_model.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillModelName"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillModelName"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (string.IsNullOrWhiteSpace(txt_outQty.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillQty"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillQty"), LanguageService.Get("Cap_Info"));
                 return;
             }
             // 版本：留空时用「最近一次该机种的版本」提示值（输入框里有水印），提示也没有才要求填写
@@ -905,22 +908,22 @@ namespace ORT一键报告.Plans.Views
             }
             if (string.IsNullOrWhiteSpace(rev))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillRev"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillRev"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (string.IsNullOrWhiteSpace(txt_workOrder.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillWorkOrder"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillWorkOrder"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (rb_snInput.IsChecked == true && string.IsNullOrWhiteSpace(txt_sn.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillSN"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillSN"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (rb_snFile.IsChecked == true && _uploadedSnFile == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectSNFile"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectSNFile"), LanguageService.Get("Cap_Info"));
                 return;
             }
             // 自定义序列号：提交时按「每行一个」检查重复，有重复先问用户要不要重新输入
@@ -933,7 +936,7 @@ namespace ORT一键报告.Plans.Views
             if (cb_disposition.SelectedItem as string == RequisitionDispositionKind.StockIn
                 && string.IsNullOrWhiteSpace(txt_returnRt.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_NeedReturnOrder"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_NeedReturnOrder"), LanguageService.Get("Cap_Info"));
                 return;
             }
             // 回线RT工令：格式（RTAH + 4位年月 + 至少2位编号，可以为空）与重号校验
@@ -941,13 +944,13 @@ namespace ORT一键报告.Plans.Views
             string returnRtError = PlanValidation.ValidateReturnRtOrder(returnRt);
             if (returnRtError != null)
             {
-                _ = MessageBox.Show(returnRtError, LanguageService.Get("Cap_FormatValidationFailed"));
+                _ = MessageBoxEx.Show(returnRtError, LanguageService.Get("Cap_FormatValidationFailed"));
                 txt_returnRt.Focus();
                 return;
             }
             if (returnRt != null && (_issuedReturnRt.Contains(returnRt) || IsReturnRtDuplicated(returnRt)))
             {
-                _ = MessageBox.Show(string.Format(LocalizationHelper.Get("Msg_ReturnRtExistsFormat"), returnRt),
+                _ = MessageBoxEx.Show(string.Format(LocalizationHelper.Get("Msg_ReturnRtExistsFormat"), returnRt),
                     LanguageService.Get("Cap_Info"));
                 txt_returnRt.Focus();
                 return;
@@ -955,7 +958,7 @@ namespace ORT一键报告.Plans.Views
             // 单体去向（入库/报废二选一）：新增与编辑都必须选择
             if (cb_disposition.SelectedItem == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectDisposition"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectDisposition"), LanguageService.Get("Cap_Info"));
                 cb_disposition.Focus();
                 return;
             }
@@ -966,17 +969,17 @@ namespace ORT一键报告.Plans.Views
             {
                 if (_editTarget != null && _associatedPlan == null)
                 {
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_NoAssociatedPlan"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_NoAssociatedPlan"), LanguageService.Get("Cap_Info"));
                     return;
                 }
                 if (cb_testItem.SelectedItem == null)
                 {
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectTestItem"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectTestItem"), LanguageService.Get("Cap_Info"));
                     return;
                 }
                 if (cb_stage.SelectedItem == null)
                 {
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectStage"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectStage"), LanguageService.Get("Cap_Info"));
                     return;
                 }
                 // 工作编号：允许手动指定，留空时按领用日期自动生成 RT{年月}{编号}
@@ -986,7 +989,7 @@ namespace ORT一键报告.Plans.Views
                 string jobNoError = PlanValidation.ValidateJobNo(jobNo);
                 if (jobNoError != null)
                 {
-                    _ = MessageBox.Show(jobNoError, LanguageService.Get("Cap_FormatValidationFailed"));
+                    _ = MessageBoxEx.Show(jobNoError, LanguageService.Get("Cap_FormatValidationFailed"));
                     return;
                 }
                 long planId = _associatedPlan?.Id ?? 0;
@@ -997,7 +1000,7 @@ namespace ORT一键报告.Plans.Views
                         : _db.FreeSql.Select<Plan>().Where(p => p.JobNo == jobNo && p.Id != planId).Any());
                 if (jobNoExists)
                 {
-                    _ = MessageBox.Show(string.Format(LocalizationHelper.Get(
+                    _ = MessageBoxEx.Show(string.Format(LocalizationHelper.Get(
                             _jobNoTaken != null ? "Msg_JobNoTakenInListFormat" : "Msg_JobNoExistsFormat"), jobNo),
                         LanguageService.Get("Cap_Info"));
                     return;
@@ -1008,7 +1011,7 @@ namespace ORT一键报告.Plans.Views
             long selfId = _editTarget?.Id ?? 0;
             if (_db.FreeSql.Select<Requisition>().Where(r => r.RequisitionNo == txt_reqNo.Text.Trim() && r.Id != selfId).Any())
             {
-                _ = MessageBox.Show($"領料單据號 [{txt_reqNo.Text.Trim()}] 已存在", LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show($"領料單据號 [{txt_reqNo.Text.Trim()}] 已存在", LanguageService.Get("Cap_Info"));
                 return;
             }
 
@@ -1055,6 +1058,11 @@ namespace ORT一键报告.Plans.Views
 
             RequisitionResult = req;
 
+            // 「同时登记 MES 测试记录」：勾选状态跟着这一行走，真正登记在「提交保存」写库成功之后
+            // （由 PlansViewModel 调 OrtRegistrationService 统一做，失败不影响主记录）
+            bool registerOrt = chk_registerOrt.Visibility == Visibility.Visible && chk_registerOrt.IsChecked == true;
+            req.RegisterOrtOnSave = registerOrt;
+
             // 计划表同步：展开才构造/更新计划记录（新增建立 / 编辑更新关联计划）；折叠时 PlanResult=null，
             // 调用方只暂存领退记录，不再顺带建立计划表记录
             if (!syncPlan)
@@ -1084,6 +1092,7 @@ namespace ORT一键报告.Plans.Views
                 plan.Remark = string.IsNullOrWhiteSpace(txt_remark.Text) ? null : txt_remark.Text.Trim();
                 plan.UpdatedBy = _permission.CurrentUser;
                 plan.UpdatedAt = DateTime.Now;
+                plan.RegisterOrtOnSave = registerOrt;
                 PlanResult = plan;
             }
 
@@ -1197,7 +1206,7 @@ namespace ORT一键报告.Plans.Views
             {
                 return true;
             }
-            MessageBoxResult choice = MessageBox.Show(
+            MessageBoxResult choice = MessageBoxEx.Show(
                 string.Format(LocalizationHelper.Get("Msg_SnDuplicateFormat"), string.Join("；", problems)),
                 LanguageService.Get("Cap_Info"), MessageBoxButton.YesNo, MessageBoxImage.Warning);
             return choice != MessageBoxResult.Yes;   // 「是」= 重新输入（放弃本次保存）
@@ -1275,7 +1284,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "保存上传的SN文件失败");
-                _ = MessageBox.Show($"保存上传文件失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"保存上传文件失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
                 return null;
             }
         }

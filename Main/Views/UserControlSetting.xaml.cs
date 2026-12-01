@@ -42,7 +42,7 @@ namespace ORT一键报告.Views
             }
             else
             {
-                MessageBox.Show(LocalizationHelper.Get("Msg_SettingDCNull"), "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBoxEx.Show(LocalizationHelper.Get("Msg_SettingDCNull"), "Warning", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
     }

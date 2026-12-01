@@ -64,7 +64,7 @@ namespace ORT一键报告.Plans.Views
             string model = (cb_model.Text ?? "").Trim();
             if (model.Length == 0)
             {
-                _ = MessageBox.Show(LanguageService.Get("PreIssue_ModelRequired"), Title,
+                _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_ModelRequired"), Title,
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }

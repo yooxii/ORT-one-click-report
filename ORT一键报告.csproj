@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.14.1</ApplicationVersion>
+    <ApplicationVersion>0.6.15.0</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -172,6 +172,10 @@
     <Compile Include="Utils\MemoryTrimmer.cs" />
     <Compile Include="Models\ReportStatusKind.cs" />
     <Compile Include="Models\ReportVerdictRules.cs" />
+    <Compile Include="Models\ReportCheckCache.cs" />
+    <Compile Include="Models\OrtRecord.cs" />
+    <Compile Include="Services\OrtRegistrationService.cs" />
+    <Compile Include="Utils\MessageBoxEx.cs" />
     <Compile Include="Models\RequisitionDispositionKind.cs" />
     <Compile Include="Services\ReportTemplateService.cs" />
     <Compile Include="Utils\DataGridRowDrag.cs" />
@@ -204,6 +208,9 @@
     </Compile>
     <Compile Include="Main\Views\WindowToast.xaml.cs">
       <DependentUpon>WindowToast.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Main\Views\WindowMessageBox.xaml.cs">
+      <DependentUpon>WindowMessageBox.xaml</DependentUpon>
     </Compile>
     <Compile Include="Main\Views\WindowLogin.xaml.cs">
       <DependentUpon>WindowLogin.xaml</DependentUpon>
@@ -693,6 +700,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Main\Views\WindowToast.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Main\Views\WindowMessageBox.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

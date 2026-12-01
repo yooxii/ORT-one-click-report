@@ -314,6 +314,62 @@ namespace MesBridge
                     return;
                 }
 
+                // ---- ORT（SIM621）报告上传：还原自 C_SIM529 的 Test Report 窗口，SQL 见 OrtRepository ----
+                case "ortlookup":
+                {
+                    RequireLogin(repo);
+                    Dictionary<string, object> payload = new OrtRepository(repo).Lookup(
+                        BridgeProtocol.Str(request, "barcode"),
+                        BridgeProtocol.Str(request, "partNo"),
+                        BridgeProtocol.Str(request, "empNo"));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["row"] = payload });
+                    return;
+                }
+
+                case "ortquery":
+                {
+                    RequireLogin(repo);
+                    List<Dictionary<string, object>> rows = new OrtRepository(repo).Query(
+                        BridgeProtocol.Str(request, "partNo"), BridgeProtocol.Str(request, "testProject"),
+                        BridgeProtocol.Str(request, "palletNo"), BridgeProtocol.Str(request, "testUser"),
+                        BridgeProtocol.Str(request, "dateFrom"), BridgeProtocol.Str(request, "dateTo"),
+                        BridgeProtocol.Int(request, "limit", 300));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["rows"] = rows, ["count"] = rows.Count });
+                    return;
+                }
+
+                case "ortinsert":
+                {
+                    RequireLogin(repo);
+                    IDictionary<string, object> row = BridgeProtocol.Obj(request, "row");
+                    Dictionary<string, object> result = new OrtRepository(repo).Insert(row);
+                    result["ok"] = true;
+                    Write(result);
+                    return;
+                }
+
+                case "ortupdatereport":
+                {
+                    RequireLogin(repo);
+                    int affected = new OrtRepository(repo).UpdateReport(
+                        BridgeProtocol.Str(request, "rowId"), BridgeProtocol.Str(request, "fileName"),
+                        BridgeProtocol.Str(request, "fileVer"), BridgeProtocol.Str(request, "filePath"),
+                        BridgeProtocol.Str(request, "uploadUser"), BridgeProtocol.Str(request, "endDate"),
+                        BridgeProtocol.Str(request, "result"));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["affected"] = affected });
+                    return;
+                }
+
+                case "ortsignoff":
+                {
+                    RequireLogin(repo);
+                    new OrtRepository(repo).SignOff(
+                        BridgeProtocol.Str(request, "rowId"), BridgeProtocol.Str(request, "partNo"),
+                        BridgeProtocol.Str(request, "product"), BridgeProtocol.Str(request, "updTime"));
+                    Write(new Dictionary<string, object> { ["ok"] = true });
+                    return;
+                }
+
                 case "probe":
                 {
                     if (repo == null || !repo.IsOpen)

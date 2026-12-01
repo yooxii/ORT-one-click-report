@@ -58,7 +58,7 @@ namespace ORT一键报告.Main.Views
             User user = _auth.CurrentUser;
             if (user == null)
             {
-                MessageBox.Show(this, LanguageService.Get("UserCenter_Msg_NeedLogin"), LanguageService.Get("Cap_Info"),
+                MessageBoxEx.Show(this, LanguageService.Get("UserCenter_Msg_NeedLogin"), LanguageService.Get("Cap_Info"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -69,32 +69,32 @@ namespace ORT一键报告.Main.Views
 
             if (string.IsNullOrEmpty(newPassword) && string.IsNullOrEmpty(confirm))
             {
-                MessageBox.Show(this, LanguageService.Get("UserCenter_Msg_EmptyPassword"), LanguageService.Get("Cap_Info"),
+                MessageBoxEx.Show(this, LanguageService.Get("UserCenter_Msg_EmptyPassword"), LanguageService.Get("Cap_Info"),
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             if (hasPassword && !_auth.VerifyCurrentUserPassword(current))
             {
-                MessageBox.Show(this, LanguageService.Get("Msg_CurrentPasswordWrong"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(this, LanguageService.Get("Msg_CurrentPasswordWrong"), LanguageService.Get("Cap_Info"));
                 txt_currentPassword.Focus();
                 return;
             }
             if (newPassword != confirm)
             {
-                MessageBox.Show(this, LanguageService.Get("Msg_PasswordMismatch"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(this, LanguageService.Get("Msg_PasswordMismatch"), LanguageService.Get("Cap_Info"));
                 txt_confirmPassword.Focus();
                 return;
             }
             if (newPassword.Length < 6)
             {
-                MessageBox.Show(this, LanguageService.Get("Msg_PasswordTooShort"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(this, LanguageService.Get("Msg_PasswordTooShort"), LanguageService.Get("Cap_Info"));
                 txt_newPassword.Focus();
                 return;
             }
             string error = _auth.SetCurrentUserPassword(newPassword);
             if (error != null)
             {
-                MessageBox.Show(this, error, LanguageService.Get("Cap_SaveFailed"));
+                MessageBoxEx.Show(this, error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             _logger.Info($"用户中心：{user.Username} 修改了本程序密码");
@@ -143,36 +143,36 @@ namespace ORT一键报告.Main.Views
             string confirm = txt_dbConfirmPassword.Password;
             if (string.IsNullOrEmpty(oldPassword))
             {
-                MessageBox.Show(this, LanguageService.Get("UserCenter_Msg_CurrentDbPasswordRequired"),
+                MessageBoxEx.Show(this, LanguageService.Get("UserCenter_Msg_CurrentDbPasswordRequired"),
                     LanguageService.Get("Cap_Info"));
                 txt_dbOldPassword.Focus();
                 return;
             }
             if (string.IsNullOrEmpty(newPassword))
             {
-                MessageBox.Show(this, LanguageService.Get("UserCenter_Msg_EmptyPassword"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(this, LanguageService.Get("UserCenter_Msg_EmptyPassword"), LanguageService.Get("Cap_Info"));
                 txt_dbNewPassword.Focus();
                 return;
             }
             if (newPassword != confirm)
             {
-                MessageBox.Show(this, LanguageService.Get("Msg_PasswordMismatch"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(this, LanguageService.Get("Msg_PasswordMismatch"), LanguageService.Get("Cap_Info"));
                 txt_dbConfirmPassword.Focus();
                 return;
             }
             if (newPassword == oldPassword)
             {
-                MessageBox.Show(this, LanguageService.Get("UserCenter_Msg_SamePassword"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(this, LanguageService.Get("UserCenter_Msg_SamePassword"), LanguageService.Get("Cap_Info"));
                 txt_dbNewPassword.Focus();
                 return;
             }
             if (newPassword.Length < 6)
             {
-                MessageBox.Show(this, LanguageService.Get("Msg_PasswordTooShort"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(this, LanguageService.Get("Msg_PasswordTooShort"), LanguageService.Get("Cap_Info"));
                 txt_dbNewPassword.Focus();
                 return;
             }
-            if (MessageBox.Show(this, string.Format(LanguageService.Get("UserCenter_ConfirmChangeDbPassword"), newPassword),
+            if (MessageBoxEx.Show(this, string.Format(LanguageService.Get("UserCenter_ConfirmChangeDbPassword"), newPassword),
                     LanguageService.Get("Cap_Info"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -203,7 +203,7 @@ namespace ORT一键报告.Main.Views
                 else
                 {
                     txt_dbHint.Text = message;
-                    MessageBox.Show(this, message, LanguageService.Get("Cap_SaveFailed"),
+                    MessageBoxEx.Show(this, message, LanguageService.Get("Cap_SaveFailed"),
                         MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }

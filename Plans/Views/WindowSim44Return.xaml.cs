@@ -165,7 +165,7 @@ namespace ORT一键报告.Plans.Views
             {
                 (bool ok, string message) = await Task.Run(() => _service.SelfTest());
                 string caption = LanguageService.Get(ok ? "Sim44_SelfTest_Ok" : "Sim44_SelfTest_Fail");
-                MessageBox.Show(this, message, caption,
+                MessageBoxEx.Show(this, message, caption,
                     MessageBoxButton.OK, ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
             }
             finally
@@ -307,13 +307,13 @@ namespace ORT一键报告.Plans.Views
             Sim44Row row = ReadEditor(out string error);
             if (row == null)
             {
-                MessageBox.Show(this, error, LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBoxEx.Show(this, error, LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             string confirmText = string.Format(
                 LanguageService.Get(isInsert ? "Sim44_Confirm_Insert" : "Sim44_Confirm_Update"),
                 row.MoNo, row.PartNo, row.LineNo, row.StartDate, row.MoQty);
-            if (MessageBox.Show(this, confirmText, LanguageService.Get("Cap_Info"),
+            if (MessageBoxEx.Show(this, confirmText, LanguageService.Get("Cap_Info"),
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -478,14 +478,14 @@ namespace ORT一键报告.Plans.Views
                 {
                     UpdateLoginUi();
                 }
-                MessageBox.Show(this, ex.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK,
+                MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "SIM44 操作异常");
                 SetStatus(ex.Message);
-                MessageBox.Show(this, ex.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK,
+                MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK,
                     MessageBoxImage.Error);
             }
             finally

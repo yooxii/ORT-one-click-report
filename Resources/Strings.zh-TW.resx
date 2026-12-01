@@ -627,16 +627,16 @@
     <value>已清除該帳號的密碼：該帳號現在只憑使用者名稱即可登入，登入後會提示本人設定密碼</value>
   </data>
   <data name="Plans_RefreshReports" xml:space="preserve">
-    <value>更新報告資料夾</value>
+    <value>更新報告狀態</value>
   </data>
   <data name="Plans_ToolTip_RefreshReports" xml:space="preserve">
-    <value>重新掃描報告根目錄，刷新計畫表上的報告標記（新建的報告資料夾不必重啟程式）</value>
+    <value>重新掃描報告根目錄，按兩層校驗更新計畫表的「報告狀態」與「完成狀況」（新建或改過的報告資料夾不必重啟程式）</value>
   </data>
   <data name="Plans_Msg_ReportsUpdating" xml:space="preserve">
-    <value>正在更新報告資料夾…</value>
+    <value>正在更新報告狀態…</value>
   </data>
   <data name="Plans_Msg_ReportsUpdatedFormat" xml:space="preserve">
-    <value>報告資料夾已更新：匹配到 {0} 個報告夾</value>
+    <value>報告狀態已更新：匹配到 {0} 個報告夾</value>
   </data>
   <data name="ReportTemplate_DragToResize" xml:space="preserve">
     <value>拖動可調整高度</value>
@@ -1161,7 +1161,8 @@
     <value>只有管理員可以清空計劃資料</value>
   </data>
   <data name="Msg_ConfirmClearAll" xml:space="preserve">
-    <value>確認清空領退表和計劃表的全部資料？此操作不可恢復！\n建議操作前先匯出備份。</value>
+    <value>確認清空領退表和計劃表的全部資料？此操作不可恢復！
+建議操作前先匯出備份。</value>
   </data>
   <data name="Msg_ConfirmClearAgain" xml:space="preserve">
     <value>再次確認：真的要清空全部計劃資料嗎？</value>
@@ -1218,10 +1219,12 @@
     <value>請填寫備註</value>
   </data>
   <data name="Msg_OverviewNotFound" xml:space="preserve">
-    <value>未找到該工作編號對應的報告概覽檔案。\n請確認設定中的報告路徑正確，且報告夾中包含 Excel 概覽檔案。</value>
+    <value>未找到該工作編號對應的報告概覽檔案。
+請確認設定中的報告路徑正確，且報告夾中包含 Excel 概覽檔案。</value>
   </data>
   <data name="Msg_FolderNotFound" xml:space="preserve">
-    <value>未找到該工作編號對應的報告資料夾。\n請確認設定中的報告路徑正確，且報告夾名稱包含工作編號。</value>
+    <value>未找到該工作編號對應的報告資料夾。
+請確認設定中的報告路徑正確，且報告夾名稱包含工作編號。</value>
   </data>
   <data name="Msg_FillDocNo" xml:space="preserve">
     <value>請填寫領料單據號</value>
@@ -2469,8 +2472,8 @@
   <data name="Dlg_PickReportFile" xml:space="preserve"><value>選擇要查看的報告檔案</value></data>
   <data name="Dlg_PickReportFileHint" xml:space="preserve"><value>報告資料夾裡有多個檔案，請選擇要開啟的那一份：{0}</value></data>
   <data name="Plans_ReportStatus" xml:space="preserve"><value>報告狀態</value></data>
-  <data name="Plans_ReportStatusHint" xml:space="preserve"><value>掃描報告資料夾時按 TestStatus 表自動判定（已完成/進行中）；手動選「無要求」後掃描不再覆蓋該記錄。</value></data>
-  <data name="ReportScan_TaskName" xml:space="preserve"><value>報告掃描</value></data>
+  <data name="Plans_ReportStatusHint" xml:space="preserve"><value>掃描報告資料夾時按兩層校驗自動判定：通過 = 已上傳（完成狀況 Close），不通過 = 進行中（Ongoing）；手動選「無要求」後不再覆蓋該記錄。</value></data>
+  <data name="ReportScan_TaskName" xml:space="preserve"><value>更新報告狀態</value></data>
   <data name="ReportScan_ProgressFormat" xml:space="preserve"><value>正在掃描報告資料夾 {0}/{1}：{2}</value></data>
   <data name="ReportScan_Interrupted" xml:space="preserve"><value>報告掃描已中斷</value></data>
   <data name="ReportScan_Stop" xml:space="preserve"><value>停止掃描</value></data>
@@ -2872,7 +2875,7 @@
     <value>計劃狀態：{0}</value>
   </data>
   <data name="Flow_Ev_ReportComplete" xml:space="preserve">
-    <value>報告已完成（報告掃描）</value>
+    <value>報告已上傳（兩層校驗通過）</value>
   </data>
   <data name="Flow_Ev_ReportOngoing" xml:space="preserve">
     <value>報告進行中（報告掃描）</value>
@@ -4385,5 +4388,45 @@
   </data>
   <data name="ProdQuery_Msg_StockFormat" xml:space="preserve">
     <value>料號 {1} 在庫棧板 {0} 筆（還原自 C_IVI33）</value>
+  </data>
+  <data name="Plans_Menu_ReportScanFast" xml:space="preserve">
+    <value>更新報告狀態（快速）</value>
+  </data>
+  <data name="Plans_ToolTip_ReportScanFast" xml:space="preserve">
+    <value>勾選後只按 TestStatus 的數量判定（不開啟 Report 裡的報告檔案，快很多）；取消勾選按兩層完整校驗（含缺報告與 F6 早於 Waterfall）。切換後下次更新自動重算。</value>
+  </data>
+  <data name="Plans_Msg_ReportScanFastOn" xml:space="preserve">
+    <value>已切換為快速更新（只查第一層），下次更新生效</value>
+  </data>
+  <data name="Plans_Msg_ReportScanFastOff" xml:space="preserve">
+    <value>已切換為完整更新（兩層），下次更新生效</value>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="Msg_Title_Info" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="Ort_RegisterOnSave" xml:space="preserve">
+    <value>同時登記 MES 測試記錄（ORT）</value>
+  </data>
+  <data name="Ort_RegisterOnSaveHint" xml:space="preserve">
+    <value>勾選後，提交保存成功會按這一行自動在 MES（SIM621）建一條測試記錄；失敗不影響已保存的記錄。</value>
+  </data>
+  <data name="Ort_Msg_LoginSkipped" xml:space="preserve">
+    <value>已保存；MES 測試記錄未登記（未登入 MES 資料庫）</value>
+  </data>
+  <data name="Ort_Msg_RegisterSummary" xml:space="preserve">
+    <value>MES 測試記錄：成功 {0} 條，失敗 {1} 條</value>
+  </data>
+  <data name="Ort_Msg_RegisterFailedFormat" xml:space="preserve">
+    <value>以下 MES 測試記錄沒登記成功（主記錄已保存）：
+{0}</value>
+  </data>
+  <data name="Ort_Msg_RegisterError" xml:space="preserve">
+    <value>MES 測試記錄登記異常（主記錄已保存）</value>
   </data>
 </root>

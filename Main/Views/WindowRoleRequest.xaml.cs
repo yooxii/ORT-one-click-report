@@ -146,7 +146,7 @@ namespace ORT一键报告.Main.Views
             User user = _auth.CurrentUser;
             if (user == null)
             {
-                MessageBox.Show(this, LanguageService.Get("UserCenter_Msg_NeedLogin"), LanguageService.Get("Cap_Info"),
+                MessageBoxEx.Show(this, LanguageService.Get("UserCenter_Msg_NeedLogin"), LanguageService.Get("Cap_Info"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -156,11 +156,11 @@ namespace ORT一键报告.Main.Views
             }
             if (cb_roleApprover.SelectedItem is not ApproverOption approver)
             {
-                MessageBox.Show(this, LanguageService.Get("UserCenter_RoleApplyNoApprover"),
+                MessageBoxEx.Show(this, LanguageService.Get("UserCenter_RoleApplyNoApprover"),
                     LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            if (MessageBox.Show(this, string.Format(LanguageService.Get("UserCenter_RoleApplyConfirm"),
+            if (MessageBoxEx.Show(this, string.Format(LanguageService.Get("UserCenter_RoleApplyConfirm"),
                     target.Display, approver.Display), LanguageService.Get("Cap_Info"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
@@ -170,7 +170,7 @@ namespace ORT一键报告.Main.Views
                 txt_roleNote.Text);
             if (error != null)
             {
-                MessageBox.Show(this, error, LanguageService.Get("Cap_SaveFailed"),
+                MessageBoxEx.Show(this, error, LanguageService.Get("Cap_SaveFailed"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }

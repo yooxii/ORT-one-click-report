@@ -84,7 +84,7 @@ namespace ORT一键报告.Plans.Views
             if (!PreIssueViewModel.TryBuildSeriesPattern(txt_value.Text, out string pattern, out string series,
                     out string customer, out string version))
             {
-                _ = MessageBox.Show(LanguageService.Get("PreIssue_BlacklistSeriesUnsupported"), Title,
+                _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_BlacklistSeriesUnsupported"), Title,
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -128,7 +128,7 @@ namespace ORT一键报告.Plans.Views
             bool pattern = IsPatternSelected;
             if (value.Length == 0)
             {
-                _ = MessageBox.Show(pattern
+                _ = MessageBoxEx.Show(pattern
                         ? LanguageService.Get("PreIssue_BlacklistPatternRequired")
                         : LanguageService.Get("PreIssue_ModelRequired"),
                     Title, MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -136,7 +136,7 @@ namespace ORT一键报告.Plans.Views
             }
             if (pattern && !PreIssueViewModel.ValidateBlacklistPattern(value, out string patternError))
             {
-                _ = MessageBox.Show(string.Format(LanguageService.Get("PreIssue_BlacklistPatternInvalid"), patternError),
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("PreIssue_BlacklistPatternInvalid"), patternError),
                     Title, MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }

@@ -1,8 +1,10 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Extensions.DependencyInjection;
 using Newtonsoft.Json;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
+using ORT一键报告.Services.Sim44;
 using ORT一键报告.Utils;
 using System;
 using System.Collections.Generic;
@@ -14,6 +16,7 @@ using System.Windows;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Threading;
+using System.Threading.Tasks;
 
 namespace ORT一键报告.Plans.ViewModels
 {
@@ -61,6 +64,9 @@ namespace ORT一键报告.Plans.ViewModels
         private readonly AppSettingsService _appSettings;
         private readonly ReportScanService _reportScan;
         private readonly HighCostTaskCoordinator _coordinator;
+
+        /// <summary>MES 测试记录登记（提交保存成功后按勾选项自动登记 SIM621）</summary>
+        private readonly OrtRegistrationService _ortRegistrar;
 
         /// <summary>
         /// 报告链接缓存：工作编号 → 报告夹信息（扫描自报告路径）
@@ -727,6 +733,7 @@ namespace ORT一键报告.Plans.ViewModels
             _appSettings = appSettings;
             _reportScan = reportScan;
             _coordinator = coordinator;
+            _ortRegistrar = App.ServiceProvider.GetRequiredService<OrtRegistrationService>();
 
             PlansView = CollectionViewSource.GetDefaultView(Plans);
             PlansView.Filter = PlanFilter;
@@ -1414,7 +1421,7 @@ namespace ORT一键报告.Plans.ViewModels
                     }
                     _reviewService.SubmitRequisitionRequest("新增", reqResult, null, _permission.CurrentUser);
                     StatusMessage = LanguageService.Get("Plans_AddSubmitted");
-                    _ = System.Windows.MessageBox.Show(LocalizationHelper.Get("Msg_AddSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_AddSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
                 }
                 else
                 {
@@ -1458,7 +1465,7 @@ namespace ORT一键报告.Plans.ViewModels
                 {
                     _reviewService.SubmitPlanRequest("新增", planResult, null, _permission.CurrentUser);
                     StatusMessage = LanguageService.Get("Plans_AddSubmitted");
-                    _ = System.Windows.MessageBox.Show(LocalizationHelper.Get("Msg_AddSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_AddSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
                 }
                 else
                 {
@@ -1493,7 +1500,7 @@ namespace ORT一键报告.Plans.ViewModels
                         _reviewService.SubmitPlanRequest("编辑", planResult, planResult.Id, _permission.CurrentUser);
                     }
                     StatusMessage = LanguageService.Get("Plans_EditSubmitted");
-                    _ = System.Windows.MessageBox.Show(LocalizationHelper.Get("Msg_EditSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_EditSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
                 }
                 else
                 {
@@ -1530,7 +1537,7 @@ namespace ORT一键报告.Plans.ViewModels
                 {
                     _reviewService.SubmitPlanRequest("编辑", planResult, target.Id, _permission.CurrentUser);
                     StatusMessage = LanguageService.Get("Plans_EditSubmitted");
-                    _ = System.Windows.MessageBox.Show(LocalizationHelper.Get("Msg_EditSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_EditSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
                 }
                 else
                 {
@@ -1606,7 +1613,7 @@ namespace ORT一键报告.Plans.ViewModels
             }
             string reqNo = req.RequisitionNo ?? "-";
             string reqModel = req.ModelName ?? "-";
-            if (System.Windows.MessageBox.Show(
+            if (MessageBoxEx.Show(
                 $"确认删除该领退记录？（暂存，提交后生效）\n領料單据號: {reqNo}  机种: {reqModel}", LanguageService.Get("Cap_DeleteConfirm"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning)
                 != System.Windows.MessageBoxResult.Yes)
             {
@@ -1665,7 +1672,7 @@ namespace ORT一键报告.Plans.ViewModels
             }
             string jobNo = plan.JobNo ?? "-";
             string planModel = plan.ModelName ?? "-";
-            if (System.Windows.MessageBox.Show(
+            if (MessageBoxEx.Show(
                 $"确认删除该计划记录？（暂存，提交后生效）\n工作編號: {jobNo}  机种: {planModel}", LanguageService.Get("Cap_DeleteConfirm"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning)
                 != System.Windows.MessageBoxResult.Yes)
             {
@@ -1726,7 +1733,7 @@ namespace ORT一键报告.Plans.ViewModels
             if (!File.Exists(path))
             {
                 StatusMessage = string.Format(LanguageService.Get("Plans_SNFileNotExist"), path);
-                _ = System.Windows.MessageBox.Show(string.Format(LanguageService.Get("Plans_SNFileNotExistMsg"), path), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Plans_SNFileNotExistMsg"), path), LanguageService.Get("Cap_Info"));
                 return;
             }
             try
@@ -1792,7 +1799,7 @@ namespace ORT一键报告.Plans.ViewModels
         /// </summary>
         private void DiscardChanges()
         {
-            if (System.Windows.MessageBox.Show(LocalizationHelper.Get("Msg_ConfirmDiscard"), LanguageService.Get("Cap_DiscardConfirm"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question)
+            if (MessageBoxEx.Show(LocalizationHelper.Get("Msg_ConfirmDiscard"), LanguageService.Get("Cap_DiscardConfirm"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question)
                 != System.Windows.MessageBoxResult.Yes)
             {
                 return;
@@ -1815,18 +1822,24 @@ namespace ORT一键报告.Plans.ViewModels
                 string op = _permission.CurrentUser;
                 int added = 0, modified = 0, deleted = 0;
 
+                // 勾了「同时登记 MES 测试记录」的记录：先记下快照，等写库成功后再去 MES 登记
+                List<Plan> ortPendingPlans = _pendingPlanAdded
+                    .Where(p => p != null && p.RegisterOrtOnSave).ToList();
+                List<Requisition> ortPendingReqs = _pendingReqAdded
+                    .Where(r => r != null && r.RegisterOrtOnSave).ToList();
+
                 // 先做整体校验，避免写到一半失败（数据库上工作编号是唯一索引）：
                 // 1) 必填；2) 本次新增或改过编号的记录之间/与表格里的记录不能重号
                 if (FindMissingRequired() is string missing)
                 {
                     StatusMessage = missing;
-                    _ = System.Windows.MessageBox.Show(missing, LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(missing, LanguageService.Get("Cap_Info"));
                     return;
                 }
                 if (FindJobNoConflict() is string conflict)
                 {
                     StatusMessage = string.Format(LanguageService.Get("Msg_JobNoExistsFormat"), conflict);
-                    _ = System.Windows.MessageBox.Show(StatusMessage, LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(StatusMessage, LanguageService.Get("Cap_Info"));
                     return;
                 }
 
@@ -1891,12 +1904,144 @@ namespace ORT一键报告.Plans.ViewModels
                 _logger.Info($"提交保存: 新增{added} 修改{modified} 删除{deleted} 操作人={op}");
                 Refresh();
                 StatusMessage = $"保存成功: 新增{added} 修改{modified} 删除{deleted}";
+
+                // 「同时登记 MES 测试记录」：写库成功之后再登记（失败不影响已保存的主记录，单独提示）
+                StartOrtRegistration(ortPendingReqs, ortPendingPlans);
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "提交保存失败");
                 StatusMessage = $"保存失败: {ex.Message}";
-                _ = System.Windows.MessageBox.Show($"保存失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"保存失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+            }
+        }
+
+        /* ###############################  MES 测试记录登记（SIM621）  ################################ */
+
+        /// <summary>
+        /// 把这一批「勾了同时登记」的领用/计划配对，然后在后台逐条去 MES 登记（SIM621）。
+        /// 界面先回「已保存」，登记结果再用状态栏 + 汇总提示告知；失败不影响主记录。
+        /// </summary>
+        private async void StartOrtRegistration(List<Requisition> requisitions, List<Plan> plans)
+        {
+            List<(Requisition requisition, Plan plan)> items = PairOrtItems(requisitions, plans);
+            if (items.Count == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                if (!_ortRegistrar.EnsureLogin(Application.Current?.MainWindow))
+                {
+                    StatusMessage = LanguageService.Get("Ort_Msg_LoginSkipped");
+                    _logger.Info("跳过了 MES 测试记录登记：未登录 MES 数据库");
+                    return;
+                }
+
+                Sim44Settings settings = Sim44Service.ReadSettings();
+                List<string> failures = new List<string>();
+                int ok = 0;
+                List<(Requisition requisition, Plan plan, string palletNo)> linked =
+                    new List<(Requisition, Plan, string)>();
+
+                await Task.Run(() =>
+                {
+                    foreach ((Requisition requisition, Plan plan) in items)
+                    {
+                        OrtRecordRequest request = _ortRegistrar.BuildRequest(requisition, plan, settings,
+                            out string error);
+                        if (request == null)
+                        {
+                            failures.Add(error);
+                            continue;
+                        }
+                        (bool success, string message) = _ortRegistrar.Register(request);
+                        if (success)
+                        {
+                            ok++;
+                            linked.Add((requisition, plan, request.PalletNo));
+                        }
+                        else
+                        {
+                            failures.Add($"{(string.IsNullOrWhiteSpace(request.BarCode) ? plan?.JobNo : request.BarCode)}：{message}");
+                        }
+                    }
+                });
+
+                foreach ((Requisition requisition, Plan plan, string palletNo) in linked)
+                {
+                    SaveOrtLink(requisition, plan, palletNo);
+                }
+                Refresh();
+
+                StatusMessage = string.Format(LanguageService.Get("Ort_Msg_RegisterSummary"), ok, failures.Count);
+                if (failures.Count > 0)
+                {
+                    _logger.Warn($"MES 测试记录登记失败 {failures.Count} 条：{string.Join("；", failures)}");
+                    _ = MessageBoxEx.Show(
+                        string.Format(LanguageService.Get("Ort_Msg_RegisterFailedFormat"),
+                            string.Join("\n", failures.Take(8))),
+                        LanguageService.Get("Cap_Info"));
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "MES 测试记录登记异常（主记录已保存）");
+                StatusMessage = LanguageService.Get("Ort_Msg_RegisterError");
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Ort_Msg_RegisterFailedFormat"), ex.Message),
+                    LanguageService.Get("Cap_Info"));
+            }
+        }
+
+        /// <summary>
+        /// 领用 ↔ 计划配对：优先按机种名配（领用登记窗口里两者是一起提交的），
+        /// 配不上的领用就单独按领用字段登记（测试项目留空时会被拦住并提示）。
+        /// </summary>
+        private static List<(Requisition requisition, Plan plan)> PairOrtItems(
+            List<Requisition> requisitions, List<Plan> plans)
+        {
+            var items = new List<(Requisition, Plan)>();
+            var used = new HashSet<Requisition>();
+            foreach (Plan plan in plans ?? new List<Plan>())
+            {
+                Requisition match = (requisitions ?? new List<Requisition>()).FirstOrDefault(r => !used.Contains(r)
+                    && string.Equals((r.ModelName ?? "").Trim(), (plan.ModelName ?? "").Trim(),
+                        StringComparison.OrdinalIgnoreCase));
+                if (match != null)
+                {
+                    _ = used.Add(match);
+                }
+                items.Add((match, plan));
+            }
+            foreach (Requisition requisition in requisitions ?? new List<Requisition>())
+            {
+                if (!used.Contains(requisition))
+                {
+                    items.Add((requisition, null));
+                }
+            }
+            return items;
+        }
+
+        /// <summary>登记成功后把 ORT_NO（栈板号）与登记时间写回领用/计划行</summary>
+        private void SaveOrtLink(Requisition requisition, Plan plan, string palletNo)
+        {
+            DateTime now = DateTime.Now;
+            if (plan != null && plan.Id > 0)
+            {
+                plan.OrtNo = palletNo;
+                plan.OrtRegisteredAt = now;
+                plan.RegisterOrtOnSave = false;
+                _db.FreeSql.Update<Plan>().SetSource(plan).Where(p => p.Id == plan.Id).ExecuteAffrows();
+            }
+            if (requisition != null && requisition.Id > 0)
+            {
+                requisition.OrtNo = palletNo;
+                requisition.OrtRegisteredAt = now;
+                requisition.RegisterOrtOnSave = false;
+                _db.FreeSql.Update<Requisition>().SetSource(requisition).Where(r => r.Id == requisition.Id)
+                    .ExecuteAffrows();
             }
         }
 
@@ -1991,14 +2136,14 @@ namespace ORT一键报告.Plans.ViewModels
                 if (embed != null && !embed.Saved)
                 {
                     StatusMessage += $"（{embed.Summary}）";
-                    _ = System.Windows.MessageBox.Show($"{embed.Summary}\n文件已导出：{file}\n详情见日志。",
+                    _ = MessageBoxEx.Show($"{embed.Summary}\n文件已导出：{file}\n详情见日志。",
                         LanguageService.Get("Cap_Warning"), System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
                 }
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "导出领退表失败");
-                _ = System.Windows.MessageBox.Show($"导出领退表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"导出领退表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -2022,7 +2167,7 @@ namespace ORT一键报告.Plans.ViewModels
             catch (Exception ex)
             {
                 _logger.Error(ex, "导出计划表失败");
-                _ = System.Windows.MessageBox.Show($"导出计划表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"导出计划表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -2038,7 +2183,7 @@ namespace ORT一键报告.Plans.ViewModels
                 StatusMessage = "没有可清空的数据";
                 return;
             }
-            if (System.Windows.MessageBox.Show($"确认清空全部计划数据（计划表{Plans.Count}条/领退表{Requisitions.Count}条）？此操作不可恢复！", LanguageService.Get("Cap_ClearConfirm"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning)
+            if (MessageBoxEx.Show($"确认清空全部计划数据（计划表{Plans.Count}条/领退表{Requisitions.Count}条）？此操作不可恢复！", LanguageService.Get("Cap_ClearConfirm"), System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Warning)
                 != System.Windows.MessageBoxResult.Yes)
             {
                 return;

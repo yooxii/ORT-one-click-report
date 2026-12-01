@@ -83,6 +83,11 @@ namespace ORT一键报告.Services
 
             List<ReportLink> found = [];
             Dictionary<string, ReportVerdict> verdicts = new();
+            // 内容签名缓存：文件夹没动过就直接沿用上次结论（不用再打开 Excel）
+            bool layer1Only = _appSettings.ReportScanLayer1Only;
+            Dictionary<string, ReportCheckCache> cache = LoadCache();
+            Dictionary<string, ReportCheckCache> cacheWrites = new(StringComparer.OrdinalIgnoreCase);
+            int cacheHits = 0;
             try
             {
                 await Task.Run(() =>
@@ -147,9 +152,40 @@ namespace ORT一键报告.Services
                             RaiseChanged();
                             continue;
                         }
-                        OrtReportCheckResult check = OrtReportExcelService.Analyze(dir, new OrtReportCheckOptions());
-                        verdicts[job] = new ReportVerdict(check.Ok, ReportVerdictRules.NoteFor(check));
 
+                        // 先看缓存：文件夹内容没变（签名一致）就直接用上次结论，不再打开 Excel；
+                        // 快速模式下签名带 L1，换了模式会自动重算
+                        string signature = ComputeSignature(dir, layer1Only);
+                        if (signature != null
+                            && cache.TryGetValue(dir, out ReportCheckCache cached)
+                            && string.Equals(cached.Signature, signature, StringComparison.Ordinal))
+                        {
+                            verdicts[job] = new ReportVerdict(cached.Ok, cached.Note ?? string.Empty);
+                            cacheHits++;
+                            Processed++;
+                            RaiseChanged();
+                            if (ct.IsCancellationRequested)
+                            {
+                                WasInterrupted = true;
+                                break;
+                            }
+                            continue;
+                        }
+
+                        OrtReportCheckOptions options = new OrtReportCheckOptions { CheckLayer2 = !layer1Only };
+                        OrtReportCheckResult check = OrtReportExcelService.Analyze(dir, options);
+                        verdicts[job] = new ReportVerdict(check.Ok, ReportVerdictRules.NoteFor(check));
+                        if (signature != null)
+                        {
+                            cacheWrites[dir] = new ReportCheckCache
+                            {
+                                FolderPath = dir,
+                                Signature = signature,
+                                Ok = check.Ok,
+                                Note = verdicts[job].Note,
+                                CheckedAt = DateTime.Now
+                            };
+                        }
                         Processed++;
                         RaiseChanged();
                         if (ct.IsCancellationRequested)
@@ -173,6 +209,7 @@ namespace ORT一键报告.Services
                 try
                 {
                     PersistResults(found, verdicts);
+                    PersistCache(cacheWrites);
                 }
                 catch (Exception ex)
                 {
@@ -182,7 +219,7 @@ namespace ORT一键报告.Services
                 CurrentFolder = null;
                 RaiseChanged();
                 int ok = verdicts.Values.Count(v => v.Ok);
-                _logger.Info($"报告扫描结束: 匹配 {found.Count} 个报告夹，判定 {verdicts.Count} 条（OK {ok} / NG {verdicts.Count - ok}）{(WasInterrupted ? "（被中断）" : "")}");
+                _logger.Info($"报告扫描结束: 匹配 {found.Count} 个报告夹，判定 {verdicts.Count} 条（OK {ok} / NG {verdicts.Count - ok}），缓存命中 {cacheHits} 条，模式 {(layer1Only ? "只查第一层" : "两层")}{(WasInterrupted ? "（被中断）" : "")}");
                 try
                 {
                     ScanCompleted?.Invoke(found.Count);
@@ -283,6 +320,119 @@ namespace ORT一键报告.Services
 
             /// <summary>结论明细（写进 plans.ReportCheckNote）</summary>
             public string Note { get; }
+        }
+
+        /// <summary>
+        /// 读缓存表：文件夹路径（忽略大小写）→ 上次判定。
+        /// 读不到按空缓存处理（最坏就是全量重算），不让它拖垮扫描。
+        /// </summary>
+        private Dictionary<string, ReportCheckCache> LoadCache()
+        {
+            var map = new Dictionary<string, ReportCheckCache>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                foreach (ReportCheckCache row in _db.FreeSql.Select<ReportCheckCache>().ToList())
+                {
+                    if (!string.IsNullOrWhiteSpace(row.FolderPath))
+                    {
+                        map[row.FolderPath] = row;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"读取报告判定缓存失败，本次全量重算: {ex.Message}");
+            }
+            return map;
+        }
+
+        /// <summary>
+        /// 写缓存：本次重算过的更新/插入；磁盘上已经不存在的报告夹把缓存删掉（免得表越积越大）。
+        /// </summary>
+        private void PersistCache(Dictionary<string, ReportCheckCache> writes)
+        {
+            try
+            {
+                foreach (ReportCheckCache write in writes.Values)
+                {
+                    ReportCheckCache existing = _db.FreeSql.Select<ReportCheckCache>()
+                        .Where(c => c.FolderPath == write.FolderPath).First();
+                    if (existing == null)
+                    {
+                        _db.FreeSql.Insert(write).ExecuteAffrows();
+                    }
+                    else
+                    {
+                        write.Id = existing.Id;
+                        _db.FreeSql.Update<ReportCheckCache>().SetSource(write).Where(c => c.Id == existing.Id).ExecuteAffrows();
+                    }
+                }
+
+                List<ReportCheckCache> all = _db.FreeSql.Select<ReportCheckCache>().ToList();
+                foreach (ReportCheckCache row in all)
+                {
+                    if (!string.IsNullOrWhiteSpace(row.FolderPath) && !Directory.Exists(row.FolderPath))
+                    {
+                        _db.FreeSql.Delete<ReportCheckCache>().Where(c => c.Id == row.Id).ExecuteAffrows();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"写报告判定缓存失败（不影响本次结论）: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 文件夹内容签名：检查模式 + 主表 + Report 目录下文件的「数量 / 最新写入时间 / 总字节数」。
+        /// 一致就认为这份报告没被动过，可以直接用缓存。算不出来（权限/占用）返回 null，表示这次不缓存。
+        /// </summary>
+        private static string ComputeSignature(string folder, bool layer1Only)
+        {
+            try
+            {
+                var builder = new System.Text.StringBuilder(layer1Only ? "L1" : "L12");
+                AppendFileSignature(builder, OrtReportExcelService.LocateOrtWorkbook(folder));
+
+                string reportDir = Directory.GetDirectories(folder)
+                    .FirstOrDefault(d => Path.GetFileName(d).Equals("Report", StringComparison.OrdinalIgnoreCase));
+                if (reportDir == null)
+                {
+                    builder.Append("|R0");
+                }
+                else
+                {
+                    FileInfo[] files = new DirectoryInfo(reportDir).GetFiles();
+                    long newest = 0;
+                    long total = 0;
+                    foreach (FileInfo file in files)
+                    {
+                        total += file.Length;
+                        if (file.LastWriteTimeUtc.Ticks > newest)
+                        {
+                            newest = file.LastWriteTimeUtc.Ticks;
+                        }
+                    }
+                    builder.Append("|R").Append(files.Length).Append('|').Append(newest).Append('|').Append(total);
+                }
+                return builder.ToString();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>把一个文件的「长度 + 修改时间」拼进签名（文件不存在就记 -）</summary>
+        private static void AppendFileSignature(System.Text.StringBuilder builder, string path)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                builder.Append("|-");
+                return;
+            }
+            var info = new FileInfo(path);
+            builder.Append('|').Append(info.Length).Append('|').Append(info.LastWriteTimeUtc.Ticks);
         }
 
         private static int CountCandidateDirs(string root)

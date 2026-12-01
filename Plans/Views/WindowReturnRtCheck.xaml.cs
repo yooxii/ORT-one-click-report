@@ -113,7 +113,7 @@ namespace ORT一键报告.Plans.Views
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show(ex.Message, LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("Cap_Error"));
             }
         }
 

@@ -45,14 +45,14 @@ namespace ORT一键报告.Plans.Views
             string bridge = (txt_bridge.Text ?? "").Trim();
             if (string.IsNullOrEmpty(dataSource))
             {
-                MessageBox.Show(this, LanguageService.Get("Sim44_Settings_MsgDataSourceRequired"),
+                MessageBoxEx.Show(this, LanguageService.Get("Sim44_Settings_MsgDataSourceRequired"),
                     LanguageService.Get("Cap_Info"));
                 txt_dataSource.Focus();
                 return;
             }
             if (string.IsNullOrEmpty(table))
             {
-                MessageBox.Show(this, LanguageService.Get("Sim44_Settings_MsgTableRequired"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(this, LanguageService.Get("Sim44_Settings_MsgTableRequired"), LanguageService.Get("Cap_Info"));
                 txt_table.Focus();
                 return;
             }
@@ -72,7 +72,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "保存 SIM44 连接设置失败");
-                MessageBox.Show(this, ex.Message, LanguageService.Get("Cap_SaveFailed"));
+                MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_SaveFailed"));
             }
         }
 

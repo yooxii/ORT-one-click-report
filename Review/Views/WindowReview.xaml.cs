@@ -34,7 +34,7 @@ namespace ORT一键报告.Review.Views
         {
             if (dg_requests.SelectedItem is not ReviewRequest request)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectRequest"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectRequest"), LanguageService.Get("Cap_Info"));
                 return;
             }
             WindowReviewDetail detail = new(request)

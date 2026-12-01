@@ -129,6 +129,7 @@ namespace ORT一键报告
                 services.AddSingleton<AdminService>();
                 services.AddSingleton<ReviewService>();
                 services.AddSingleton<Services.Sim44.Sim44Service>();
+                services.AddSingleton<Services.OrtRegistrationService>();
                 services.AddSingleton<MailService>();
                 services.AddSingleton<MailNotifier>();
                 services.AddSingleton<ReportGenerationService>();
@@ -168,7 +169,7 @@ namespace ORT一键报告
                     if (db.IsUsingFallbackDataFolder)
                     {
                         logger.Warn($"已回退到默认数据文件夹: {db.DataDir}（原配置路径: {db.ConfiguredDataFolder}）");
-                        _ = MessageBox.Show(
+                        _ = MessageBoxEx.Show(
                             string.Format(LanguageService.Get("Db_FallbackToDefaultFormat"),
                                 db.ConfiguredDataFolder, db.DataDir, db.FallbackReason),
                             LanguageService.Get("Db_FallbackToDefaultTitle"),
@@ -178,7 +179,7 @@ namespace ORT一键报告
                 catch (DataFolderUnavailableException ex)
                 {
                     logger.Fatal(ex, "数据文件夹不可用，程序无法启动");
-                    _ = MessageBox.Show(ex.Message, LanguageService.Get("Cap_Error"),
+                    _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("Cap_Error"),
                         MessageBoxButton.OK, MessageBoxImage.Error);
                     Shutdown(1);
                     return;
@@ -297,7 +298,7 @@ namespace ORT一键报告
             {
                 logger.Error(e.Exception, "界面线程未处理异常（已拦截，程序继续运行）");
                 string hint = e.Exception?.Message ?? "";
-                _ = MessageBox.Show(
+                _ = MessageBoxEx.Show(
                     $"刚才这个操作出错了，程序会继续运行（详细信息已记入日志）。\n\n{hint}\n\n"
                     + "如果接下来界面表现不正常，请先把要保存的内容保存好，再重启程序。",
                     "ORT实验室管理系统", MessageBoxButton.OK, MessageBoxImage.Warning);

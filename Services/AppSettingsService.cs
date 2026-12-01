@@ -178,6 +178,19 @@ namespace ORT一键报告.Services
             }
         }
 
+        /// <summary>报告扫描设置键：只查第一层（快速检查，不读 Report 里的报告文件）</summary>
+        private const string ReportScanLayer1OnlyKey = "report_scan_layer1_only";
+
+        /// <summary>
+        /// 报告扫描是否只查第一层（快速检查）：默认关闭，即两层完整校验。
+        /// 打开后扫描只按 TestStatus 的数量判定，不再逐个报告文件读 F6，快很多但会漏掉第二层的问题。
+        /// </summary>
+        public bool ReportScanLayer1Only
+        {
+            get => GetBool(ReportScanLayer1OnlyKey, false);
+            set => SetBool(ReportScanLayer1OnlyKey, value);
+        }
+
         /// <summary>
         /// 读取整数型设置（不存在或无法解析时返回 defaultValue）
         /// </summary>

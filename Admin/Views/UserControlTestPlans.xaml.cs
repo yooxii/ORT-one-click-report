@@ -370,7 +370,7 @@ namespace ORT一键报告.Admin.Views
                 ShowMessage(LanguageService.Get("PlanIndex_Msg_NoItemSelected"), true);
                 return;
             }
-            if (MessageBox.Show(LanguageService.Get("PlanIndex_Msg_DeleteItem"), LanguageService.Get("Cap_Info"),
+            if (MessageBoxEx.Show(LanguageService.Get("PlanIndex_Msg_DeleteItem"), LanguageService.Get("Cap_Info"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -501,7 +501,7 @@ namespace ORT一键报告.Admin.Views
                 return;
             }
             string title = $"{plan.ModelName} {plan.StageDisplay}";
-            if (MessageBox.Show(string.Format(LanguageService.Get("PlanIndex_Msg_DeletePlanFormat"), title),
+            if (MessageBoxEx.Show(string.Format(LanguageService.Get("PlanIndex_Msg_DeletePlanFormat"), title),
                 LanguageService.Get("Cap_Info"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -583,7 +583,7 @@ namespace ORT一键报告.Admin.Views
                 ShowMessage(LanguageService.Get("PlanIndex_Msg_NoTemplateSelected"), true);
                 return;
             }
-            if (MessageBox.Show(LanguageService.Get("PlanIndex_Msg_DeleteTemplate"), LanguageService.Get("Cap_Info"),
+            if (MessageBoxEx.Show(LanguageService.Get("PlanIndex_Msg_DeleteTemplate"), LanguageService.Get("Cap_Info"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -656,7 +656,7 @@ namespace ORT一键报告.Admin.Views
                 ShowMessage(LanguageService.Get("PlanIndex_NoRoot"), true);
                 return;
             }
-            if (MessageBox.Show(LanguageService.Get("PlanIndex_Msg_ReindexConfirm"), LanguageService.Get("Cap_Info"),
+            if (MessageBoxEx.Show(LanguageService.Get("PlanIndex_Msg_ReindexConfirm"), LanguageService.Get("Cap_Info"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;

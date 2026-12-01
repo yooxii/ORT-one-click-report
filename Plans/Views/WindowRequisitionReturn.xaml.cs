@@ -58,7 +58,7 @@ namespace ORT一键报告.Plans.Views
         {
             if (dp_returnDate.SelectedDate is not DateTime date)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillReturnDate"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillReturnDate"), LanguageService.Get("Cap_Info"));
                 return;
             }
             ReturnDate = date;

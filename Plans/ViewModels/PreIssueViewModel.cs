@@ -655,7 +655,7 @@ namespace ORT一键报告.Plans.ViewModels
         {
             if (!string.IsNullOrWhiteSpace(error))
             {
-                _ = MessageBox.Show(error, LanguageService.Get("PreIssue_BlacklistTitle"),
+                _ = MessageBoxEx.Show(error, LanguageService.Get("PreIssue_BlacklistTitle"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             return false;
@@ -810,14 +810,14 @@ namespace ORT一键报告.Plans.ViewModels
             }
             if (!CanEditRequisitionData)
             {
-                _ = MessageBox.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
+                _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
                     LanguageService.Get("PreIssue_RequisitionTab"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 ReloadRowFromDb(row);
                 return false;
             }
             if (!_service.SaveRequisition(row, out string error, out int changed))
             {
-                _ = MessageBox.Show(string.Format(LanguageService.Get("PreIssue_ReqSaveFailed"), error),
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("PreIssue_ReqSaveFailed"), error),
                     LanguageService.Get("PreIssue_RequisitionTab"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 ReloadRowFromDb(row);
                 return false;
@@ -1102,14 +1102,14 @@ namespace ORT一键报告.Plans.ViewModels
             }
             if (!CanEditBorrowData)
             {
-                _ = MessageBox.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
+                _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
                     LanguageService.Get("PreIssue_BorrowTab"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 ReloadBorrowRow(row);
                 return false;
             }
             if (!_service.SaveBorrowItem(row, out string error))
             {
-                _ = MessageBox.Show($"保存借用记录失败：{error}", LanguageService.Get("PreIssue_BorrowTab"),
+                _ = MessageBoxEx.Show($"保存借用记录失败：{error}", LanguageService.Get("PreIssue_BorrowTab"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 ReloadBorrowRow(row);
                 return false;
@@ -1162,7 +1162,7 @@ namespace ORT一键报告.Plans.ViewModels
             }
             if (!CanEditBorrowData)
             {
-                _ = MessageBox.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
+                _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
                     LanguageService.Get("PreIssue_BorrowTab"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
@@ -1172,7 +1172,7 @@ namespace ORT一键报告.Plans.ViewModels
                 : _service.MarkReturned(row.Id, out error);
             if (!ok)
             {
-                _ = MessageBox.Show(error, action, MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(error, action, MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
             ReloadBorrowRow(row);
@@ -1306,7 +1306,7 @@ namespace ORT一键报告.Plans.ViewModels
                 if (!result.Success)
                 {
                     StatusMessage = "从平台取数失败：" + result.Message;
-                    _ = MessageBox.Show(result.Message ?? "取数失败", label, MessageBoxButton.OK,
+                    _ = MessageBoxEx.Show(result.Message ?? "取数失败", label, MessageBoxButton.OK,
                         MessageBoxImage.Warning);
                     return;
                 }
@@ -1325,7 +1325,7 @@ namespace ORT一键报告.Plans.ViewModels
             {
                 _logger.Error(ex, "从平台取看板失败");
                 StatusMessage = "从平台取数失败：" + ex.Message;
-                _ = MessageBox.Show(ex.Message, label, MessageBoxButton.OK, MessageBoxImage.Error);
+                _ = MessageBoxEx.Show(ex.Message, label, MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -1362,10 +1362,10 @@ namespace ORT一键报告.Plans.ViewModels
             if (!preview.Success)
             {
                 StatusMessage = $"{label}没有导入：{preview.Message}";
-                _ = MessageBox.Show(preview.Message, label, MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(preview.Message, label, MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
-            return MessageBox.Show(preview.Describe(), label, MessageBoxButton.YesNo, MessageBoxImage.Question)
+            return MessageBoxEx.Show(preview.Describe(), label, MessageBoxButton.YesNo, MessageBoxImage.Question)
                 == MessageBoxResult.Yes;
         }
 
@@ -1378,7 +1378,7 @@ namespace ORT一键报告.Plans.ViewModels
                 return;
             }
             string text = string.Format(LanguageService.Get("PreIssue_UndoConfirm"), MonthTitle, source);
-            if (MessageBox.Show(text, LanguageService.Get("PreIssue_UndoTitle"),
+            if (MessageBoxEx.Show(text, LanguageService.Get("PreIssue_UndoTitle"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -1390,12 +1390,12 @@ namespace ORT一键报告.Plans.ViewModels
                 if (!result.Success)
                 {
                     StatusMessage = result.Message;
-                    _ = MessageBox.Show(result.Message, LanguageService.Get("PreIssue_UndoTitle"),
+                    _ = MessageBoxEx.Show(result.Message, LanguageService.Get("PreIssue_UndoTitle"),
                         MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 StatusMessage = result.Message;
-                _ = MessageBox.Show(result.Message, LanguageService.Get("PreIssue_UndoTitle"),
+                _ = MessageBoxEx.Show(result.Message, LanguageService.Get("PreIssue_UndoTitle"),
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
@@ -1415,7 +1415,7 @@ namespace ORT一键报告.Plans.ViewModels
             }
             int count = source == PreIssueCodes.SourceSchedule ? _scheduleItems.Count : _boardAll.Count;
             string text = string.Format(LanguageService.Get("PreIssue_ClearConfirm"), MonthTitle, source, count);
-            if (MessageBox.Show(text, LanguageService.Get("PreIssue_ClearTitle"),
+            if (MessageBoxEx.Show(text, LanguageService.Get("PreIssue_ClearTitle"),
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 return;
@@ -1425,7 +1425,7 @@ namespace ORT一键报告.Plans.ViewModels
                 PreIssueImportResult result = _service.ClearMonth(source, Month);
                 ReloadAll();
                 StatusMessage = result.Message;
-                _ = MessageBox.Show(result.Message, LanguageService.Get("PreIssue_ClearTitle"),
+                _ = MessageBoxEx.Show(result.Message, LanguageService.Get("PreIssue_ClearTitle"),
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
@@ -1459,7 +1459,7 @@ namespace ORT一键报告.Plans.ViewModels
                 if (!result.Success)
                 {
                     StatusMessage = $"{label}导入失败：{result.Message}";
-                    _ = MessageBox.Show(string.IsNullOrWhiteSpace(result.Message) ? "导入失败" : result.Message,
+                    _ = MessageBoxEx.Show(string.IsNullOrWhiteSpace(result.Message) ? "导入失败" : result.Message,
                         label, MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -1475,14 +1475,14 @@ namespace ORT一键报告.Plans.ViewModels
                     ReloadAll();
                 }
                 StatusMessage = $"{label}导入完成：{result.Summary()}";
-                _ = MessageBox.Show($"{result.Summary()}\n\n变动已记入「变动记录」，可在工具栏查看。",
+                _ = MessageBoxEx.Show($"{result.Summary()}\n\n变动已记入「变动记录」，可在工具栏查看。",
                     label, MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, $"{label}导入失败");
                 StatusMessage = $"{label}导入失败：{ex.Message}";
-                _ = MessageBox.Show(ex.Message, label, MessageBoxButton.OK, MessageBoxImage.Error);
+                _ = MessageBoxEx.Show(ex.Message, label, MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -1514,7 +1514,7 @@ namespace ORT一键报告.Plans.ViewModels
             {
                 string ask = $"本月已经有 {existing} 条「{model}」的记录，还要再添加一条吗？\n\n"
                     + "同机种重复领用，建议在「备注」里写明原因（备注会记进变动记录）。";
-                if (MessageBox.Show(ask, LanguageService.Get("PreIssue_AddPendingTitle"),
+                if (MessageBoxEx.Show(ask, LanguageService.Get("PreIssue_AddPendingTitle"),
                     MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 {
                     return false;
@@ -1522,7 +1522,7 @@ namespace ORT一键报告.Plans.ViewModels
             }
             if (!_service.AddPending(Month, model, jobNo, qty, note, out string error))
             {
-                _ = MessageBox.Show(error, LanguageService.Get("PreIssue_AddPendingTitle"),
+                _ = MessageBoxEx.Show(error, LanguageService.Get("PreIssue_AddPendingTitle"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
@@ -1566,14 +1566,14 @@ namespace ORT一键报告.Plans.ViewModels
             }
             if (!CanDeletePending(row))
             {
-                _ = MessageBox.Show(LanguageService.Get("PreIssue_OnlyPendingDeletable"),
+                _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_OnlyPendingDeletable"),
                     LanguageService.Get("PreIssue_DeletePendingTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             string part = row.PartNo ?? "";
             if (!_service.DeletePending(row.Id, out string error))
             {
-                _ = MessageBox.Show(error, LanguageService.Get("PreIssue_DeletePendingTitle"),
+                _ = MessageBoxEx.Show(error, LanguageService.Get("PreIssue_DeletePendingTitle"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -1609,7 +1609,7 @@ namespace ORT一键报告.Plans.ViewModels
             }
             if (!_service.AddToBlacklist(model, null, out string error))
             {
-                _ = MessageBox.Show(error, LanguageService.Get("PreIssue_AddBlacklistTitle"),
+                _ = MessageBoxEx.Show(error, LanguageService.Get("PreIssue_AddBlacklistTitle"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }

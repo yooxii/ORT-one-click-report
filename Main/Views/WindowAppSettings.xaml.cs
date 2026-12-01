@@ -470,12 +470,12 @@ namespace ORT一键报告.Main.Views
             MailSendResult result = _mail.SendTest(to);
             if (result.Success)
             {
-                _ = MessageBox.Show(string.Format(LanguageService.Get("Msg_MailSentFormat"), result.Recipients),
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_MailSentFormat"), result.Recipients),
                     LanguageService.Get("Cap_Success"));
             }
             else
             {
-                _ = MessageBox.Show(result.Message ?? "", LanguageService.Get(result.Skipped ? "Cap_Info" : "Cap_Error"));
+                _ = MessageBoxEx.Show(result.Message ?? "", LanguageService.Get(result.Skipped ? "Cap_Info" : "Cap_Error"));
             }
             RefreshMailLogs();
         }
@@ -493,12 +493,12 @@ namespace ORT一键报告.Main.Views
             try
             {
                 (int sent, int skipped, int failed) = await System.Threading.Tasks.Task.Run(() => _mailNotifier.CheckPlanDeadlines());
-                _ = MessageBox.Show(string.Format(LanguageService.Get("Msg_MailCheckResultFormat"), sent, skipped, failed),
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_MailCheckResultFormat"), sent, skipped, failed),
                     LanguageService.Get("Cap_Info"));
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show(ex.Message, LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("Cap_Error"));
             }
             finally
             {
@@ -686,7 +686,7 @@ namespace ORT一键报告.Main.Views
             bool wantBackground = wantAutoStart && chk_autoStartBackground.IsChecked == true;
             if (wantAutoStart && StartupManager.TryDescribeRemoteLocation() is string remote)
             {
-                _ = MessageBox.Show(
+                _ = MessageBoxEx.Show(
                     string.Format(LanguageService.Get("Settings_AutoStartRemoteBlockedFormat"), remote),
                     LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 chk_autoStart.IsChecked = false;
@@ -698,7 +698,7 @@ namespace ORT一键报告.Main.Views
             {
                 if (!StartupManager.TryEnable(wantAutoStart, wantBackground, out string error))
                 {
-                    _ = MessageBox.Show(
+                    _ = MessageBoxEx.Show(
                         string.Format(LanguageService.Get("Settings_AutoStartFailedFormat"), error),
                         LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     chk_autoStart.IsChecked = StartupManager.IsEnabled();
@@ -727,13 +727,13 @@ namespace ORT一键报告.Main.Views
             }
             if (!double.TryParse(cb_fontSize.Text, out double size))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_InvalidFontSize"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_InvalidFontSize"), LanguageService.Get("Cap_Info"));
                 return false;
             }
             if (size > AppSettingsService.MaxUiFontSize)
             {
                 // 字号过大：警告并放弃本次修改（保留原字号，输入框回退显示当前值）
-                _ = MessageBox.Show(
+                _ = MessageBoxEx.Show(
                     string.Format(LocalizationHelper.Get("Msg_FontSizeTooLargeFormat"), AppSettingsService.MaxUiFontSize),
                     LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 cb_fontSize.Text = settings.UI.FontSize.ToString();
@@ -741,7 +741,7 @@ namespace ORT一键报告.Main.Views
             }
             if (size < AppSettingsService.MinUiFontSize)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_InvalidFontSize"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_InvalidFontSize"), LanguageService.Get("Cap_Info"));
                 return false;
             }
             settings.UI.FontSize = size;
@@ -762,14 +762,14 @@ namespace ORT一键报告.Main.Views
                 string typedFolder = FolderUtil.Normalize(txt_dataFolder.Text);
                 if (string.IsNullOrEmpty(typedFolder))
                 {
-                    _ = MessageBox.Show(LanguageService.Get("Msg_DataFolderEmpty"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LanguageService.Get("Msg_DataFolderEmpty"), LanguageService.Get("Cap_Info"));
                     txt_dataFolder.Focus();
                     return false;
                 }
                 if (!string.Equals(typedFolder, _settings.GetEffectiveDataFolder(), StringComparison.OrdinalIgnoreCase)
                     && !FolderUtil.TryPrepare(typedFolder, out string folderError))
                 {
-                    _ = MessageBox.Show(string.Format(LanguageService.Get("Msg_DataFolderInvalidFormat"), folderError),
+                    _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_DataFolderInvalidFormat"), folderError),
                         LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     txt_dataFolder.Focus();
                     return false;
@@ -782,7 +782,7 @@ namespace ORT一键报告.Main.Views
             {
                 if (!int.TryParse(txt_planIndexIdle.Text?.Trim(), out int idleMinutes) || idleMinutes < 1)
                 {
-                    _ = MessageBox.Show(LanguageService.Get("PlanIndex_Settings_IdleHint"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LanguageService.Get("PlanIndex_Settings_IdleHint"), LanguageService.Get("Cap_Info"));
                     txt_planIndexIdle.Focus();
                     return false;
                 }
@@ -792,7 +792,7 @@ namespace ORT一键报告.Main.Views
                 // 报告扫描：空闲自动执行（非管理员界面未载入，不得回写）
                 if (!int.TryParse(txt_reportScanIdle.Text?.Trim(), out int scanIdleSeconds) || scanIdleSeconds < 10)
                 {
-                    _ = MessageBox.Show(LanguageService.Get("ReportScan_IdleSecondsHint"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LanguageService.Get("ReportScan_IdleSecondsHint"), LanguageService.Get("Cap_Info"));
                     txt_reportScanIdle.Focus();
                     return false;
                 }
@@ -804,7 +804,7 @@ namespace ORT一键报告.Main.Views
                 string backupFolder = FolderUtil.Normalize(txt_backupFolder.Text);
                 if (!string.IsNullOrEmpty(backupFolder) && !FolderUtil.TryPrepare(backupFolder, out string backupFolderError))
                 {
-                    _ = MessageBox.Show(string.Format(LanguageService.Get("Msg_DataFolderInvalidFormat"), backupFolderError),
+                    _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_DataFolderInvalidFormat"), backupFolderError),
                         LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     txt_backupFolder.Focus();
                     return false;
@@ -898,7 +898,7 @@ namespace ORT一键报告.Main.Views
             string newDb = System.IO.Path.Combine(newFolder, "ort_plans.db");
             if (offerCopy && !System.IO.File.Exists(newDb) && System.IO.Directory.Exists(oldFolder))
             {
-                MessageBoxResult copy = MessageBox.Show(
+                MessageBoxResult copy = MessageBoxEx.Show(
                     LanguageService.Get("Msg_DataFolderCopyAsk"),
                     LanguageService.Get("Cap_Info"), MessageBoxButton.YesNo, MessageBoxImage.Question);
                 if (copy == MessageBoxResult.Yes)
@@ -910,7 +910,7 @@ namespace ORT一键报告.Main.Views
                         string message = errors.Count == 0
                             ? string.Format(LanguageService.Get("Msg_DataFolderCopiedFormat"), copied)
                             : string.Format(LanguageService.Get("Msg_DataFolderCopyFailedFormat"), string.Join(Environment.NewLine, errors));
-                        MessageBox.Show(message, LanguageService.Get(errors.Count == 0 ? "Cap_Success" : "Cap_Error"),
+                        MessageBoxEx.Show(message, LanguageService.Get(errors.Count == 0 ? "Cap_Success" : "Cap_Error"),
                             MessageBoxButton.OK, errors.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
                     }
                     finally
@@ -920,7 +920,7 @@ namespace ORT一键报告.Main.Views
                 }
             }
             // 重启提示：一键重启
-            MessageBoxResult restart = MessageBox.Show(
+            MessageBoxResult restart = MessageBoxEx.Show(
                 LanguageService.Get("Msg_DataFolderRestartAsk"),
                 LanguageService.Get("Cap_Info"), MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (restart == MessageBoxResult.Yes)
@@ -930,7 +930,7 @@ namespace ORT一键报告.Main.Views
             else
             {
                 // 稍后自己重启：明确告知还没生效
-                MessageBox.Show(LanguageService.Get("Msg_DataFolderSaved"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(LanguageService.Get("Msg_DataFolderSaved"), LanguageService.Get("Cap_Info"));
             }
         }
 
@@ -978,12 +978,12 @@ namespace ORT一键报告.Main.Views
             {
                 LoadThemeOptions();
                 cb_theme.SelectedValue = ThemeService.CustomCode;
-                MessageBox.Show("自定义主题已导入并应用，下次启动自动生效。", "提示",
+                MessageBoxEx.Show("自定义主题已导入并应用，下次启动自动生效。", "提示",
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
-                MessageBox.Show("导入失败：" + error, "错误",
+                MessageBoxEx.Show("导入失败：" + error, "错误",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
@@ -1091,7 +1091,7 @@ namespace ORT一键报告.Main.Views
                 : nameof(UserRole.Technician);
             if (string.IsNullOrEmpty(portal.EmailDomain))
             {
-                _ = MessageBox.Show(LanguageService.Get("Portal_Settings_EmailRequired"),
+                _ = MessageBoxEx.Show(LanguageService.Get("Portal_Settings_EmailRequired"),
                     LanguageService.Get("Portal_Settings_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }

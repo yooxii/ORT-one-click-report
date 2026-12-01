@@ -531,7 +531,7 @@ namespace ORT一键报告.Reports.ViewModels
             // 转换失败不再静默：后面压缩进报告的数据包会缺内容，必须让用户知道
             if (result.Failed > 0)
             {
-                _ = MessageBox.Show(
+                _ = MessageBoxEx.Show(
                     $"有 {result.Failed} 个 Word 文档未能转换为 PDF（成功 {result.Converted} 个）。\n"
                     + "报告里嵌入的数据包会缺少这部分内容，请确认 Word 可用、文件未被占用后重试。",
                     LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -560,7 +560,7 @@ namespace ORT一键报告.Reports.ViewModels
                 if (ws == null || ws_setup == null)
                 {
                     _logger.Error($"EMI 模板缺少工作表（需要 \"Conducted EMI\" 与 \"Setup\"）：{TemplatePath}");
-                    _ = MessageBox.Show(
+                    _ = MessageBoxEx.Show(
                         $"EMI 模板格式不符：缺少 \"Conducted EMI\" 或 \"Setup\" 工作表。\n模板：{TemplatePath}",
                         LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
                     return;
@@ -588,7 +588,7 @@ namespace ORT一键报告.Reports.ViewModels
                 oleRequest.SheetName = "Conducted EMI";
                 ExcelOleEmbedder.Embed(savePath, [oleRequest]);
             }
-            MessageBox.Show($"报告已保存到{savePath}", LanguageService.Get("Cap_SaveSuccess"), MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBoxEx.Show($"报告已保存到{savePath}", LanguageService.Get("Cap_SaveSuccess"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         /* ###############################  EMIReportPage Command  ################################ */
@@ -633,7 +633,7 @@ namespace ORT一键报告.Reports.ViewModels
         {
             if (string.IsNullOrWhiteSpace(DataPath) || !Directory.Exists(DataPath))
             {
-                _ = MessageBox.Show("请先选择 EMI 测试数据文件夹。", LanguageService.Get("Cap_Warning"),
+                _ = MessageBoxEx.Show("请先选择 EMI 测试数据文件夹。", LanguageService.Get("Cap_Warning"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }

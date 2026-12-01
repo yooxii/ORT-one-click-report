@@ -438,7 +438,7 @@ namespace ORT一键报告
         {
             if (StartupManager.TryDescribeRemoteLocation() is string remote)
             {
-                _ = MessageBox.Show(
+                _ = MessageBoxEx.Show(
                     string.Format(LanguageService.Get("Settings_AutoStartRemoteBlockedFormat"), remote),
                     LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
@@ -448,7 +448,7 @@ namespace ORT一键报告
             bool toBackground = enable && background.AutoStartToBackground;
             if (!StartupManager.TryEnable(enable, toBackground, out string error))
             {
-                _ = MessageBox.Show(
+                _ = MessageBoxEx.Show(
                     string.Format(LanguageService.Get("Settings_AutoStartFailedFormat"), error),
                     LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 BuildTrayMenu();
@@ -740,7 +740,7 @@ namespace ORT一键报告
             if (_auth.CurrentUser != null)
             {
                 // 已登录 → 注销
-                if (MessageBox.Show(string.Format(LanguageService.Get("Msg_ConfirmLogout"), _auth.CurrentDisplayName), LanguageService.Get("Cap_LogoutConfirm"),
+                if (MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_ConfirmLogout"), _auth.CurrentDisplayName), LanguageService.Get("Cap_LogoutConfirm"),
                     MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                 {
                     _auth.Logout();
@@ -765,7 +765,7 @@ namespace ORT一键报告
         {
             if (_auth.CurrentUser == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("UserCenter_Msg_NeedLogin"), LanguageService.Get("Cap_NoPermission"));
+                _ = MessageBoxEx.Show(LanguageService.Get("UserCenter_Msg_NeedLogin"), LanguageService.Get("Cap_NoPermission"));
                 return;
             }
             // 已打开的则聚焦，不重复打开
@@ -790,7 +790,7 @@ namespace ORT一键报告
             {
                 return;
             }
-            if (MessageBox.Show(string.Format(LanguageService.Get("Msg_SetPasswordPromptFormat"), _auth.CurrentUser.Username),
+            if (MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_SetPasswordPromptFormat"), _auth.CurrentUser.Username),
                 LanguageService.Get("Dlg_SetPasswordTitle"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -809,7 +809,7 @@ namespace ORT一键报告
             }
             string title = LanguageService.Get("Dlg_EmailTitle");
             string prompt = string.Format(LanguageService.Get("Msg_EmailPromptFormat"), _auth.CurrentDisplayName);
-            if (MessageBox.Show(prompt, title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            if (MessageBoxEx.Show(prompt, title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
             }
@@ -826,12 +826,12 @@ namespace ORT一键报告
                 string email = input.Values[0];
                 if (!AuthService.IsValidEmail(email))
                 {
-                    _ = MessageBox.Show(LanguageService.Get("Msg_EmailInvalid"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LanguageService.Get("Msg_EmailInvalid"), LanguageService.Get("Cap_Info"));
                     continue;
                 }
                 if (_auth.SetCurrentUserEmail(email))
                 {
-                    _ = MessageBox.Show(LanguageService.Get("Msg_EmailSaved"), LanguageService.Get("Cap_Success"));
+                    _ = MessageBoxEx.Show(LanguageService.Get("Msg_EmailSaved"), LanguageService.Get("Cap_Success"));
                 }
                 return;
             }
@@ -908,7 +908,7 @@ namespace ORT一键报告
         {
             if (!_permission.Can("report.use"))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_ReportNeedLogin"), LanguageService.Get("Cap_NoPermission"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_ReportNeedLogin"), LanguageService.Get("Cap_NoPermission"));
                 return;
             }
             ToastService.WarnIfReportPathEmpty();
@@ -933,7 +933,7 @@ namespace ORT一键报告
         {
             if (!_permission.Can("report.use"))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_ReportNeedLogin"), LanguageService.Get("Cap_NoPermission"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_ReportNeedLogin"), LanguageService.Get("Cap_NoPermission"));
                 return;
             }
             new ATEWindow().Show();
@@ -979,7 +979,7 @@ namespace ORT一键报告
         {
             if (!_permission.Can("admin.manage"))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_AdminNeedLogin"), LanguageService.Get("Cap_NoPermission"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_AdminNeedLogin"), LanguageService.Get("Cap_NoPermission"));
                 return;
             }
             WindowAdmin windowAdmin = new()
@@ -995,7 +995,7 @@ namespace ORT一键报告
         {
             if (!_permission.Can("review.view"))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_ReviewNeedLogin"), LanguageService.Get("Cap_NoPermission"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_ReviewNeedLogin"), LanguageService.Get("Cap_NoPermission"));
                 return;
             }
             WindowReview windowReview = new()

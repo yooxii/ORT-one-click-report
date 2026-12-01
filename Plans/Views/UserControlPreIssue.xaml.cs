@@ -364,7 +364,7 @@ namespace ORT一键报告.Plans.Views
                 }
                 if (!_vm.CanDeletePending(row))
                 {
-                    _ = MessageBox.Show(LanguageService.Get("PreIssue_OnlyPendingDeletable"),
+                    _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_OnlyPendingDeletable"),
                         LanguageService.Get("PreIssue_DeletePendingTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -521,7 +521,7 @@ namespace ORT一键报告.Plans.Views
                 return;
             }
             e.Cancel = true;
-            _ = MessageBox.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
+            _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
                 LanguageService.Get("PreIssue_RequisitionTab"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
@@ -558,7 +558,7 @@ namespace ORT一键报告.Plans.Views
                 return;
             }
             e.Cancel = true;
-            _ = MessageBox.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
+            _ = MessageBoxEx.Show(LanguageService.Get("PreIssue_ReqEditDenied"),
                 LanguageService.Get("PreIssue_BorrowTab"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
@@ -925,7 +925,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Warn($"{action}失败: {ex.Message}");
-                _ = MessageBox.Show(ex.Message, action, MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(ex.Message, action, MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

@@ -132,11 +132,11 @@ namespace ORT一键报告.Admin.Views
             string error = _auth.CreateUser(input.Values[0], input.Values[1], input.Values[2], [UserRole.GeneralUser]);
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_NewUserFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_NewUserFailed"));
                 return;
             }
             LoadUsers();
-            _ = MessageBox.Show(LocalizationHelper.Get("Msg_UserCreated"), LanguageService.Get("Cap_Success"));
+            _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_UserCreated"), LanguageService.Get("Cap_Success"));
         }
 
         private void Btn_ApplyRoles_Click(object sender, RoutedEventArgs e)
@@ -144,7 +144,7 @@ namespace ORT一键报告.Admin.Views
             UserView user = SelectedUser;
             if (user == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectUserFirst"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectUserFirst"), LanguageService.Get("Cap_Info"));
                 return;
             }
             List<UserRole> roles = [];
@@ -154,21 +154,21 @@ namespace ORT一键报告.Admin.Views
             if (chk_admin.IsChecked == true) roles.Add(UserRole.Administrator);
             if (roles.Count == 0)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectRole"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectRole"), LanguageService.Get("Cap_Info"));
                 return;
             }
             // 邮箱先校验（技术员/审核员登录时据此提示完善），不合法则不保存其它修改
             string emailError = _admin.UpdateEmail(user.Id, txt_email.Text);
             if (emailError != null)
             {
-                _ = MessageBox.Show(emailError, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(emailError, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             // 登录名（唯一）
             string usernameError = _admin.UpdateUsername(user.Id, txt_username.Text);
             if (usernameError != null)
             {
-                _ = MessageBox.Show(usernameError, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(usernameError, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             _admin.UpdateUserRoles(user.Id, roles);
@@ -184,7 +184,7 @@ namespace ORT一键报告.Admin.Views
                 if (rolesChanged)
                 {
                     _auth.Logout();
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_IdentityChanged"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_IdentityChanged"), LanguageService.Get("Cap_Info"));
                 }
                 else
                 {
@@ -198,7 +198,7 @@ namespace ORT一键报告.Admin.Views
             UserView user = SelectedUser;
             if (user == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectUserFirst"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectUserFirst"), LanguageService.Get("Cap_Info"));
                 return;
             }
             WindowAdminInput input = new(
@@ -214,7 +214,7 @@ namespace ORT一键报告.Admin.Views
             string newPassword = input.Values[0];
             string error = _auth.ResetPassword(user.Id, newPassword);
             bool cleared = error == null && string.IsNullOrEmpty(newPassword);
-            _ = MessageBox.Show(
+            _ = MessageBoxEx.Show(
                 error ?? (cleared ? LanguageService.Get("Msg_PasswordCleared") : LanguageService.Get("Msg_PasswordReset")),
                 LanguageService.Get(error == null ? "Cap_Success" : "Cap_SaveFailed"));
             if (error == null && !cleared)
@@ -229,12 +229,12 @@ namespace ORT一键报告.Admin.Views
             UserView user = SelectedUser;
             if (user == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectUserFirst"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectUserFirst"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (_auth.CurrentUser?.Id == user.Id)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_CannotDisableSelf"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_CannotDisableSelf"), LanguageService.Get("Cap_Info"));
                 return;
             }
             _admin.SetUserActive(user.Id, !user.IsActive);
@@ -246,16 +246,16 @@ namespace ORT一键报告.Admin.Views
             UserView user = SelectedUser;
             if (user == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectUserFirst"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectUserFirst"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (_auth.CurrentUser?.Id == user.Id)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_CannotRemoveSelf"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_CannotRemoveSelf"), LanguageService.Get("Cap_Info"));
                 return;
             }
             // 移除是硬删除（连同身份），二次确认
-            if (MessageBox.Show(string.Format(LanguageService.Get("Msg_RemoveUserConfirmFormat"), user.Username),
+            if (MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_RemoveUserConfirmFormat"), user.Username),
                 LanguageService.Get("Cap_RemoveUserConfirm"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 return;
@@ -263,11 +263,11 @@ namespace ORT一键报告.Admin.Views
             string error = _admin.DeleteUser(user.Id);
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadUsers();
-            _ = MessageBox.Show(LocalizationHelper.Get("Msg_UserRemoved"), LanguageService.Get("Cap_Success"));
+            _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_UserRemoved"), LanguageService.Get("Cap_Success"));
         }
 
         private void Btn_RefreshUsers_Click(object sender, RoutedEventArgs e) => LoadUsers();
@@ -303,7 +303,7 @@ namespace ORT一键报告.Admin.Views
             });
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadCustomers();
@@ -314,7 +314,7 @@ namespace ORT一键报告.Admin.Views
             Customer customer = SelectedCustomer;
             if (customer == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectCustomer"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectCustomer"), LanguageService.Get("Cap_Info"));
                 return;
             }
             WindowAdminInput input = new("编辑客户",
@@ -333,7 +333,7 @@ namespace ORT一键报告.Admin.Views
             string error = _admin.SaveCustomer(customer);
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadCustomers();
@@ -344,10 +344,10 @@ namespace ORT一键报告.Admin.Views
             Customer customer = SelectedCustomer;
             if (customer == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectCustomer"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectCustomer"), LanguageService.Get("Cap_Info"));
                 return;
             }
-            if (MessageBox.Show($"确认删除客户 [{customer.Name}]？", LanguageService.Get("Cap_DeleteConfirm"),
+            if (MessageBoxEx.Show($"确认删除客户 [{customer.Name}]？", LanguageService.Get("Cap_DeleteConfirm"),
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 return;
@@ -361,7 +361,7 @@ namespace ORT一键报告.Admin.Views
             (int cAdded, int pAdded, int mAdded) = _admin.SyncCatalogsFromPlans();
             LoadCustomers();
             LoadProducts();
-            _ = MessageBox.Show($"同步完成，客户+{cAdded}，产品别+{pAdded}，机种映射+{mAdded}", LanguageService.Get("Cap_SyncResult"));
+            _ = MessageBoxEx.Show($"同步完成，客户+{cAdded}，产品别+{pAdded}，机种映射+{mAdded}", LanguageService.Get("Cap_SyncResult"));
         }
 
         private void Btn_RefreshCustomers_Click(object sender, RoutedEventArgs e) => LoadCustomers();
@@ -380,7 +380,7 @@ namespace ORT一键报告.Admin.Views
         {
             int changed = _admin.AutoAssignTestItemCategories();
             LoadTestItems();
-            _ = MessageBox.Show(string.Format(LanguageService.Get("Admin_AutoCategoryDone"), changed),
+            _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Admin_AutoCategoryDone"), changed),
                 LanguageService.Get("Cap_Info"));
         }
 
@@ -409,7 +409,7 @@ namespace ORT一键报告.Admin.Views
             });
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadTestItems();
@@ -421,7 +421,7 @@ namespace ORT一键报告.Admin.Views
             TestItemCatalog selected = SelectedTestItem;
             if (selected == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectTestItem"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectTestItem"), LanguageService.Get("Cap_Info"));
                 return;
             }
             WindowTestItemEdit dialog = new(LanguageService.Get("Admin_EditTestItem"), selected, Technicians,
@@ -441,7 +441,7 @@ namespace ORT一键报告.Admin.Views
             });
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadTestItems();
@@ -480,7 +480,7 @@ namespace ORT一键报告.Admin.Views
             List<string> lines = SyncTechniciansFromOwners();
             if (lines.Count > 0)
             {
-                _ = MessageBox.Show(string.Join("\n", lines), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(string.Join("\n", lines), LanguageService.Get("Cap_Info"));
             }
         }
 
@@ -489,10 +489,10 @@ namespace ORT一键报告.Admin.Views
             TestItemCatalog item = SelectedTestItem;
             if (item == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectTestItem"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectTestItem"), LanguageService.Get("Cap_Info"));
                 return;
             }
-            if (MessageBox.Show($"确认删除测试项目 [{item.Name}]？", LanguageService.Get("Cap_DeleteConfirm"),
+            if (MessageBoxEx.Show($"确认删除测试项目 [{item.Name}]？", LanguageService.Get("Cap_DeleteConfirm"),
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 return;
@@ -514,11 +514,11 @@ namespace ORT一键报告.Admin.Views
                 LoadTestItems();
                 List<string> technicianLines = SyncTechniciansFromOwners();
                 technicianLines.Insert(0, $"同步完成，新增 {added} 个测试项目");
-                _ = MessageBox.Show(string.Join("\n", technicianLines), LanguageService.Get("Cap_SyncResult"));
+                _ = MessageBoxEx.Show(string.Join("\n", technicianLines), LanguageService.Get("Cap_SyncResult"));
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show($"同步失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"同步失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -536,11 +536,11 @@ namespace ORT一键报告.Admin.Views
             try
             {
                 (int added, int updated) = _planExcelService.ImportRequisition(file);
-                _ = MessageBox.Show($"领用表导入完成: 新增{added}条, 更新{updated}条", LanguageService.Get("Cap_ImportResult"));
+                _ = MessageBoxEx.Show($"领用表导入完成: 新增{added}条, 更新{updated}条", LanguageService.Get("Cap_ImportResult"));
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show($"导入领用表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"导入领用表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -574,11 +574,11 @@ namespace ORT一键报告.Admin.Views
                         : string.Join("\n", unmatched);
                     message += $"\n\n以下 {unmatched.Count} 条备注中未找到工令且工作編號非 Q 开头，未关联到领用数据:\n{list}";
                 }
-                _ = MessageBox.Show(message, LanguageService.Get("Cap_ImportResult"));
+                _ = MessageBoxEx.Show(message, LanguageService.Get("Cap_ImportResult"));
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show($"导入计划表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"导入计划表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -590,25 +590,25 @@ namespace ORT一键报告.Admin.Views
             IPermissionService permission = App.ServiceProvider.GetRequiredService<IPermissionService>();
             if (!permission.Can("admin.manage"))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_OnlyAdminClear"), LanguageService.Get("Cap_InsufficientPermission"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_OnlyAdminClear"), LanguageService.Get("Cap_InsufficientPermission"));
                 return;
             }
-            if (MessageBox.Show(LocalizationHelper.Get("Msg_ConfirmClearAll"), LanguageService.Get("Cap_ClearConfirm"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            if (MessageBoxEx.Show(LocalizationHelper.Get("Msg_ConfirmClearAll"), LanguageService.Get("Cap_ClearConfirm"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 return;
             }
-            if (MessageBox.Show(LocalizationHelper.Get("Msg_ConfirmClearAgain"), LanguageService.Get("Cap_SecondConfirm"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            if (MessageBoxEx.Show(LocalizationHelper.Get("Msg_ConfirmClearAgain"), LanguageService.Get("Cap_SecondConfirm"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 return;
             }
             try
             {
                 int n = _planExcelService.ClearAll();
-                _ = MessageBox.Show($"已清空 {n} 条记录", LanguageService.Get("Cap_Complete"));
+                _ = MessageBoxEx.Show($"已清空 {n} 条记录", LanguageService.Get("Cap_Complete"));
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show($"清空失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"清空失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -633,7 +633,7 @@ namespace ORT一键报告.Admin.Views
             string error = _admin.SaveStage(new Stage { Name = input.Values[0], Description = input.Values[1] });
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadStages();
@@ -644,7 +644,7 @@ namespace ORT一键报告.Admin.Views
             Stage stage = SelectedStage;
             if (stage == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectStage"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectStage"), LanguageService.Get("Cap_Info"));
                 return;
             }
             WindowAdminInput input = new("编辑阶段", ("阶段名", stage.Name, false), ("描述", stage.Description, false))
@@ -659,7 +659,7 @@ namespace ORT一键报告.Admin.Views
             string error = _admin.SaveStage(stage);
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadStages();
@@ -670,10 +670,10 @@ namespace ORT一键报告.Admin.Views
             Stage stage = SelectedStage;
             if (stage == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectStage"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectStage"), LanguageService.Get("Cap_Info"));
                 return;
             }
-            if (MessageBox.Show($"确认删除阶段 [{stage.Name}]？", LanguageService.Get("Cap_DeleteConfirm"),
+            if (MessageBoxEx.Show($"确认删除阶段 [{stage.Name}]？", LanguageService.Get("Cap_DeleteConfirm"),
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 return;
@@ -705,7 +705,7 @@ namespace ORT一键报告.Admin.Views
             string error = _admin.SaveTestCategory(new TestCategory { Name = input.Values[0], Description = input.Values[1] });
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadTestCategories();
@@ -717,7 +717,7 @@ namespace ORT一键报告.Admin.Views
             TestCategory category = SelectedTestCategory;
             if (category == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectTestCategory"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectTestCategory"), LanguageService.Get("Cap_Info"));
                 return;
             }
             WindowAdminInput input = new(LanguageService.Get("Admin_EditTestCategory"),
@@ -733,7 +733,7 @@ namespace ORT一键报告.Admin.Views
             string error = _admin.SaveTestCategory(category);
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             // 改名时同步测试项目上的归类
@@ -750,10 +750,10 @@ namespace ORT一键报告.Admin.Views
             TestCategory category = SelectedTestCategory;
             if (category == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectTestCategory"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectTestCategory"), LanguageService.Get("Cap_Info"));
                 return;
             }
-            if (MessageBox.Show(string.Format(LanguageService.Get("Admin_DeleteTestCategoryConfirm"), category.Name),
+            if (MessageBoxEx.Show(string.Format(LanguageService.Get("Admin_DeleteTestCategoryConfirm"), category.Name),
                 LanguageService.Get("Cap_DeleteConfirm"), MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 return;
@@ -800,7 +800,7 @@ namespace ORT一键报告.Admin.Views
             });
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadProducts();
@@ -811,7 +811,7 @@ namespace ORT一键报告.Admin.Views
             Product product = SelectedProduct;
             if (product == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectProductType"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectProductType"), LanguageService.Get("Cap_Info"));
                 return;
             }
             WindowAdminInput input = new("编辑产品类型",
@@ -830,7 +830,7 @@ namespace ORT一键报告.Admin.Views
             string error = _admin.SaveProduct(product);
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             LoadProducts();
@@ -841,10 +841,10 @@ namespace ORT一键报告.Admin.Views
             Product product = SelectedProduct;
             if (product == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectProductType"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectProductType"), LanguageService.Get("Cap_Info"));
                 return;
             }
-            if (MessageBox.Show($"确认删除产品类型 [{product.Name}]？", LanguageService.Get("Cap_DeleteConfirm"),
+            if (MessageBoxEx.Show($"确认删除产品类型 [{product.Name}]？", LanguageService.Get("Cap_DeleteConfirm"),
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             {
                 return;

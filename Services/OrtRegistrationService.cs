@@ -1,0 +1,280 @@
+using NLog;
+using ORT一键报告.Models;
+using ORT一键报告.Services.Sim44;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+
+namespace ORT一键报告.Services
+{
+    /// <summary>
+    /// 「登记 MES 测试记录」（SIM621）的编排层：把领用/计划字段拼成请求 → 用条码查 MES 带出栈板/内控/版本…
+    /// → 校验 → 写库 → 把 ORT_NO 与登记时间回填到领用/计划行。
+    ///
+    /// 对应老程式 C_SIM529 的「新增」流程（选类别/项目 → 外控条码回车带出 → 选处置结果 → 开始时间 →
+    /// 测试人员 → 数量 → 确认），SQL 见 docs/legacy-sql/C_SIM529.txt。
+    ///
+    /// 约定：登记失败不影响主记录保存；这里只回报结论，由调用方提示与记录。
+    /// </summary>
+    public sealed class OrtRegistrationService
+    {
+        private readonly Logger _logger = LogManager.GetCurrentClassLogger();
+        private readonly Sim44Service _sim44;
+
+        public OrtRegistrationService(Sim44Service sim44)
+        {
+            _sim44 = sim44;
+        }
+
+        /// <summary>
+        /// 确保已登录：先试本机保存的凭据，不行就弹登录框（owner 做属主）。返回 false 表示放弃。
+        /// </summary>
+        public bool EnsureLogin(Window owner)
+        {
+            if (_sim44.IsLoggedIn)
+            {
+                return true;
+            }
+            if (_sim44.TryAutoLogin(out _))
+            {
+                return true;
+            }
+            Window login = new Plans.Views.WindowSim44Login(_sim44);
+            if (owner != null && owner.IsVisible)
+            {
+                login.Owner = owner;
+            }
+            return login.ShowDialog() == true;
+        }
+
+        /// <summary>
+        /// 把一对「领用 + 计划」拼成 SIM621 请求。SN 有多行时只取第一行（一份报告对应一个栈板）。
+        /// 拼不出来时返回 null 并给出原因。
+        /// </summary>
+        public OrtRecordRequest BuildRequest(Requisition requisition, Plan plan, Sim44Settings settings,
+            out string error)
+        {
+            error = "";
+            settings ??= new Sim44Settings();
+            string sn = FirstLine(requisition?.SN);
+            string model = FirstNonEmpty(plan?.ModelName, requisition?.ModelName);
+            if (string.IsNullOrWhiteSpace(sn))
+            {
+                error = "这条记录没有 S/N（外控条码），无法登记测试记录";
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(model))
+            {
+                error = "这条记录没有机种，无法登记测试记录";
+                return null;
+            }
+
+            DateTime? start = plan?.StartDate ?? requisition?.RequisitionDate;
+            var request = new OrtRecordRequest
+            {
+                BarCode = sn,
+                PartNo = model,
+                MoNo = FirstNonEmpty(requisition?.ReturnRtOrder, requisition?.WorkOrder, plan?.JobNo),
+                Product = OrtRecordRules.ProductOf(plan?.Stage),
+                TestType = string.IsNullOrWhiteSpace(settings.OrtTestType) ? "Reliability" : settings.OrtTestType,
+                TestProject = plan?.TestItem ?? "",
+                Dispose = OrtRecordRules.DisposeOf(requisition?.Disposition),
+                Qty = FirstNonEmpty(requisition?.OutQty, plan?.SampleSize),
+                StartDate = start?.ToString("yyyyMMdd") ?? "",
+                TestUser = ResolveTester(plan?.Owner, settings),
+                DivisionCode = string.IsNullOrWhiteSpace(settings.OrtDivisionCode) ? "H" : settings.OrtDivisionCode,
+                PartVer = requisition?.Rev ?? "",
+                UpdUser = _sim44.CurrentUser ?? ""
+            };
+            request.DateCode = request.StartDate.Length >= 8 ? request.StartDate.Substring(0, 6) : "";
+            return request;
+        }
+
+        /// <summary>
+        /// 用条码把 MES 里的栈板/内控/工令/版本/品名规格/客户/产品别补齐（查不到就保留原值）。
+        /// </summary>
+        public (bool ok, string message) FillFromMes(OrtRecordRequest request)
+        {
+            if (request == null)
+            {
+                return (false, "没有要登记的内容");
+            }
+            try
+            {
+                OrtLookupResult lookup = _sim44.LookupOrt(request.BarCode, request.PartNo, request.TestUser);
+                if (!string.IsNullOrWhiteSpace(lookup.PalletNo))
+                {
+                    request.PalletNo = lookup.PalletNo;
+                }
+                if (!string.IsNullOrWhiteSpace(lookup.InternalSr))
+                {
+                    request.InternalSr = lookup.InternalSr;
+                }
+                if (!string.IsNullOrWhiteSpace(lookup.MoNo) && string.IsNullOrWhiteSpace(request.MoNo))
+                {
+                    request.MoNo = lookup.MoNo;
+                }
+                if (!string.IsNullOrWhiteSpace(lookup.PartNo) && string.IsNullOrWhiteSpace(request.PartNo))
+                {
+                    request.PartNo = lookup.PartNo;
+                }
+                if (!string.IsNullOrWhiteSpace(lookup.PartVer))
+                {
+                    request.PartVer = lookup.PartVer;
+                }
+                request.PartName = lookup.PartName;
+                request.CustName = lookup.CustName;
+                request.ProdType = lookup.ProdType;
+                if (lookup.SeqNo > 0)
+                {
+                    request.SeqNo = lookup.SeqNo.ToString();
+                }
+                if (!string.IsNullOrWhiteSpace(lookup.Week))
+                {
+                    request.DateCode = lookup.Week;
+                }
+                if (lookup.Warnings.Count > 0)
+                {
+                    _logger.Info($"登记测试记录带出时的提示：{string.Join("；", lookup.Warnings)}");
+                    return (true, string.Join("；", lookup.Warnings));
+                }
+                if (!lookup.OrtPlanned)
+                {
+                    return (true, "MES 的 ORT 排程里没有查到这条工令（SIM94_YN='Y'），若确认要登记可继续。");
+                }
+                return (true, "");
+            }
+            catch (Sim44Exception ex)
+            {
+                _logger.Warn($"查 MES 带出信息失败：{ex.Message}");
+                return (false, "查 MES 带出信息失败：" + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// 登记一笔：先补齐带出信息 → 必填校验 → 查重（同栈板+同工令）→ 插入。
+        /// 返回 (是否成功, 提示)；成功时 request 里的 PalletNo/SeqNo 已回填。
+        /// </summary>
+        public (bool ok, string message) Register(OrtRecordRequest request, bool skipIfExists = true)
+        {
+            if (request == null)
+            {
+                return (false, "没有要登记的内容");
+            }
+            try
+            {
+                (bool fillOk, string fillMessage) = FillFromMes(request);
+                if (!fillOk)
+                {
+                    return (false, fillMessage);
+                }
+
+                string missing = OrtRecordRules.ValidateForRegister(request);
+                if (!string.IsNullOrEmpty(missing))
+                {
+                    return (false, missing);
+                }
+
+                if (skipIfExists && Exists(request))
+                {
+                    return (true, $"这笔已经登记过（ORT_NO={request.PalletNo}），跳过。");
+                }
+
+                int affected = _sim44.InsertOrtRecord(request, out int seqNo);
+                if (affected <= 0)
+                {
+                    return (false, "MES 没有写入任何数据，请核对字段后再试。");
+                }
+                if (seqNo > 0)
+                {
+                    request.SeqNo = seqNo.ToString();
+                }
+                _logger.Info($"MES 测试记录登记成功：{request.BarCode} / 工令 {request.MoNo} / ORT_NO {request.PalletNo}"
+                             + $" / 项目 {request.TestProject} / 处置 {request.Dispose}");
+                return (true, fillMessage);
+            }
+            catch (Sim44Exception ex)
+            {
+                _logger.Error($"登记 MES 测试记录失败：{ex.Message}");
+                return (false, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "登记 MES 测试记录失败");
+                return (false, ex.Message);
+            }
+        }
+
+        /// <summary>查重：同一个栈板 + 同一个工令已经有记录就认为登记过</summary>
+        private bool Exists(OrtRecordRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.PalletNo))
+            {
+                return false;
+            }
+            try
+            {
+                List<OrtReportRecord> rows = _sim44.QueryOrtRecords("", "", request.PalletNo, "", "", "", 50);
+                string key = OrtRecordRules.DuplicateKey(request.PalletNo, request.MoNo);
+                return rows.Any(row => OrtRecordRules.DuplicateKey(row.PalletNo, row.MoNo) == key);
+            }
+            catch (Exception ex)
+            {
+                // 查重失败不拦路：宁可多一条，也不让用户登记不了（真正的重复由 MES 那边报）
+                _logger.Warn($"登记前查重失败，继续登记：{ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>计划表「负责人」→ 工号（设置里一行一个 名字=工号）；对不上返回空串让用户填</summary>
+        private static string ResolveTester(string owner, Sim44Settings settings)
+        {
+            if (string.IsNullOrWhiteSpace(owner))
+            {
+                return "";
+            }
+            string map = settings?.OrtTesterMap ?? "";
+            foreach (string pair in map.Split(new[] { ';', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int index = pair.IndexOf('=');
+                if (index <= 0)
+                {
+                    continue;
+                }
+                string name = pair.Substring(0, index).Trim();
+                string empNo = pair.Substring(index + 1).Trim();
+                if (name.Length == 0 || empNo.Length == 0)
+                {
+                    continue;
+                }
+                if (owner.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return empNo;
+                }
+            }
+            // 本身就像工号（全数字）就直接用
+            string trimmed = owner.Trim();
+            return trimmed.All(char.IsDigit) ? trimmed : "";
+        }
+
+        private static string FirstLine(string text)
+        {
+            return (text ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(item => item.Trim())
+                .FirstOrDefault(item => item.Length > 0) ?? "";
+        }
+
+        private static string FirstNonEmpty(params string[] values)
+        {
+            foreach (string value in values ?? Array.Empty<string>())
+            {
+                if (!string.IsNullOrWhiteSpace(value))
+                {
+                    return value.Trim();
+                }
+            }
+            return "";
+        }
+    }
+}

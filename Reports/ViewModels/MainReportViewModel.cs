@@ -182,7 +182,7 @@ namespace ORT一键报告.Reports.ViewModels
             if ((_reportService.UUTInfos.SNs?.Count ?? 0) == 0)
             {
                 _logger.Warn("报告概览里没有读到序列号");
-                _ = MessageBox.Show(
+                _ = MessageBoxEx.Show(
                     "没能从报告概览里读到序列号（Waterfall 表的 S/N 列）。\n"
                     + "请确认选择的是该次测试的报告概览文件；详细原因见日志。",
                     LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);

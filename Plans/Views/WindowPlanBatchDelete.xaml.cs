@@ -134,7 +134,7 @@ namespace ORT一键报告.Plans.Views
         {
             if (_rows.Count == 0)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Batch_EmptyConfirm"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Batch_EmptyConfirm"), LanguageService.Get("Cap_Info"));
                 return;
             }
             _logger.Info($"批量标记删除计划：清单 {_rows.Count} 条");

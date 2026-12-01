@@ -38,7 +38,7 @@ namespace ORT一键报告.Main.Views
             User user = _auth.CurrentUser;
             if (user == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("UserCenter_Msg_NeedLogin"), LanguageService.Get("Cap_Info"),
+                _ = MessageBoxEx.Show(LanguageService.Get("UserCenter_Msg_NeedLogin"), LanguageService.Get("Cap_Info"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 Close();
                 return;
@@ -123,7 +123,7 @@ namespace ORT一键报告.Main.Views
             string error = _auth.SaveCurrentUserProfile(txt_displayName.Text, txt_email.Text);
             if (error != null)
             {
-                _ = MessageBox.Show(this, error, LanguageService.Get("Cap_SaveFailed"));
+                _ = MessageBoxEx.Show(this, error, LanguageService.Get("Cap_SaveFailed"));
                 return;
             }
             _logger.Info($"用户中心：已保存 {_auth.CurrentUser.Username} 的资料");
@@ -133,7 +133,7 @@ namespace ORT一键报告.Main.Views
 
         private void Btn_ClearCookie_Click(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show(this, LanguageService.Get("UserCenter_ClearCookieConfirm"), LanguageService.Get("Cap_Info"),
+            if (MessageBoxEx.Show(this, LanguageService.Get("UserCenter_ClearCookieConfirm"), LanguageService.Get("Cap_Info"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;

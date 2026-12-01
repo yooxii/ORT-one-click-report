@@ -433,6 +433,87 @@ namespace ORT一键报告.Services.Sim44
             return reply["rows"] as JArray ?? [];
         }
 
+        /* ------------------------------ ORT（SIM621）报告上传 ------------------------------ */
+
+        /// <summary>
+        /// ORT 扫码带出（还原自 C_SIM529 主窗体的联动）：栈板 / 内控 / 工令 / 机种 / 版本 / 品名规格 /
+        /// 客户别 / 产品别 / 工号姓名 / 序号 / 是否 ORT 计划内。
+        /// 返回响应里的 row；可选表取不到时 row["warnings"] 里会有提示（不影响其它字段）。
+        /// </summary>
+        public JObject OrtLookup(string barcode, string partNo, string empNo, int timeoutMs = 30000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "ortlookup",
+                ["barcode"] = barcode ?? "",
+                ["partNo"] = partNo ?? "",
+                ["empNo"] = empNo ?? "",
+            }, timeoutMs);
+            return reply["row"] as JObject ?? new JObject();
+        }
+
+        /// <summary>ORT Test Report 查询（SIM621，返回行里带 ROWID_STR，供上传回写/签核定位）</summary>
+        public JArray OrtQuery(string partNo, string testProject, string palletNo, string testUser,
+            string dateFrom, string dateTo, int limit = 300, int timeoutMs = 30000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "ortquery",
+                ["partNo"] = partNo ?? "",
+                ["testProject"] = testProject ?? "",
+                ["palletNo"] = palletNo ?? "",
+                ["testUser"] = testUser ?? "",
+                ["dateFrom"] = dateFrom ?? "",
+                ["dateTo"] = dateTo ?? "",
+                ["limit"] = limit,
+            }, timeoutMs);
+            return reply["rows"] as JArray ?? [];
+        }
+
+        /// <summary>
+        /// 新增一笔 SIM621（row 里带 seqNo = 逐笔新增，不带 = 整批新增）。
+        /// 返回影响行数，顺带带出用了哪个序号（整批新增时为 0）。
+        /// </summary>
+        public int OrtInsert(JObject row, out int seqNo, int timeoutMs = 30000)
+        {
+            JObject reply = Send(new JObject { ["op"] = "ortinsert", ["row"] = row }, timeoutMs);
+            seqNo = reply.Value<int?>("seqNo") ?? 0;
+            return reply.Value<int?>("affected") ?? 0;
+        }
+
+        /// <summary>报告上传后回写 SIM621（文件名/版本/共享路径/上传人员/完成日期/测试结果），按 ROWID 定位</summary>
+        public int OrtUpdateReport(string rowId, string fileName, string fileVer, string filePath,
+            string uploadUser, string endDate, string result, int timeoutMs = 30000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "ortupdatereport",
+                ["rowId"] = rowId ?? "",
+                ["fileName"] = fileName ?? "",
+                ["fileVer"] = fileVer ?? "",
+                ["filePath"] = filePath ?? "",
+                ["uploadUser"] = uploadUser ?? "",
+                ["endDate"] = endDate ?? "",
+                ["result"] = result ?? "",
+            }, timeoutMs);
+            return reply.Value<int?>("affected") ?? 0;
+        }
+
+        /// <summary>
+        /// 呈核：调库里的 SEND_ORT_SIM621。过程里抛的原话（例如「該單據已簽核!」）
+        /// 会以 Sim44Exception 抛上来，Message 里带 ORA- 码，调用方原样显示即可。
+        /// </summary>
+        public void OrtSignOff(string rowId, string partNo, string product, int timeoutMs = 30000)
+        {
+            _ = Send(new JObject
+            {
+                ["op"] = "ortsignoff",
+                ["rowId"] = rowId ?? "",
+                ["partNo"] = partNo ?? "",
+                ["product"] = product ?? "",
+            }, timeoutMs);
+        }
+
         /// <summary>改数据库密码</summary>
         public void ChangePassword(string oldPassword, string newPassword, int timeoutMs = 30000)
         {

@@ -73,6 +73,9 @@ namespace ORT一键报告.Plans.Views
             _pathService = App.ServiceProvider.GetRequiredService<IPathService>();
             _planExcel = App.ServiceProvider.GetRequiredService<PlanExcelService>();
             _adminService = App.ServiceProvider.GetRequiredService<AdminService>();
+            // 报告扫描的快速检查开关：沿用上次保存的选择
+            menu_reportScanFast.IsChecked = _appSettings.ReportScanLayer1Only;
+
             // 看板平台配置：技术员及以上才可改；没权限就直接禁用入口（免得点了才发现不行）
             bool canOrtSettings = _permission.Can("ort.settings");
             menu_ortSettings.IsEnabled = canOrtSettings;
@@ -107,7 +110,7 @@ namespace ORT一键报告.Plans.Views
             {
                 // 有未提交的暂存修改时先确认：选「否」留在窗口继续编辑或提交，选「是」丢弃并退出
                 if (_vm.HasPendingChanges
-                    && MessageBox.Show(string.Format(LocalizationHelper.Get("Msg_ExitWithPendingFormat"), _vm.PendingText),
+                    && MessageBoxEx.Show(string.Format(LocalizationHelper.Get("Msg_ExitWithPendingFormat"), _vm.PendingText),
                         LanguageService.Get("Cap_ExitConfirm"), MessageBoxButton.YesNo, MessageBoxImage.Warning)
                     != MessageBoxResult.Yes)
                 {
@@ -224,7 +227,7 @@ namespace ORT一键报告.Plans.Views
                     return; // 已经有索引任务（做过或正在做）就不再打扰
                 }
                 _indexPrompted = true;
-                MessageBoxResult choice = MessageBox.Show(
+                MessageBoxResult choice = MessageBoxEx.Show(
                     string.Format(LanguageService.Get("Plans_Msg_IndexPrompt"), reportCount),
                     LanguageService.Get("Plans_Msg_IndexPromptTitle"),
                     MessageBoxButton.YesNo, MessageBoxImage.Question);
@@ -1175,7 +1178,7 @@ namespace ORT一键报告.Plans.Views
                         req.ReturnRtOrder = snapshot.returnRtOrder;
                     }
                     _reqEditSnapshot = null;
-                    _ = MessageBox.Show(error, LanguageService.Get("Cap_FormatValidationFailed"));
+                    _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_FormatValidationFailed"));
                     e.Cancel = true;
                     return;
                 }
@@ -1198,7 +1201,7 @@ namespace ORT一键报告.Plans.Views
                 string error = _vm.ValidateField("JobNo", plan.JobNo);
                 if (error != null)
                 {
-                    _ = MessageBox.Show(error, LanguageService.Get("Cap_FormatValidationFailed"));
+                    _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_FormatValidationFailed"));
                     e.Cancel = true;
                     return;
                 }
@@ -1211,7 +1214,7 @@ namespace ORT一键报告.Plans.Views
                     string entered = plan.JobNo?.Trim();
                     plan.JobNo = jobNoSnap.jobNo;
                     _planJobNoSnapshot = null;
-                    _ = MessageBox.Show(string.Format(LanguageService.Get("Msg_JobNoTakenInListFormat"), entered),
+                    _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_JobNoTakenInListFormat"), entered),
                         LanguageService.Get("Cap_Info"));
                     e.Cancel = true;
                     _vm.NotifyPendingChanged();
@@ -1224,7 +1227,7 @@ namespace ORT一键报告.Plans.Views
                 string error = _vm.ValidateField("Status", plan.Status);
                 if (error != null)
                 {
-                    _ = MessageBox.Show(error, LanguageService.Get("Cap_ValidationFailed"));
+                    _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_ValidationFailed"));
                     e.Cancel = true;
                     return;
                 }
@@ -1234,7 +1237,7 @@ namespace ORT一键报告.Plans.Views
                 string error = _vm.ValidateField("TestItem", plan.TestItem);
                 if (error != null)
                 {
-                    _ = MessageBox.Show(error, LanguageService.Get("Cap_ValidationFailed"));
+                    _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_ValidationFailed"));
                     e.Cancel = true;
                     return;
                 }
@@ -1400,7 +1403,7 @@ namespace ORT一键报告.Plans.Views
             {
                 return true;
             }
-            _ = MessageBox.Show(LanguageService.Get("Plans_Msg_NoEditPermission"), LanguageService.Get("Cap_Info"));
+            _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_NoEditPermission"), LanguageService.Get("Cap_Info"));
             return false;
         }
 
@@ -1486,6 +1489,20 @@ namespace ORT一键报告.Plans.Views
         /// 以及不是编号形状的记录（只读提示，不改数据）。
         /// </summary>
         /// <summary>
+        /// 工具菜单「更新报告状态（快速）」：勾选后只按 TestStatus 的数量判定，不再逐个打开
+        /// Report 里的报告文件读 F6；取消勾选回到两层完整校验。
+        /// 缓存签名里带了模式，切换后下次更新会自动重算，不会沿用旧结论。
+        /// </summary>
+        private void Menu_ReportScanFast_Click(object sender, RoutedEventArgs e)
+        {
+            bool enabled = menu_reportScanFast.IsChecked;
+            _appSettings.ReportScanLayer1Only = enabled;
+            ToastService.Show(
+                LanguageService.Get(enabled ? "Plans_Msg_ReportScanFastOn" : "Plans_Msg_ReportScanFastOff"),
+                ToastType.Info);
+        }
+
+        /// <summary>
         /// 工具菜单「ORT 报告检查与打包」：把报告文件夹做两层校验（TestStatus 数量、
         /// Report 齐全且 F6 不早于 Waterfall）→ 打 zip → 出上传清单，供后续上传使用。
         /// 入口放在工具菜单，领退表与计划表共用；默认目录取设置里的报告根目录。
@@ -1494,7 +1511,7 @@ namespace ORT一键报告.Plans.Views
         {
             if (!_permission.Can("plan.view"))
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_OrtSettingsNeedRole"),
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_OrtSettingsNeedRole"),
                     LanguageService.Get("Cap_NoPermission"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -1521,7 +1538,7 @@ namespace ORT一键报告.Plans.Views
         {
             if (!_permission.Can("ort.settings"))
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_OrtSettingsNeedRole"),
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_OrtSettingsNeedRole"),
                     LanguageService.Get("Cap_NoPermission"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -1560,7 +1577,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "导入领退表失败");
-                _ = MessageBox.Show($"导入领退表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"导入领退表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -1609,13 +1626,13 @@ namespace ORT一键报告.Plans.Views
                         : string.Join("\n", unmatched);
                     message += $"\n\n以下 {unmatched.Count} 条备注中未找到工令且工作編號非 Q 开头，未关联到领用数据:\n{list}";
                 }
-                _ = MessageBox.Show(message, LanguageService.Get("Cap_ImportResult"));
+                _ = MessageBoxEx.Show(message, LanguageService.Get("Cap_ImportResult"));
                 _vm.Refresh();
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "导入计划表失败");
-                _ = MessageBox.Show($"导入计划表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"导入计划表失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -1624,13 +1641,13 @@ namespace ORT一键报告.Plans.Views
         {
             if (!_permission.Can("plan.import"))
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_ImportNeedRole"), LanguageService.Get("Cap_NoPermission"),
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_ImportNeedRole"), LanguageService.Get("Cap_NoPermission"),
                     MessageBoxButton.OK, MessageBoxImage.Information);
                 return false;
             }
             if (_vm.HasPendingChanges)
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_ImportWithPendingChanges"), LanguageService.Get("Cap_Info"),
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_ImportWithPendingChanges"), LanguageService.Get("Cap_Info"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
@@ -1656,14 +1673,14 @@ namespace ORT一键报告.Plans.Views
                     return true;
                 }
                 _logger.Warn($"导入前自动备份失败：{result.Message}");
-                return MessageBox.Show(string.Format(LanguageService.Get("Msg_ImportBackupFailedFormat"), result.Message),
+                return MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_ImportBackupFailedFormat"), result.Message),
                     LanguageService.Get("Cap_BackupFailed"), MessageBoxButton.YesNo, MessageBoxImage.Warning)
                     == MessageBoxResult.Yes;
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "导入前自动备份失败");
-                return MessageBox.Show(string.Format(LanguageService.Get("Msg_ImportBackupFailedFormat"), ex.Message),
+                return MessageBoxEx.Show(string.Format(LanguageService.Get("Msg_ImportBackupFailedFormat"), ex.Message),
                     LanguageService.Get("Cap_BackupFailed"), MessageBoxButton.YesNo, MessageBoxImage.Warning)
                     == MessageBoxResult.Yes;
             }
@@ -1951,7 +1968,7 @@ namespace ORT一键报告.Plans.Views
             // 单体去向与操作分支一致：报废的记录不能回线（回线属于入库分支）
             if (req.Disposition != RequisitionDispositionKind.StockIn)
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_OpBlockedDispositionScrap"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_OpBlockedDispositionScrap"), LanguageService.Get("Cap_Info"));
                 return;
             }
             WindowRequisitionReturn window = new(req) { Owner = this };
@@ -1989,7 +2006,7 @@ namespace ORT一键报告.Plans.Views
                 req = NextPendingStockIn(req);
                 if (req == null)
                 {
-                    _ = MessageBox.Show(LanguageService.Get("Plans_Msg_StockInNoMorePending"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_StockInNoMorePending"), LanguageService.Get("Cap_Info"));
                     return;
                 }
                 // 下一条先选中并滚动到可见处，再打开它的入库窗口
@@ -2008,7 +2025,7 @@ namespace ORT一键报告.Plans.Views
             // 报废去向/已报废/未回线都不能入库：与单条分支限制、批量窗口同一套判定
             if (RequisitionBatchRules.StockInBlockReason(req) is string blocked)
             {
-                _ = MessageBox.Show(blocked, LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(blocked, LanguageService.Get("Cap_Info"));
                 return false;
             }
             // S/N 为附件形式时展示文件名/路径，便于确认是哪一笔
@@ -2068,7 +2085,7 @@ namespace ORT一键报告.Plans.Views
         {
             if (req == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_SelectRequisition"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_SelectRequisition"), LanguageService.Get("Cap_Info"));
                 return false;
             }
             return EnsureGridEditPermission();
@@ -2086,30 +2103,30 @@ namespace ORT一键报告.Plans.Views
             Requisition req = CurrentRequisition;
             if (req == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_SelectRequisition"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_SelectRequisition"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (!_vm.CanEdit)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_NoEditPermission"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_NoEditPermission"), LanguageService.Get("Cap_Info"));
                 return;
             }
             // 单体去向与操作分支一致：入库的记录不能报废
             if (req.Disposition != RequisitionDispositionKind.Scrap)
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_OpBlockedDispositionStockIn"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_OpBlockedDispositionStockIn"), LanguageService.Get("Cap_Info"));
                 return;
             }
             // 流程依赖：报废与回线入库是分开的（整笔只走一条分支），已登记入库不能再报废
             if (req.StockInDate != null || !string.IsNullOrWhiteSpace(req.StockInNo))
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_ScrapAfterStockIn"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_ScrapAfterStockIn"), LanguageService.Get("Cap_Info"));
                 return;
             }
             bool needsReview = _vm.NeedsReview;
             if (needsReview && req.Id <= 0)
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_SaveBeforeScrapReview"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_SaveBeforeScrapReview"), LanguageService.Get("Cap_Info"));
                 return;
             }
             string snText = !string.IsNullOrWhiteSpace(req.SN) ? req.SN : req.SnFilePath;
@@ -2135,7 +2152,7 @@ namespace ORT一键报告.Plans.Views
                     .SubmitRequisitionRequest("报废", payload, req.Id,
                         App.ServiceProvider.GetRequiredService<IPermissionService>().CurrentUser);
                 _vm.StatusMessage = LanguageService.Get("Plans_Msg_ScrapSubmitted");
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_ScrapSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_ScrapSubmitted"), LanguageService.Get("Cap_SubmitSuccess"));
             }
             else
             {
@@ -2159,7 +2176,7 @@ namespace ORT一键报告.Plans.Views
             Requisition req = CurrentRequisition;
             if (req == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_SelectRequisition"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_SelectRequisition"), LanguageService.Get("Cap_Info"));
                 return;
             }
             Plan plan = _vm.FindPlanForRequisition(req);
@@ -2178,7 +2195,7 @@ namespace ORT一键报告.Plans.Views
             Plan plan = CurrentPlan;
             if (plan == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_TemplateSelectPlan"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_TemplateSelectPlan"), LanguageService.Get("Cap_Info"));
                 return;
             }
             FlowViewModel flow;
@@ -2209,17 +2226,17 @@ namespace ORT一键报告.Plans.Views
             Plan plan = CurrentPlan;
             if (plan == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_TemplateSelectPlan"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_TemplateSelectPlan"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (!(plan.JobNo ?? "").StartsWith("QRT", StringComparison.OrdinalIgnoreCase))
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_UnitReturnNotQrt"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_UnitReturnNotQrt"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (!_vm.CanGridEdit)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_NoEditPermission"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_NoEditPermission"), LanguageService.Get("Cap_Info"));
                 return;
             }
             WindowPlanUnitReturn window = new(plan) { Owner = this };
@@ -2246,13 +2263,13 @@ namespace ORT一键报告.Plans.Views
             Requisition req = CurrentRequisition;
             if (req == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_SelectRequisition"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_SelectRequisition"), LanguageService.Get("Cap_Info"));
                 return;
             }
             Plan plan = _vm.FindPlanForRequisition(req);
             if (plan == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_GoToPlanNotFound"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_GoToPlanNotFound"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (!_vm.PlansView.Contains(plan))
@@ -2278,13 +2295,13 @@ namespace ORT一键报告.Plans.Views
             Plan plan = CurrentPlan;
             if (plan == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_TemplateSelectPlan"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_TemplateSelectPlan"), LanguageService.Get("Cap_Info"));
                 return;
             }
             Requisition req = _vm.FindRequisitionForPlan(plan);
             if (req == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_GoToReqNotFound"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_GoToReqNotFound"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (!_vm.RequisitionsView.Contains(req))
@@ -2338,7 +2355,7 @@ namespace ORT一键报告.Plans.Views
             ReportLink link = plan == null ? null : _vm.FindReportLink(plan.JobNo);
             if (link == null || !System.IO.Directory.Exists(link.ReportDir))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FolderNotFound"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FolderNotFound"), LanguageService.Get("Cap_Info"));
                 return;
             }
             try
@@ -2347,7 +2364,7 @@ namespace ORT一键报告.Plans.Views
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show($"打开失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"打开失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -2358,7 +2375,7 @@ namespace ORT一键报告.Plans.Views
             ReportLink link = plan == null ? null : _vm.FindReportLink(plan.JobNo);
             if (link == null || !System.IO.File.Exists(link.OverviewFile))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_OverviewNotFound"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_OverviewNotFound"), LanguageService.Get("Cap_Info"));
                 return;
             }
             try
@@ -2367,7 +2384,7 @@ namespace ORT一键报告.Plans.Views
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show($"打开失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"打开失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -2401,7 +2418,7 @@ namespace ORT一键报告.Plans.Views
                 if (string.IsNullOrWhiteSpace(reportService.MatchedReportDir))
                 {
                     missingTypes.AddRange(["Thermal Shock", "Burn In", "EMI"]);
-                    _ = MessageBox.Show(
+                    _ = MessageBoxEx.Show(
                         "该计划还没有绑定的报告文件夹，表头信息（测试人/审核人/项目名/阶段/图片等）将留空。\n"
                         + "请在设置里配置报告路径后，在计划表界面刷新以重新扫描报告文件夹。",
                         LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -2418,7 +2435,7 @@ namespace ORT一键报告.Plans.Views
                     }
                     if (missingTypes.Count > 0)
                     {
-                        _ = MessageBox.Show(
+                        _ = MessageBoxEx.Show(
                             $"绑定的报告文件夹里缺少以下报告：{string.Join("、", missingTypes)}。\n"
                             + "这些报告的表头信息（测试人/审核人/项目名/阶段/图片等）将留空，只填序列号/工令/周期/版本。\n"
                             + $"文件夹：{reportService.MatchedReportDir}",
@@ -2491,7 +2508,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "从计划表打开一键报告失败");
-                _ = MessageBox.Show($"打开一键报告失败：{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"打开一键报告失败：{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -2518,7 +2535,7 @@ namespace ORT一键报告.Plans.Views
             Plan plan = CurrentPlan;
             if (plan == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_TemplateSelectPlan"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_TemplateSelectPlan"), LanguageService.Get("Cap_Info"));
                 return;
             }
             ReportLink link = string.IsNullOrWhiteSpace(plan.JobNo) ? null : _vm.FindReportLink(plan.JobNo);
@@ -2539,7 +2556,7 @@ namespace ORT一键报告.Plans.Views
             List<string> files = FindReportFiles(link.ReportDir);
             if (files.Count == 0)
             {
-                _ = MessageBox.Show(string.Format(LanguageService.Get("Plans_Msg_TemplateFileMissing"), link.ReportDir),
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Plans_Msg_TemplateFileMissing"), link.ReportDir),
                     LanguageService.Get("Cap_Info"));
                 return;
             }
@@ -2571,7 +2588,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "打开报告文件失败");
-                _ = MessageBox.Show($"打开报告文件失败：{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"打开报告文件失败：{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -2626,7 +2643,7 @@ namespace ORT一键报告.Plans.Views
         private void Menu_ReportTemplate_Click(object sender, RoutedEventArgs e) => OpenReportTemplateWindow(null);
 
         /// <summary>
-        /// 工具菜单/工具栏：更新报告文件夹（重新扫描报告根目录，刷新计划表的报告标记）
+        /// 工具菜单/工具栏：更新报告状态（重新扫描报告根目录，按两层校验刷新计划表的报告状态与完成狀況）
         /// </summary>
         private void Menu_RefreshReportLinks_Click(object sender, RoutedEventArgs e)
         {
@@ -2664,7 +2681,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "打开报告模板工具失败");
-                _ = MessageBox.Show($"打开报告模板工具失败：{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"打开报告模板工具失败：{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 
@@ -2708,7 +2725,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "建立计划索引失败");
-                _ = MessageBox.Show(string.Format(LanguageService.Get("PlanIndex_Msg_IndexFailedFormat"), ex.Message),
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("PlanIndex_Msg_IndexFailedFormat"), ex.Message),
                     LanguageService.Get("Cap_Error"));
             }
         }
@@ -2809,7 +2826,7 @@ namespace ORT一键报告.Plans.Views
                         {
                             target.ReturnRtOrder = oldReturnRt;
                         }
-                        _ = MessageBox.Show($"{columns[colIndex].Header}: {error}", LanguageService.Get("Cap_PasteValidationFailed"));
+                        _ = MessageBoxEx.Show($"{columns[colIndex].Header}: {error}", LanguageService.Get("Cap_PasteValidationFailed"));
                     }
                 }
             }
@@ -2856,7 +2873,7 @@ namespace ORT一键报告.Plans.Views
                     string error = SetPlanFieldValue(target, columns[colIndex].SortMemberPath, rows[i][j]);
                     if (error != null)
                     {
-                        _ = MessageBox.Show($"{columns[colIndex].Header}: {error}", LanguageService.Get("Cap_PasteValidationFailed"));
+                        _ = MessageBoxEx.Show($"{columns[colIndex].Header}: {error}", LanguageService.Get("Cap_PasteValidationFailed"));
                     }
                 }
             }
@@ -3122,7 +3139,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "打开回线转移单失败");
-                _ = MessageBox.Show($"打开回线转移单失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"打开回线转移单失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 

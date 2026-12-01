@@ -414,7 +414,7 @@ namespace ORT一键报告.Reports.Views
 
             if (conflicts.Count > 0)
             {
-                MessageBox.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_ConflictFormat"), string.Join(Environment.NewLine, conflicts)),
+                MessageBoxEx.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_ConflictFormat"), string.Join(Environment.NewLine, conflicts)),
                     LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
@@ -958,7 +958,7 @@ namespace ORT一键报告.Reports.Views
                 string folderName = ReportTemplateService.BuildFolderName(model, week, txt_jobNo.Text?.Trim());
                 string targetFolder = Path.Combine(output, folderName);
                 if (Directory.Exists(targetFolder)
-                    && MessageBox.Show(LanguageService.Get("ReportTemplate_Msg_FolderExists"), LanguageService.Get("Cap_Info"),
+                    && MessageBoxEx.Show(LanguageService.Get("ReportTemplate_Msg_FolderExists"), LanguageService.Get("Cap_Info"),
                         MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 {
                     return;
@@ -991,7 +991,7 @@ namespace ORT一键报告.Reports.Views
                 {
                     _lastFolder = result.Folder;
                     ToastService.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_GeneratedFormat"), result.Folder), ToastType.Info);
-                    if (MessageBox.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_GeneratedFormat"), result.Folder),
+                    if (MessageBoxEx.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_GeneratedFormat"), result.Folder),
                         LanguageService.Get("Cap_Success"), MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
                     {
                         OpenFolder(result.Folder);
@@ -1000,14 +1000,14 @@ namespace ORT一键报告.Reports.Views
                 else
                 {
                     ToastService.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_FailedFormat"), result.Message), ToastType.Warning);
-                    MessageBox.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_FailedFormat"), result.Message),
+                    MessageBoxEx.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_FailedFormat"), result.Message),
                         LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "生成报告模板失败");
-                MessageBox.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_FailedFormat"), ex.Message),
+                MessageBoxEx.Show(string.Format(LanguageService.Get("ReportTemplate_Msg_FailedFormat"), ex.Message),
                     LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }

@@ -154,6 +154,7 @@ namespace ORT一键报告.Services
             ConfigureJournal();
             MigrateLegacyPlansToRequisitions();
             BackfillRequisitionDisposition();
+            MigrateReportStatusText();
             _logger.Info($"数据库初始化完成: {DbPath}（数据文件夹: {DataDir}{(IsNetworkFolder ? "，网络共享" : "")}，日志模式: {CurrentJournalMode() ?? "未知"}{(IsUsingFallbackDataFolder ? "，已回退到默认目录" : "")}）");
         }
 
@@ -292,6 +293,27 @@ namespace ORT一键报告.Services
             catch (Exception ex)
             {
                 _logger.Warn(ex, "单体去向回填失败（不影响启动）");
+            }
+        }
+
+        /// <summary>
+        /// 报告状态改名迁移：这个状态以前叫「已完成」，现在叫「已上传」（判定口径也换成了两层校验）。
+        /// 把历史数据里的旧值一次性改成新值，避免下拉框匹配不上显示成空白。幂等。
+        /// </summary>
+        private void MigrateReportStatusText()
+        {
+            try
+            {
+                int changed = FreeSql.Ado.ExecuteNonQuery(
+                    $"UPDATE plans SET ReportStatus = '{ReportStatusKind.Complete}' WHERE ReportStatus = '{ReportStatusKind.LegacyComplete}'");
+                if (changed > 0)
+                {
+                    _logger.Info($"报告状态改名迁移完成：已完成 → 已上传，共 {changed} 条");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "报告状态改名迁移失败（不影响启动）");
             }
         }
 

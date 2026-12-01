@@ -95,7 +95,7 @@ namespace ORT一键报告.Main.Views
             OrtBoardSettings data = Collect();
             if (!data.IsQueryReady(out string queryError))
             {
-                _ = MessageBox.Show(queryError, LanguageService.Get("Ort_Settings_Title"),
+                _ = MessageBoxEx.Show(queryError, LanguageService.Get("Ort_Settings_Title"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
@@ -109,7 +109,7 @@ namespace ORT一键报告.Main.Views
                 if (string.IsNullOrWhiteSpace(item.Value)
                     || !Uri.TryCreate(item.Value, UriKind.Absolute, out _))
                 {
-                    _ = MessageBox.Show(string.Format(LanguageService.Get("Ort_Settings_UrlInvalidFormat"), item.Label),
+                    _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Ort_Settings_UrlInvalidFormat"), item.Label),
                         LanguageService.Get("Ort_Settings_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return false;
                 }
@@ -167,7 +167,7 @@ namespace ORT一键报告.Main.Views
             string entryId = OrtBoardEndpoints.ExtractEntryId(input);
             if (string.IsNullOrEmpty(entryId))
             {
-                _ = MessageBox.Show(LanguageService.Get("Ort_Settings_ExtractEntryFailed"),
+                _ = MessageBoxEx.Show(LanguageService.Get("Ort_Settings_ExtractEntryFailed"),
                     LanguageService.Get("Ort_Settings_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -185,7 +185,7 @@ namespace ORT一键报告.Main.Views
             {
                 if (string.IsNullOrWhiteSpace(txt_ortEntryId.Text))
                 {
-                    _ = MessageBox.Show(LanguageService.Get("Ort_Settings_EntryRequired"),
+                    _ = MessageBoxEx.Show(LanguageService.Get("Ort_Settings_EntryRequired"),
                         LanguageService.Get("Ort_Settings_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -197,7 +197,7 @@ namespace ORT一键报告.Main.Views
                     .GetRequiredService<OrtBoardService>().ProbeWidgetsAsync().ConfigureAwait(true);
                 if (!ok)
                 {
-                    _ = MessageBox.Show(message ?? LanguageService.Get("Ort_Settings_ProbeFailed"),
+                    _ = MessageBoxEx.Show(message ?? LanguageService.Get("Ort_Settings_ProbeFailed"),
                         LanguageService.Get("Ort_Settings_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -214,7 +214,7 @@ namespace ORT一键报告.Main.Views
             catch (Exception ex)
             {
                 _logger.Warn(ex, "读取控件列表失败");
-                _ = MessageBox.Show(ex.Message, LanguageService.Get("Ort_Settings_Title"),
+                _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("Ort_Settings_Title"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
@@ -226,7 +226,7 @@ namespace ORT一键报告.Main.Views
         /// <summary>恢复默认：链接配置回到默认，TargetEntryId/WidgetHint 清空（它们不是默认值）</summary>
         private void Btn_OrtRestoreDefaults_Click(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show(LanguageService.Get("Ort_Settings_RestoreConfirm"),
+            if (MessageBoxEx.Show(LanguageService.Get("Ort_Settings_RestoreConfirm"),
                 LanguageService.Get("Ort_Settings_Title"), MessageBoxButton.YesNo, MessageBoxImage.Question)
                 != MessageBoxResult.Yes)
             {
@@ -238,7 +238,7 @@ namespace ORT一键报告.Main.Views
 
             // 只刷新界面，不写库：设置窗口随「保存」一起落库，独立窗口由用户点自己的保存
             LoadFrom(reset);
-            _ = MessageBox.Show(LanguageService.Get("Ort_Settings_RestoreDone"),
+            _ = MessageBoxEx.Show(LanguageService.Get("Ort_Settings_RestoreDone"),
                 LanguageService.Get("Ort_Settings_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
 

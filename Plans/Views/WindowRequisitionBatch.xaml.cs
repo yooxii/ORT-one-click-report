@@ -187,12 +187,12 @@ namespace ORT一键报告.Plans.Views
             Requisition req = dg_items.SelectedItem as Requisition ?? _rows.FirstOrDefault();
             if (req == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Batch_EmptyConfirm"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Batch_EmptyConfirm"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (string.IsNullOrWhiteSpace(req.ReturnRtOrder))
             {
-                _ = MessageBox.Show(LanguageService.Get("ReqReturn_MesNeedRtOrder"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("ReqReturn_MesNeedRtOrder"), LanguageService.Get("Cap_Info"));
                 return;
             }
             Sim44Service service = App.ServiceProvider.GetRequiredService<Sim44Service>();
@@ -254,19 +254,19 @@ namespace ORT一键报告.Plans.Views
         {
             if (_rows.Count == 0)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Batch_EmptyConfirm"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Batch_EmptyConfirm"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (Targets.Count == 0)
             {
-                _ = MessageBox.Show(LanguageService.Get("Plans_Msg_BatchNoneApplied"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Plans_Msg_BatchNoneApplied"), LanguageService.Get("Cap_Info"));
                 return;
             }
             if (_mode == RequisitionBatchMode.Return)
             {
                 if (dp_returnDate.SelectedDate is not DateTime date)
                 {
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillReturnDate"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillReturnDate"), LanguageService.Get("Cap_Info"));
                     return;
                 }
                 ReturnDate = date;

@@ -185,7 +185,7 @@ namespace ORT一键报告.Plans.Views
             string path = ResolveLegacyPath();
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             {
-                MessageBox.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_NotFoundFormat"), path),
+                MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_NotFoundFormat"), path),
                     LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -201,7 +201,7 @@ namespace ORT一键报告.Plans.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_LaunchFailedFormat"), ex.Message),
+                MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_LaunchFailedFormat"), ex.Message),
                     LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
@@ -245,14 +245,14 @@ namespace ORT一键报告.Plans.Views
                 _logger.Warn($"OQC 查询失败（{ex.Code}）：{ex.Message}"
                              + (string.IsNullOrWhiteSpace(ex.Detail) ? "" : "｜SQL：" + ex.Detail));
                 SetHint(ex.Message);
-                MessageBox.Show(this, ex.Message, LanguageService.Get("Cap_Error"),
+                MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_Error"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "OQC 查询异常");
                 SetHint(ex.Message);
-                MessageBox.Show(this, ex.Message, LanguageService.Get("Cap_Error"),
+                MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_Error"),
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally

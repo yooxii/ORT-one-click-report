@@ -100,7 +100,7 @@ namespace ORT一键报告.Main.Views
                 return;
             }
             string names = string.Join("、", selected.Select(a => string.IsNullOrWhiteSpace(a.Account) ? "(新行)" : a.Account));
-            if (MessageBox.Show(string.Format(LanguageService.Get("PortalAccounts_DeleteConfirm"), names),
+            if (MessageBoxEx.Show(string.Format(LanguageService.Get("PortalAccounts_DeleteConfirm"), names),
                 LanguageService.Get("PortalAccounts_Title"), MessageBoxButton.YesNo, MessageBoxImage.Question)
                 != MessageBoxResult.Yes)
             {
@@ -159,7 +159,7 @@ namespace ORT一键报告.Main.Views
                 if (errors.Count > 0)
                 {
                     txt_status.Text = string.Join("；", errors);
-                    MessageBox.Show(string.Join("\n", errors), LanguageService.Get("PortalAccounts_Title"),
+                    MessageBoxEx.Show(string.Join("\n", errors), LanguageService.Get("PortalAccounts_Title"),
                         MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -169,7 +169,7 @@ namespace ORT一键报告.Main.Views
             catch (Exception ex)
             {
                 txt_status.Text = "保存失败：" + ex.Message;
-                MessageBox.Show(ex.Message, LanguageService.Get("PortalAccounts_Title"),
+                MessageBoxEx.Show(ex.Message, LanguageService.Get("PortalAccounts_Title"),
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }

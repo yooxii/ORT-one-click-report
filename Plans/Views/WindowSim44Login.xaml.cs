@@ -117,7 +117,7 @@ namespace ORT一键报告.Plans.Views
                 (bool ok, string message) = await Task.Run(() => _service.SelfTest());
                 string caption = LanguageService.Get(ok ? "Sim44_SelfTest_Ok" : "Sim44_SelfTest_Fail");
                 txt_msg.Text = message;
-                MessageBox.Show(this, message, caption, MessageBoxButton.OK,
+                MessageBoxEx.Show(this, message, caption, MessageBoxButton.OK,
                     ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
             }
             finally

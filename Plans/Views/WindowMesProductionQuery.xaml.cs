@@ -161,7 +161,7 @@ namespace ORT一键报告.Plans.Views
             string part = txt_st_part.Text.Trim();
             if (string.IsNullOrEmpty(part))
             {
-                MessageBox.Show(this, LanguageService.Get("ProdQuery_Msg_PartRequired"), LanguageService.Get("Cap_Info"));
+                MessageBoxEx.Show(this, LanguageService.Get("ProdQuery_Msg_PartRequired"), LanguageService.Get("Cap_Info"));
                 txt_st_part.Focus();
                 return;
             }
@@ -201,14 +201,14 @@ namespace ORT一键报告.Plans.Views
                 _logger.Warn($"MES 生产查询失败（{ex.Code}）：{ex.Message}"
                              + (string.IsNullOrWhiteSpace(ex.Detail) ? "" : "｜SQL：" + ex.Detail));
                 SetHint(ex.Message);
-                MessageBox.Show(this, ex.Message, LanguageService.Get("Cap_Error"),
+                MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_Error"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "MES 生产查询异常");
                 SetHint(ex.Message);
-                MessageBox.Show(this, ex.Message, LanguageService.Get("Cap_Error"),
+                MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_Error"),
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally

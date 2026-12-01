@@ -379,12 +379,12 @@ namespace ORT一键报告.Reports.Views
             catch (FileNotFoundException ex)
             {
                 _logger.Error(ex, "报告文件不存在");
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_ReportFileNotFound"), LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_ReportFileNotFound"), LanguageService.Get("Cap_Error"));
             }
             catch (Exception ex)
             {
                 _logger.Error(ex, "读取报告出现错误");
-                _ = MessageBox.Show($"读取报告出现错误{ex}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"读取报告出现错误{ex}", LanguageService.Get("Cap_Error"));
             }
             finally
             {

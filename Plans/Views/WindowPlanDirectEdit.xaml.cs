@@ -66,6 +66,9 @@ namespace ORT一键报告.Plans.Views
             Title = editTarget == null ? "计划表新增（非领用）" : "计划表编辑";
             // 「转为领用」只在新增时有意义（编辑时已有记录，改走领用要走领退表编辑）
             btn_convertToRequisition.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
+            // 「同时登记 MES 测试记录」同样只在新增时给（编辑不该顺手再建一条 MES 记录）
+            chk_registerOrt.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
+            chk_registerOrt.IsChecked = editTarget == null && Services.Sim44.Sim44Service.ReadSettings().OrtRegisterByDefault;
 
             cb_testItem.ItemsSource = _admin.GetTestItems().Select(t => t.Name).ToList();
             cb_stage.ItemsSource = _admin.GetStages().Select(s => s.Name).ToList();
@@ -215,7 +218,7 @@ namespace ORT一键报告.Plans.Views
         {
             if (dp_startDate.SelectedDate is not DateTime start)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillStartTime"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillStartTime"), LanguageService.Get("Cap_Info"));
                 return;
             }
             GenerateJobNo(start);
@@ -244,7 +247,7 @@ namespace ORT一键报告.Plans.Views
             string jobNoError = PlanValidation.ValidateJobNo(jobNo);
             if (jobNoError != null)
             {
-                _ = MessageBox.Show(jobNoError, LanguageService.Get("Cap_FormatValidationFailed"));
+                _ = MessageBoxEx.Show(jobNoError, LanguageService.Get("Cap_FormatValidationFailed"));
                 return;
             }
             long selfId = _editTarget?.Id ?? 0;
@@ -253,13 +256,16 @@ namespace ORT一键报告.Plans.Views
                 : _db.FreeSql.Select<Plan>().Where(p => p.JobNo == jobNo && p.Id != selfId).Any();
             if (taken)
             {
-                _ = MessageBox.Show(string.Format(LocalizationHelper.Get(
+                _ = MessageBoxEx.Show(string.Format(LocalizationHelper.Get(
                         _jobNoTaken != null ? "Msg_JobNoTakenInListFormat" : "Msg_JobNoExistsFormat"), jobNo),
                     LanguageService.Get("Cap_Info"));
                 return;
             }
 
             PlanResult = BuildPlanFromInputs(jobNo);
+            // 「同时登记 MES 测试记录」：勾选状态跟着这一行走，真正登记在「提交保存」写库成功之后
+            PlanResult.RegisterOrtOnSave = chk_registerOrt.Visibility == Visibility.Visible
+                                           && chk_registerOrt.IsChecked == true;
 
             // 非模态窗口：触发 Saved 事件后关闭，由调用方处理暂存/提审
             Saved?.Invoke(PlanResult, _editTarget?.Id ?? 0);
@@ -287,27 +293,27 @@ namespace ORT一键报告.Plans.Views
         {
             if (cb_testItem.SelectedItem == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectTestItem"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectTestItem"), LanguageService.Get("Cap_Info"));
                 return false;
             }
             if (dp_startDate.SelectedDate == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillStartTime"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillStartTime"), LanguageService.Get("Cap_Info"));
                 return false;
             }
             if (cb_stage.SelectedItem == null)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectStage"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectStage"), LanguageService.Get("Cap_Info"));
                 return false;
             }
             if (string.IsNullOrWhiteSpace(txt_model.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillModelName"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillModelName"), LanguageService.Get("Cap_Info"));
                 return false;
             }
             if (requireRemark && string.IsNullOrWhiteSpace(txt_remark.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillRemark"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillRemark"), LanguageService.Get("Cap_Info"));
                 return false;
             }
             return true;

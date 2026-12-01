@@ -216,7 +216,7 @@ namespace ORT一键报告.Reports.Views
             if (dialog.ShowDialog() != true)
             {
                 _logger.Warn("未选择ATE数据文件");
-                _ = MessageBox.Show(LanguageService.Get("Msg_NoATEFile"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_NoATEFile"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             await LoadFromFileAsync(dialog.FileName);
@@ -226,7 +226,7 @@ namespace ORT一键报告.Reports.Views
         {
             if (string.IsNullOrWhiteSpace(ATEFilePath))
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_NoATEFile"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_NoATEFile"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             await LoadFromFileAsync(ATEFilePath);
@@ -244,7 +244,7 @@ namespace ORT一键报告.Reports.Views
                 if (sheet == null)
                 {
                     _logger.Warn($"ATE 数据文件里找不到 S/N / MAX_SPEC 行：{fileName}");
-                    _ = MessageBox.Show(LanguageService.Get("Msg_NoATEData"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    _ = MessageBoxEx.Show(LanguageService.Get("Msg_NoATEData"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
                 _sheet = sheet;
@@ -257,7 +257,7 @@ namespace ORT一键报告.Reports.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "读取ATE数据发生错误");
-                _ = MessageBox.Show(ex.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
+                _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
@@ -501,7 +501,7 @@ namespace ORT一键报告.Reports.Views
             if (target != _pool && target.Count >= (_sheet?.MaxPerGroup ?? int.MaxValue) && !target.Contains(row))
             {
                 string group = ReferenceEquals(target, _pre) ? LanguageService.Get("ATE_PreTest") : LanguageService.Get("ATE_PostTest");
-                _ = MessageBox.Show(
+                _ = MessageBoxEx.Show(
                     string.Format(LanguageService.Get("ATE_CapacityFull"), group, _sheet.MaxPerGroup),
                     LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
@@ -530,7 +530,7 @@ namespace ORT一键报告.Reports.Views
             List<RowVm> selected = SelectedRows();
             if (selected.Count == 0)
             {
-                _ = MessageBox.Show(LanguageService.Get("ATE_NoSelection"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(LanguageService.Get("ATE_NoSelection"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             foreach (RowVm row in selected)
@@ -579,7 +579,7 @@ namespace ORT一键报告.Reports.Views
             }
             if (bad.Count == 0)
             {
-                _ = MessageBox.Show(LanguageService.Get("ATE_NoOutOfSpec"), LanguageService.Get("ATE_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
+                _ = MessageBoxEx.Show(LanguageService.Get("ATE_NoOutOfSpec"), LanguageService.Get("ATE_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             _badCursor %= bad.Count;
@@ -615,7 +615,7 @@ namespace ORT一键报告.Reports.Views
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show(ex.Message, LanguageService.Get("Cap_ATEReportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
+                _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("Cap_ATEReportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
             string extension = template.Extension;
@@ -632,11 +632,11 @@ namespace ORT一键报告.Reports.Views
             (bool ok, string error) = await GenerateReportAsync(template, dialog.FileName);
             if (ok)
             {
-                _ = MessageBox.Show(string.Format(LanguageService.Get("ATE_Saved"), dialog.FileName), LanguageService.Get("ATE_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("ATE_Saved"), dialog.FileName), LanguageService.Get("ATE_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_ATEReportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_ATEReportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -648,12 +648,12 @@ namespace ORT一键报告.Reports.Views
             }
             if (SubmitHandler == null)
             {
-                _ = MessageBox.Show(LanguageService.Get("ATE_SubmitNoTarget"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(LanguageService.Get("ATE_SubmitNoTarget"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             if (cmb_reportType.SelectedItem is not string reportType)
             {
-                _ = MessageBox.Show(LanguageService.Get("ATE_NoReportType"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(LanguageService.Get("ATE_NoReportType"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             FileInfo template;
@@ -663,7 +663,7 @@ namespace ORT一键报告.Reports.Views
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show(ex.Message, LanguageService.Get("Cap_ATEReportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
+                _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("Cap_ATEReportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
             AppSettingsService settings = App.ServiceProvider.GetService(typeof(AppSettingsService)) as AppSettingsService;
@@ -676,16 +676,16 @@ namespace ORT一键报告.Reports.Views
             (bool generated, string error) = await GenerateReportAsync(template, outputPath);
             if (!generated)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_ATEReportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_ATEReportFailed"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
             if (SubmitHandler(reportType, outputPath))
             {
-                _ = MessageBox.Show(string.Format(LanguageService.Get("ATE_Submitted"), reportType, outputPath), LanguageService.Get("ATE_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("ATE_Submitted"), reportType, outputPath), LanguageService.Get("ATE_Title"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
             else
             {
-                _ = MessageBox.Show(LanguageService.Get("ATE_SubmitNoTarget"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                _ = MessageBoxEx.Show(LanguageService.Get("ATE_SubmitNoTarget"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -722,7 +722,7 @@ namespace ORT一键报告.Reports.Views
             {
                 return true;
             }
-            _ = MessageBox.Show(LanguageService.Get("Msg_NoATEFile"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+            _ = MessageBoxEx.Show(LanguageService.Get("Msg_NoATEFile"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
 

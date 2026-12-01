@@ -408,7 +408,7 @@ namespace ORT一键报告.Review.Views
 
         private void Btn_Approve_Click(object sender, RoutedEventArgs e)
         {
-            if (MessageBox.Show(LocalizationHelper.Get("Msg_ConfirmApprove"), LanguageService.Get("Cap_ReviewConfirm"),
+            if (MessageBoxEx.Show(LocalizationHelper.Get("Msg_ConfirmApprove"), LanguageService.Get("Cap_ReviewConfirm"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -416,10 +416,10 @@ namespace ORT一键报告.Review.Views
             string error = _reviewService.Approve(_request.Id, _auth.CurrentOperatorName, txt_comment.Text?.Trim());
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_ReviewFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_ReviewFailed"));
                 return;
             }
-            _ = MessageBox.Show(LocalizationHelper.Get("Msg_Approved"), LanguageService.Get("Cap_ReviewComplete"));
+            _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_Approved"), LanguageService.Get("Cap_ReviewComplete"));
             DialogResult = true;
         }
 
@@ -427,10 +427,10 @@ namespace ORT一键报告.Review.Views
         {
             if (string.IsNullOrWhiteSpace(txt_comment.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillRejectReason"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillRejectReason"), LanguageService.Get("Cap_Info"));
                 return;
             }
-            if (MessageBox.Show(LocalizationHelper.Get("Msg_ConfirmReject"), LanguageService.Get("Cap_ReviewConfirm"),
+            if (MessageBoxEx.Show(LocalizationHelper.Get("Msg_ConfirmReject"), LanguageService.Get("Cap_ReviewConfirm"),
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -438,10 +438,10 @@ namespace ORT一键报告.Review.Views
             string error = _reviewService.Reject(_request.Id, _auth.CurrentOperatorName, txt_comment.Text?.Trim());
             if (error != null)
             {
-                _ = MessageBox.Show(error, LanguageService.Get("Cap_ReviewFailed"));
+                _ = MessageBoxEx.Show(error, LanguageService.Get("Cap_ReviewFailed"));
                 return;
             }
-            _ = MessageBox.Show(LocalizationHelper.Get("Msg_Rejected"), LanguageService.Get("Cap_ReviewComplete"));
+            _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_Rejected"), LanguageService.Get("Cap_ReviewComplete"));
             DialogResult = true;
         }
 

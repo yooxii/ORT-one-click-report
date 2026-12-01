@@ -109,6 +109,11 @@
                           ToolTip="{lex:Loc Plans_ToolTip_ReportTemplate}"/>
                 <MenuItem Header="{lex:Loc Plans_RefreshReports}" Click="Menu_RefreshReportLinks_Click"
                           ToolTip="{lex:Loc Plans_ToolTip_RefreshReports}"/>
+                <!--更新报告状态（快速）：勾上就只查第一层（TestStatus 数量），不逐个读 Report 里的报告文件，
+                    快很多但漏掉第二层的问题（缺报告 / F6 早于 Waterfall）；缓存签名带模式，切换后自动重算-->
+                <MenuItem x:Name="menu_reportScanFast" Header="{lex:Loc Plans_Menu_ReportScanFast}"
+                          IsCheckable="True" Click="Menu_ReportScanFast_Click"
+                          ToolTip="{lex:Loc Plans_ToolTip_ReportScanFast}"/>
                 <MenuItem Header="{lex:Loc Plans_Menu_PlanIndex}" Click="Menu_PlanIndex_Click"
                           ToolTip="{lex:Loc PlanIndex_ToolTip_Build}"/>
                 <!--ORT 报告检查与打包：两层校验（TestStatus 数量、Report 齐全且 F6 不早于 Waterfall）→ 打 zip → 出上传清单，

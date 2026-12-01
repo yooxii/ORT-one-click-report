@@ -131,9 +131,9 @@ namespace ORT一键报告.Models
 
         private string _reportStatus;
         /// <summary>
-        /// 报告状态（已完成 / 进行中 / 无要求）：扫描报告文件夹时按两层校验自动写入；
+        /// 报告状态（已上传 / 进行中 / 无要求）：扫描报告文件夹时按两层校验自动写入；
         /// 用户手工设为「无要求」后不再被扫描覆盖，改回其他值则下次扫描重新接管。
-        /// null 表示尚未扫描且用户未设置。
+        /// null 表示尚未扫描且用户未设置。旧数据里的「已完成」由启动时的迁移改成「已上传」。
         /// </summary>
         [Column(StringLength = 16, IsNullable = true)]
         public string ReportStatus { get => _reportStatus; set => SetProperty(ref _reportStatus, value); }
@@ -227,5 +227,37 @@ namespace ORT一键报告.Models
         [Column(IsIgnore = true)]
         [Newtonsoft.Json.JsonIgnore]
         public bool HasReportLink { get => _hasReportLink; set => SetProperty(ref _hasReportLink, value); }
+
+        /* ------------------ MES 测试记录（SIM621） ------------------ */
+
+        private string _ortNo;
+        /// <summary>
+        /// 登记成功后记下的 MES ORT_NO（就是 SIM621 的 PALLET_NO / 栈板号）；
+        /// 报告上传时按它定位那条记录。
+        /// </summary>
+        [Column(StringLength = 32, IsNullable = true)]
+        public string OrtNo { get => _ortNo; set => SetProperty(ref _ortNo, value); }
+
+        private System.DateTime? _ortRegisteredAt;
+        /// <summary>MES 测试记录的登记时间（为空表示还没登记过）</summary>
+        [Column(IsNullable = true)]
+        public System.DateTime? OrtRegisteredAt
+        {
+            get => _ortRegisteredAt;
+            set => SetProperty(ref _ortRegisteredAt, value);
+        }
+
+        private bool _registerOrtOnSave;
+        /// <summary>
+        /// 「同时登记 MES 测试记录（ORT）」的勾选状态：只在内存里传，不落库
+        /// （真正登记发生在提交保存之后，见 OrtRegistrationService）
+        /// </summary>
+        [Column(IsIgnore = true)]
+        [Newtonsoft.Json.JsonIgnore]
+        public bool RegisterOrtOnSave
+        {
+            get => _registerOrtOnSave;
+            set => SetProperty(ref _registerOrtOnSave, value);
+        }
     }
 }

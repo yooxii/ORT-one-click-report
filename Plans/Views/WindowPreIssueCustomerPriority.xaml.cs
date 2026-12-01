@@ -202,7 +202,7 @@ namespace ORT一键报告.Plans.Views
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show(ex.Message, LanguageService.Get("PreIssue_CustomerPriority"),
+                _ = MessageBoxEx.Show(ex.Message, LanguageService.Get("PreIssue_CustomerPriority"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }

@@ -627,16 +627,16 @@
     <value>已清除该账号的密码：该账号现在只凭用户名即可登录，登录后会提示本人设置密码</value>
   </data>
   <data name="Plans_RefreshReports" xml:space="preserve">
-    <value>更新报告文件夹</value>
+    <value>更新报告状态</value>
   </data>
   <data name="Plans_ToolTip_RefreshReports" xml:space="preserve">
-    <value>重新扫描报告根目录，刷新计划表上的报告标记（新建的报告文件夹不必重启程序）</value>
+    <value>重新扫描报告根目录，按两层校验更新计划表的「报告状态」与「完成狀況」（新建或改过的报告文件夹不必重启程序）</value>
   </data>
   <data name="Plans_Msg_ReportsUpdating" xml:space="preserve">
-    <value>正在更新报告文件夹…</value>
+    <value>正在更新报告状态…</value>
   </data>
   <data name="Plans_Msg_ReportsUpdatedFormat" xml:space="preserve">
-    <value>报告文件夹已更新：匹配到 {0} 个报告夹</value>
+    <value>报告状态已更新：匹配到 {0} 个报告夹</value>
   </data>
   <data name="ReportTemplate_DragToResize" xml:space="preserve">
     <value>拖动可调整高度</value>
@@ -1161,7 +1161,8 @@
     <value>只有管理员可以清空计划数据</value>
   </data>
   <data name="Msg_ConfirmClearAll" xml:space="preserve">
-    <value>确认清空领退表和计划表的全部数据？此操作不可恢复！\n建议操作前先导出备份。</value>
+    <value>确认清空领退表和计划表的全部数据？此操作不可恢复！
+建议操作前先导出备份。</value>
   </data>
   <data name="Msg_ConfirmClearAgain" xml:space="preserve">
     <value>再次确认：真的要清空全部计划数据吗？</value>
@@ -1218,10 +1219,12 @@
     <value>請填寫備註</value>
   </data>
   <data name="Msg_OverviewNotFound" xml:space="preserve">
-    <value>未找到该工作编号对应的报告概览文件。\n请确认设置中的报告路径正确，且报告夹中包含 Excel 概览文件。</value>
+    <value>未找到该工作编号对应的报告概览文件。
+请确认设置中的报告路径正确，且报告夹中包含 Excel 概览文件。</value>
   </data>
   <data name="Msg_FolderNotFound" xml:space="preserve">
-    <value>未找到该工作编号对应的报告文件夹。\n请确认设置中的报告路径正确，且报告夹名称包含工作编号。</value>
+    <value>未找到该工作编号对应的报告文件夹。
+请确认设置中的报告路径正确，且报告夹名称包含工作编号。</value>
   </data>
   <data name="Msg_FillDocNo" xml:space="preserve">
     <value>請填寫領料單据號</value>
@@ -2469,8 +2472,8 @@
   <data name="Dlg_PickReportFile" xml:space="preserve"><value>选择要查看的报告文件</value></data>
   <data name="Dlg_PickReportFileHint" xml:space="preserve"><value>报告文件夹里有多个文件，请选择要打开的那一份：{0}</value></data>
   <data name="Plans_ReportStatus" xml:space="preserve"><value>报告状态</value></data>
-  <data name="Plans_ReportStatusHint" xml:space="preserve"><value>扫描报告文件夹时按 TestStatus 表自动判定（已完成/进行中）；手工选「无要求」后扫描不再覆盖该记录。</value></data>
-  <data name="ReportScan_TaskName" xml:space="preserve"><value>报告扫描</value></data>
+  <data name="Plans_ReportStatusHint" xml:space="preserve"><value>扫描报告文件夹时按两层校验自动判定：通过 = 已上传（完成狀況 Close），不通过 = 进行中（Ongoing）；手工选「无要求」后不再覆盖该记录。</value></data>
+  <data name="ReportScan_TaskName" xml:space="preserve"><value>更新报告状态</value></data>
   <data name="ReportScan_ProgressFormat" xml:space="preserve"><value>正在扫描报告文件夹 {0}/{1}：{2}</value></data>
   <data name="ReportScan_Interrupted" xml:space="preserve"><value>报告扫描已中断</value></data>
   <data name="ReportScan_Stop" xml:space="preserve"><value>停止扫描</value></data>
@@ -2872,7 +2875,7 @@
     <value>计划状态：{0}</value>
   </data>
   <data name="Flow_Ev_ReportComplete" xml:space="preserve">
-    <value>报告已完成（报告扫描）</value>
+    <value>报告已上传（两层校验通过）</value>
   </data>
   <data name="Flow_Ev_ReportOngoing" xml:space="preserve">
     <value>报告进行中（报告扫描）</value>
@@ -4996,5 +4999,45 @@
   </data>
   <data name="OrtCheck_Off" xml:space="preserve">
     <value>关</value>
+  </data>
+  <data name="Plans_Menu_ReportScanFast" xml:space="preserve">
+    <value>更新报告状态（快速）</value>
+  </data>
+  <data name="Plans_ToolTip_ReportScanFast" xml:space="preserve">
+    <value>勾选后只按 TestStatus 的数量判定（不打开 Report 里的报告文件，快很多）；取消勾选按两层完整校验（含缺报告与 F6 早于 Waterfall）。切换后下次更新自动重算。</value>
+  </data>
+  <data name="Plans_Msg_ReportScanFastOn" xml:space="preserve">
+    <value>已切换为快速更新（只查第一层），下次更新生效</value>
+  </data>
+  <data name="Plans_Msg_ReportScanFastOff" xml:space="preserve">
+    <value>已切换为完整更新（两层），下次更新生效</value>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>是</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>否</value>
+  </data>
+  <data name="Msg_Title_Info" xml:space="preserve">
+    <value>提示</value>
+  </data>
+  <data name="Ort_RegisterOnSave" xml:space="preserve">
+    <value>同时登记 MES 测试记录（ORT）</value>
+  </data>
+  <data name="Ort_RegisterOnSaveHint" xml:space="preserve">
+    <value>勾选后，提交保存成功会按这一行自动在 MES（SIM621）建一条测试记录；失败不影响已保存的记录。</value>
+  </data>
+  <data name="Ort_Msg_LoginSkipped" xml:space="preserve">
+    <value>已保存；MES 测试记录未登记（未登录 MES 数据库）</value>
+  </data>
+  <data name="Ort_Msg_RegisterSummary" xml:space="preserve">
+    <value>MES 测试记录：成功 {0} 条，失败 {1} 条</value>
+  </data>
+  <data name="Ort_Msg_RegisterFailedFormat" xml:space="preserve">
+    <value>以下 MES 测试记录没登记成功（主记录已保存）：
+{0}</value>
+  </data>
+  <data name="Ort_Msg_RegisterError" xml:space="preserve">
+    <value>MES 测试记录登记异常（主记录已保存）</value>
   </data>
 </root>

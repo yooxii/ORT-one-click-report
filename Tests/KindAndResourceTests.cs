@@ -15,7 +15,15 @@ namespace ORT一键报告.Tests
 
         [Test]
         public void 报告状态_只允许三种取值()
-            => Assert.That(ReportStatusKind.All, Is.EqualTo(new[] { "已完成", "进行中", "无要求" }));
+            => Assert.That(ReportStatusKind.All, Is.EqualTo(new[] { "已上传", "进行中", "无要求" }));
+
+        [Test]
+        public void 报告状态_旧值已完成仍算合法_等迁移改掉()
+        {
+            Assert.That(ReportStatusKind.IsValid(ReportStatusKind.LegacyComplete), Is.True);
+            Assert.That(ReportStatusKind.LegacyComplete, Is.EqualTo("已完成"));
+            Assert.That(ReportStatusKind.Complete, Is.EqualTo("已上传"));
+        }
 
         [Test]
         public void 报告状态_仅无要求被用户锁定()

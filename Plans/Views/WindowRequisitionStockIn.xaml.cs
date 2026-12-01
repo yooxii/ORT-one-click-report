@@ -69,19 +69,19 @@ namespace ORT一键报告.Plans.Views
         {
             if (string.IsNullOrWhiteSpace(txt_stockInNo.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillStockInNo"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillStockInNo"), LanguageService.Get("Cap_Info"));
                 txt_stockInNo.Focus();
                 return false;
             }
             if (string.IsNullOrWhiteSpace(txt_stockInQty.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillStockInQty"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillStockInQty"), LanguageService.Get("Cap_Info"));
                 txt_stockInQty.Focus();
                 return false;
             }
             if (dp_stockInDate.SelectedDate is not DateTime date)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillStockInDate"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillStockInDate"), LanguageService.Get("Cap_Info"));
                 return false;
             }
             StockInNo = txt_stockInNo.Text.Trim();

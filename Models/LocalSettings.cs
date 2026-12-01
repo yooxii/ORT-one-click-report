@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace ORT一键报告.Models
@@ -80,6 +80,31 @@ namespace ORT一键报告.Models
 
         /// <summary>上次使用的数据库账号（只记账号，密码单独加密存用户目录）</summary>
         public string LastUser { get; set; }
+
+        /// <summary>
+        /// ORT 报告 zip 的落地目录（共享路径）：上传时把压缩包复制到这里，并把完整路径写进 SIM621.FILE_PATH。
+        /// 默认沿用现网的做法。
+        /// </summary>
+        public string OrtShareRoot { get; set; }
+            = @"\\bnt56\品保部\ORT實驗資料\2. Reliability Test Report\1. 初始報告 (待審核)";
+
+        /// <summary>报告上传人默认工号（原程式填的是上传人员，用户常用 20003428）</summary>
+        public string OrtUploadUser { get; set; } = "20003428";
+
+        /// <summary>登记测试记录时默认的事业部代码（原程式下拉是 H/P/E）</summary>
+        public string OrtDivisionCode { get; set; } = "H";
+
+        /// <summary>登记测试记录时默认的测试类别（原程式下拉第一项是 Reliability）</summary>
+        public string OrtTestType { get; set; } = "Reliability";
+
+        /// <summary>
+        /// 计划表「负责人」→ 工号的模糊映射（一行一个，写成 `Gang_Li=20302362`）：
+        /// 登记测试记录时用它在 TEST_USER 里填工号，对不上就留空让你手填。
+        /// </summary>
+        public string OrtTesterMap { get; set; } = "Gang_Li=20302362;Lucas Li=22400616;Nora=22400617";
+
+        /// <summary>新增领用/计划时，「同时登记 MES 测试记录」默认勾选</summary>
+        public bool OrtRegisterByDefault { get; set; }
     }
 
     /// <summary>

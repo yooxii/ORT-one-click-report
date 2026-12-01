@@ -41,7 +41,7 @@ namespace ORT一键报告.Reports.Views
                 else
                 {
                     _logger.Warn("未选择图片");
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_NoImage"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_NoImage"));
                 }
             }
         }
@@ -63,7 +63,7 @@ namespace ORT一键报告.Reports.Views
             else
             {
                 _logger.Warn("未选择图片");
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_NoImage"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_NoImage"));
             }
         }
     }

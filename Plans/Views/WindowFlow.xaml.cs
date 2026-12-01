@@ -31,7 +31,7 @@ namespace ORT一键报告.Plans.Views
             }
             if (!File.Exists(path))
             {
-                _ = MessageBox.Show(string.Format(LocalizationHelper.Get("Msg_FileNotFoundFormat"), path),
+                _ = MessageBoxEx.Show(string.Format(LocalizationHelper.Get("Msg_FileNotFoundFormat"), path),
                     LanguageService.Get("Cap_Info"));
                 return;
             }
@@ -41,7 +41,7 @@ namespace ORT一键报告.Plans.Views
             }
             catch (Exception ex)
             {
-                _ = MessageBox.Show($"打开文件失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"打开文件失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
             }
         }
 

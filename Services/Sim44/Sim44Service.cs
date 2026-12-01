@@ -1,7 +1,8 @@
-﻿using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Linq;
 using NLog;
 using ORT一键报告.Models;
 using System;
+using System.Collections.Generic;
 
 namespace ORT一键报告.Services.Sim44
 {
@@ -248,6 +249,145 @@ namespace ORT一键报告.Services.Sim44
         {
             RequireLogin();
             return _client.LookupLine(text, limit);
+        }
+
+        /* ###############################  ORT 测试记录 / 报告上传（SIM621）  ################################ */
+
+        /// <summary>
+        /// 按外控条码带出栈板号(ORT_NO)/内控、按机种带出版本/品名规格/客户别/产品别、按工号带姓名，
+        /// 并判断工令是否在 ORT 排程内、取下一个序号。口令与原程式一致（见 docs/legacy-sql/C_SIM529.txt）。
+        /// 表不可访问时对应字段留空，原因放进 <see cref="OrtLookupResult.Warnings"/>。
+        /// </summary>
+        public OrtLookupResult LookupOrt(string barcode, string partNo, string empNo)
+        {
+            RequireLogin();
+            JObject row = _client.OrtLookup(barcode ?? "", partNo ?? "", empNo ?? "");
+            var result = new OrtLookupResult
+            {
+                PalletNo = JsonText(row, "palletNo"),
+                InternalSr = JsonText(row, "internalSr"),
+                MoNo = JsonText(row, "moNo"),
+                PartNo = JsonText(row, "partNo"),
+                PartVer = JsonText(row, "partVer"),
+                PartName = JsonText(row, "partName"),
+                CustName = JsonText(row, "custName"),
+                ProdType = JsonText(row, "prodType"),
+                EmpName = JsonText(row, "empName"),
+                Week = JsonText(row, "week"),
+                SeqNo = int.TryParse(JsonText(row, "seqNo"), out int seq) ? seq : 0,
+                OrtPlanned = string.Equals(JsonText(row, "ortPlanned"), "true", StringComparison.OrdinalIgnoreCase)
+            };
+            foreach (JToken warning in row?["warnings"] as JArray ?? new JArray())
+            {
+                result.Warnings.Add(warning.ToString());
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 查询 SIM621 测试记录（报告上传窗口用）：机种 / 测试项目 / 栈板号(ORT_NO) / 测试人员 / 开始日期区间。
+        /// ORT_NO 就是 PALLET_NO，与老程式 TFORM2 的查询一致。
+        /// </summary>
+        public List<OrtReportRecord> QueryOrtRecords(string partNo, string testProject, string palletNo,
+            string testUser, string dateFrom, string dateTo, int limit = 300)
+        {
+            RequireLogin();
+            JArray rows = _client.OrtQuery(partNo ?? "", testProject ?? "", palletNo ?? "", testUser ?? "",
+                dateFrom ?? "", dateTo ?? "", limit);
+            var list = new List<OrtReportRecord>();
+            foreach (JToken token in rows ?? new JArray())
+            {
+                if (token is not JObject item)
+                {
+                    continue;
+                }
+                list.Add(new OrtReportRecord
+                {
+                    RowId = JsonText(item, "ROWID_STR"),
+                    PalletNo = JsonText(item, "PALLET_NO"),
+                    PartNo = JsonText(item, "PART_NO"),
+                    MoNo = JsonText(item, "MO_NO"),
+                    BarCode = JsonText(item, "BAR_CODE"),
+                    InternalSr = JsonText(item, "INTERNAL_SR"),
+                    Product = JsonText(item, "PRODUCT"),
+                    TestType = JsonText(item, "TEST_TYPE"),
+                    TestProject = JsonText(item, "TEST_PROJECT"),
+                    TestUser = JsonText(item, "TEST_USER"),
+                    Qty = JsonText(item, "QTY"),
+                    StartDate = JsonText(item, "START_DATE"),
+                    DateCode = JsonText(item, "DATE_CODE"),
+                    Dispose = JsonText(item, "DISPOSE"),
+                    Result = JsonText(item, "RESULT"),
+                    FileName = JsonText(item, "FILE_NAME"),
+                    FileVer = JsonText(item, "FILE_VER"),
+                    FilePath = JsonText(item, "FILE_PATH"),
+                    UploadUser = JsonText(item, "UPLOAD_USER"),
+                    EndDate = JsonText(item, "END_DATE"),
+                    Status = JsonText(item, "STATUS"),
+                    PartName = JsonText(item, "PART_NAME"),
+                    CustName = JsonText(item, "CUST_NAME"),
+                    ProdType = JsonText(item, "PROD_TYPE")
+                });
+            }
+            return list;
+        }
+
+        /// <summary>新增一笔 SIM621（登记测试记录）；返回影响行数，序号从桥接带回</summary>
+        public int InsertOrtRecord(OrtRecordRequest request, out int seqNo)
+        {
+            RequireLogin();
+            if (request == null)
+            {
+                throw new Sim44Exception("badarg", "没有要登记的内容");
+            }
+            var row = new JObject
+            {
+                ["partNo"] = request.PartNo,
+                ["moNo"] = request.MoNo,
+                ["seqNo"] = request.SeqNo,
+                ["internalSr"] = request.InternalSr,
+                ["barCode"] = request.BarCode,
+                ["facCode"] = request.FacCode,
+                ["palletNo"] = request.PalletNo,
+                ["divisionCode"] = request.DivisionCode,
+                ["partVer"] = request.PartVer,
+                ["updUser"] = request.UpdUser,
+                ["product"] = request.Product,
+                ["testType"] = request.TestType,
+                ["testProject"] = request.TestProject,
+                ["dispose"] = request.Dispose,
+                ["qty"] = request.Qty,
+                ["status"] = request.Status,
+                ["startDate"] = request.StartDate,
+                ["dateCode"] = request.DateCode,
+                ["testUser"] = request.TestUser,
+                ["partName"] = request.PartName,
+                ["custName"] = request.CustName,
+                ["prodType"] = request.ProdType
+            };
+            return _client.OrtInsert(row, out seqNo);
+        }
+
+        /// <summary>按 ROWID 更新报告列（报告名/版本/路径/上传人/完成日期/测试结果）</summary>
+        public int UpdateOrtReport(string rowId, string fileName, string fileVer, string filePath,
+            string uploadUser, string endDate, string result)
+        {
+            RequireLogin();
+            return _client.OrtUpdateReport(rowId, fileName, fileVer, filePath, uploadUser, endDate, result);
+        }
+
+        /// <summary>呈核：调存储过程 SEND_ORT_SIM621（老程式里就是这一步）</summary>
+        public void SignOffOrt(string rowId, string partNo, string product)
+        {
+            RequireLogin();
+            _client.OrtSignOff(rowId, partNo, product);
+        }
+
+        /// <summary>取 JSON 里的文本（缺字段/空值返回空串，数字也转成文本）</summary>
+        private static string JsonText(JObject row, string key)
+        {
+            JToken token = row?[key];
+            return token == null || token.Type == JTokenType.Null ? "" : token.ToString().Trim();
         }
 
         /// <summary>OQC 测试记录主查询，返回可直接绑表格的 DataTable</summary>

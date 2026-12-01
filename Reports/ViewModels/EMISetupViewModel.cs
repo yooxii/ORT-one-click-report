@@ -96,12 +96,12 @@ namespace ORT一键报告.Reports.ViewModels
                 }
                 else
                 {
-                    MessageBox.Show(LocalizationHelper.Get("Msg_ExcelNoJSON"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBoxEx.Show(LocalizationHelper.Get("Msg_ExcelNoJSON"), LanguageService.Get("Cap_Warning"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"加载Excel文件失败: {ex.Message}", LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBoxEx.Show($"加载Excel文件失败: {ex.Message}", LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             LoadFromJson(defaultJson);
         }
@@ -145,7 +145,7 @@ namespace ORT一键报告.Reports.ViewModels
                         }
                     }
 
-                    MessageBox.Show($"验证失败！存在重复的列设置：\n{string.Join("\n", duplicateColumns)}",
+                    MessageBoxEx.Show($"验证失败！存在重复的列设置：\n{string.Join("\n", duplicateColumns)}",
                                   "验证错误", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return false;
                 }
@@ -156,7 +156,7 @@ namespace ORT一键报告.Reports.ViewModels
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"验证过程中出错: {ex.Message}", LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBoxEx.Show($"验证过程中出错: {ex.Message}", LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
                 return false;
             }
         }
@@ -177,11 +177,11 @@ namespace ORT一键报告.Reports.ViewModels
                 };
                 string updatedJson = JsonSerializer.Serialize(SettingItemViewModel.GetDictionary(RootItems), options);
                 string savepath = SaveJsonToExcel(updatedJson);
-                MessageBox.Show($"设置已保存!\nJSON:\n{savepath}", LanguageService.Get("Cap_SaveSuccess"), MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBoxEx.Show($"设置已保存!\nJSON:\n{savepath}", LanguageService.Get("Cap_SaveSuccess"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"保存设置失败: {ex.Message}", LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBoxEx.Show($"保存设置失败: {ex.Message}", LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 

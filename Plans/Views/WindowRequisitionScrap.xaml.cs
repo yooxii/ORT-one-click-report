@@ -150,13 +150,13 @@ namespace ORT一键报告.Plans.Views
         {
             if (string.IsNullOrWhiteSpace(txt_scrapQty.Text))
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillScrapQty"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillScrapQty"), LanguageService.Get("Cap_Info"));
                 txt_scrapQty.Focus();
                 return;
             }
             if (dp_scrapDate.SelectedDate is not DateTime date)
             {
-                _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillScrapDate"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillScrapDate"), LanguageService.Get("Cap_Info"));
                 return;
             }
 
@@ -167,7 +167,7 @@ namespace ORT一键报告.Plans.Views
             {
                 if (string.IsNullOrWhiteSpace(_uploadedSnFile) || !File.Exists(_uploadedSnFile))
                 {
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_SelectScrapSnFile"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_SelectScrapSnFile"), LanguageService.Get("Cap_Info"));
                     return;
                 }
                 try
@@ -176,7 +176,7 @@ namespace ORT一键报告.Plans.Views
                 }
                 catch (Exception ex)
                 {
-                    _ = MessageBox.Show(string.Format(LocalizationHelper.Get("Msg_ScrapSnExtractFailedFormat"), ex.Message),
+                    _ = MessageBoxEx.Show(string.Format(LocalizationHelper.Get("Msg_ScrapSnExtractFailedFormat"), ex.Message),
                         LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -186,7 +186,7 @@ namespace ORT一键报告.Plans.Views
                 scrapSns = SnVerification.ParseText(txt_scrapSn.Text);
                 if (scrapSns.Count == 0)
                 {
-                    _ = MessageBox.Show(LocalizationHelper.Get("Msg_FillScrapSn"), LanguageService.Get("Cap_Info"));
+                    _ = MessageBoxEx.Show(LocalizationHelper.Get("Msg_FillScrapSn"), LanguageService.Get("Cap_Info"));
                     txt_scrapSn.Focus();
                     return;
                 }
@@ -196,7 +196,7 @@ namespace ORT一键报告.Plans.Views
             SnVerification.SnCompareResult result = SnVerification.Compare(_requisitionSns, scrapSns);
             if (!result.Ok)
             {
-                _ = MessageBox.Show(BuildAnomalyText(result), LanguageService.Get("Cap_ScrapSnCheckTitle"),
+                _ = MessageBoxEx.Show(BuildAnomalyText(result), LanguageService.Get("Cap_ScrapSnCheckTitle"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -291,7 +291,7 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "保存报废序列号文件失败");
-                _ = MessageBox.Show($"保存报废序列号文件失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+                _ = MessageBoxEx.Show($"保存报废序列号文件失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
                 return null;
             }
         }

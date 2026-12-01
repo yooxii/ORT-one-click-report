@@ -70,6 +70,7 @@
     <Compile Include="ReportTemplateScheduleTests.cs" />
     <Compile Include="ReportTemplateSmokeTests.cs" />
     <Compile Include="ReportVerdictRulesTests.cs" />
+    <Compile Include="OrtRecordRulesTests.cs" />
     <Compile Include="ReturnRtCodeCheckTests.cs" />
     <Compile Include="SearchHistoryRulesTests.cs" />
     <Compile Include="Sim44CredentialTests.cs" />

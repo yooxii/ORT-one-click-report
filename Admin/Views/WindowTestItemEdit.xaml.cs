@@ -131,7 +131,7 @@ namespace ORT一键报告.Admin.Views
         {
             if (string.IsNullOrWhiteSpace(txt_name.Text))
             {
-                _ = MessageBox.Show(LanguageService.Get("Msg_TestItemNameRequired"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("Msg_TestItemNameRequired"), LanguageService.Get("Cap_Info"));
                 txt_name.Focus();
                 return;
             }

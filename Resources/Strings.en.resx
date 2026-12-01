@@ -627,16 +627,16 @@
     <value>Password cleared: the account can now log in with the user name only and will be asked to set a password</value>
   </data>
   <data name="Plans_RefreshReports" xml:space="preserve">
-    <value>Refresh Report Folders</value>
+    <value>Update Report Status</value>
   </data>
   <data name="Plans_ToolTip_RefreshReports" xml:space="preserve">
-    <value>Rescan the report root folder and refresh the report marks on the plan table (no restart needed after creating a report folder)</value>
+    <value>Rescan the report root and update the plan table's report status and completion status with the two-layer check (no restart needed for new or changed report folders)</value>
   </data>
   <data name="Plans_Msg_ReportsUpdating" xml:space="preserve">
-    <value>Updating report folders...</value>
+    <value>Updating report status...</value>
   </data>
   <data name="Plans_Msg_ReportsUpdatedFormat" xml:space="preserve">
-    <value>Report folders updated: {0} folder(s) matched</value>
+    <value>Report status updated: {0} folder(s) matched</value>
   </data>
   <data name="ReportTemplate_DragToResize" xml:space="preserve">
     <value>Drag to resize</value>
@@ -1161,7 +1161,8 @@
     <value>Only administrators can clear plan data</value>
   </data>
   <data name="Msg_ConfirmClearAll" xml:space="preserve">
-    <value>Clear all return and plan data? This is irreversible!\nConsider exporting a backup first.</value>
+    <value>Clear all return and plan data? This is irreversible!
+Consider exporting a backup first.</value>
   </data>
   <data name="Msg_ConfirmClearAgain" xml:space="preserve">
     <value>Confirm again: Really clear all plan data?</value>
@@ -1218,10 +1219,12 @@
     <value>Please fill in remark</value>
   </data>
   <data name="Msg_OverviewNotFound" xml:space="preserve">
-    <value>Report overview file not found.\nPlease check report path in settings.</value>
+    <value>Report overview file not found.
+Please check report path in settings.</value>
   </data>
   <data name="Msg_FolderNotFound" xml:space="preserve">
-    <value>Report folder not found.\nPlease check report path in settings.</value>
+    <value>Report folder not found.
+Please check report path in settings.</value>
   </data>
   <data name="Msg_FillDocNo" xml:space="preserve">
     <value>Please fill in requisition doc no.</value>
@@ -2469,8 +2472,8 @@ Build the plan index now (compress repeated text into shared templates)?</value>
   <data name="Dlg_PickReportFile" xml:space="preserve"><value>Choose the report file to open</value></data>
   <data name="Dlg_PickReportFileHint" xml:space="preserve"><value>The report folder has several files; choose the one to open: {0}</value></data>
   <data name="Plans_ReportStatus" xml:space="preserve"><value>Report Status</value></data>
-  <data name="Plans_ReportStatusHint" xml:space="preserve"><value>Determined automatically from the TestStatus sheet when scanning report folders (Complete/In Progress); once you manually pick "Not Required", scanning no longer overwrites that record.</value></data>
-  <data name="ReportScan_TaskName" xml:space="preserve"><value>Report Scan</value></data>
+  <data name="Plans_ReportStatusHint" xml:space="preserve"><value>Determined by the two-layer check when scanning report folders: passed = Uploaded (status Close), failed = In Progress (Ongoing); once you pick "Not Required" manually this record is no longer overwritten.</value></data>
+  <data name="ReportScan_TaskName" xml:space="preserve"><value>Update Report Status</value></data>
   <data name="ReportScan_ProgressFormat" xml:space="preserve"><value>Scanning report folders {0}/{1}: {2}</value></data>
   <data name="ReportScan_Interrupted" xml:space="preserve"><value>Report scan interrupted</value></data>
   <data name="ReportScan_Stop" xml:space="preserve"><value>Stop Scan</value></data>
@@ -2872,7 +2875,7 @@ Build the plan index now (compress repeated text into shared templates)?</value>
     <value>Plan status: {0}</value>
   </data>
   <data name="Flow_Ev_ReportComplete" xml:space="preserve">
-    <value>Report completed (report scan)</value>
+    <value>Report uploaded (two-layer check passed)</value>
   </data>
   <data name="Flow_Ev_ReportOngoing" xml:space="preserve">
     <value>Report in progress (report scan)</value>
@@ -4994,5 +4997,45 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   </data>
   <data name="OrtCheck_Off" xml:space="preserve">
     <value>off</value>
+  </data>
+  <data name="Plans_Menu_ReportScanFast" xml:space="preserve">
+    <value>Update report status (fast)</value>
+  </data>
+  <data name="Plans_ToolTip_ReportScanFast" xml:space="preserve">
+    <value>When checked only TestStatus quantities are checked (report files are not opened, much faster); unchecked runs the full two-layer check (missing reports and F6 earlier than Waterfall). The next update recomputes after switching.</value>
+  </data>
+  <data name="Plans_Msg_ReportScanFastOn" xml:space="preserve">
+    <value>Switched to the fast update (layer 1 only); it applies from the next update</value>
+  </data>
+  <data name="Plans_Msg_ReportScanFastOff" xml:space="preserve">
+    <value>Switched back to the full two-layer update; it applies from the next update</value>
+  </data>
+  <data name="Common_Yes" xml:space="preserve">
+    <value>Yes</value>
+  </data>
+  <data name="Common_No" xml:space="preserve">
+    <value>No</value>
+  </data>
+  <data name="Msg_Title_Info" xml:space="preserve">
+    <value>Notice</value>
+  </data>
+  <data name="Ort_RegisterOnSave" xml:space="preserve">
+    <value>Also create the MES test record (ORT)</value>
+  </data>
+  <data name="Ort_RegisterOnSaveHint" xml:space="preserve">
+    <value>When checked, saving also creates a test record in MES (SIM621); a failure does not affect the saved record.</value>
+  </data>
+  <data name="Ort_Msg_LoginSkipped" xml:space="preserve">
+    <value>Saved. The MES test record was not created (not signed in to MES).</value>
+  </data>
+  <data name="Ort_Msg_RegisterSummary" xml:space="preserve">
+    <value>MES test records: {0} created, {1} failed</value>
+  </data>
+  <data name="Ort_Msg_RegisterFailedFormat" xml:space="preserve">
+    <value>These MES test records were not created (the record itself is saved):
+{0}</value>
+  </data>
+  <data name="Ort_Msg_RegisterError" xml:space="preserve">
+    <value>Error while creating the MES test record (the record itself is saved)</value>
   </data>
 </root>

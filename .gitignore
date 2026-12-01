@@ -367,3 +367,6 @@ MigrationBackup/
 FodyWeavers.xsd
 /_dbg
 /.qoder-credits
+
+# 临时逆向 / 分析脚本与冒烟验证程序（本机用，不入库）
+/.analysis/
