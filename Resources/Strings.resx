@@ -5187,4 +5187,16 @@
   <data name="Sim44_Settings_ProbeSourcesRunning" xml:space="preserve">
     <value>正在逐个探测数据源（每个库一次登录，可能要十几秒）…</value>
   </data>
+  <data name="Mes_Settings_BusinessUser" xml:space="preserve">
+    <value>作業（共用）賬號</value>
+  </data>
+  <data name="Mes_Settings_BusinessPassword" xml:space="preserve">
+    <value>作業賬號密碼</value>
+  </data>
+  <data name="Mes_Settings_BusinessHint" xml:space="preserve">
+    <value>個人賬號只用來驗證身份；這裡填 MES 舊程式用的共用賬號（例如 apitech），查表/寫表都用它。密碼留空表示沿用已保存的密碼。</value>
+  </data>
+  <data name="Mes_Login_BusinessHint" xml:space="preserve">
+    <value>用你自己的賬號登錄以驗證身份；查表請在「連接設置」裡配置作業（共用）賬號。</value>
+  </data>
 </root>

@@ -118,6 +118,31 @@ namespace ORT一键报告.Services.Mes
             }
         }
 
+        /// <summary>
+        /// 保存「作業（共用）賬號」：只驗證身份用個人賬號，真正查表用這個賬號（例如 apitech）。
+        /// 與個人賬號一起存在同一個 mes.json 裡，密碼同樣 DPAPI 加密。
+        /// </summary>
+        public static void SaveBusiness(string businessUser, string plainPassword)
+        {
+            lock (Gate)
+            {
+                try
+                {
+                    MesCredential cred = ReadNoLock() ?? new MesCredential();
+                    cred.BusinessUser = (businessUser ?? "").Trim();
+                    if (!string.IsNullOrEmpty(plainPassword))
+                    {
+                        cred.BusinessPasswordEnc = Encrypt(plainPassword);
+                    }
+                    WriteNoLock(cred);
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error(ex, "保存 MES 作業賬號失敗");
+                }
+            }
+        }
+
         /// <summary>清除凭据（忘记密码/换账号时）</summary>
         public static void Clear()
         {

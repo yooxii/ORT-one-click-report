@@ -24,6 +24,9 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <Label Content="{lex:Loc Sim44_Settings_DataSource}" VerticalContentAlignment="Center"/>
@@ -41,6 +44,18 @@
                      ToolTip="{lex:Loc Sim44_Settings_BridgeHint}"/>
 
             <TextBlock Grid.Row="4" Grid.Column="1" Text="{lex:Loc Sim44_Settings_BridgeHint}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,0,0,6"/>
+
+            <!--作業（共用）賬號：個人賬號只驗證身份，真正查表/寫表用它-->
+            <Label Grid.Row="5" Content="{lex:Loc Mes_Settings_BusinessUser}" VerticalContentAlignment="Center"/>
+            <TextBox x:Name="txt_businessUser" Grid.Row="5" Grid.Column="1" Margin="4,3"
+                     VerticalContentAlignment="Center" ToolTip="{lex:Loc Mes_Settings_BusinessHint}"/>
+
+            <Label Grid.Row="6" Content="{lex:Loc Mes_Settings_BusinessPassword}" VerticalContentAlignment="Center"/>
+            <PasswordBox x:Name="txt_businessPassword" Grid.Row="6" Grid.Column="1" Margin="4,3"
+                         VerticalContentAlignment="Center"/>
+
+            <TextBlock Grid.Row="7" Grid.Column="1" Text="{lex:Loc Mes_Settings_BusinessHint}" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,0,0,0"/>
         </Grid>
 

@@ -20,8 +20,56 @@ namespace ORT一键报告.Services.Mes
         /// <summary>当前是否已登录数据库</summary>
         public bool IsLoggedIn => !string.IsNullOrEmpty(_client.CurrentUser);
 
-        /// <summary>当前登录的数据库账号</summary>
+        /// <summary>
+        /// 当前连库（作业）账号：配了共用账号时是共用账号，否则就是个人账号。
+        /// 只用于显示连的是谁，业务审计请用 <see cref="IdentityUser"/>。
+        /// </summary>
         public string CurrentUser => _client.CurrentUser;
+
+        /// <summary>
+        /// 登录者的身份账号（个人账号，用来验证"你是谁"）。配了作业账号时，
+        /// 数据库连接会切换成作业账号，但 UPD_USER 一类别写个人工号。
+        /// </summary>
+        public string IdentityUser { get; private set; } = "";
+
+        /// <summary>
+        /// 配置「作業（共用）賬號」：个人账号只验证身份，查表/写表用它。
+        /// 账密都存在本机 DPAPI 加密文件里，重新登录后生效。
+        /// </summary>
+        public void SaveBusinessCredential(string businessUser, string plainPassword)
+        {
+            MesCredentialStore.SaveBusiness(businessUser, plainPassword);
+            _logger.Info($"MES 作業賬號已保存：{businessUser}");
+        }
+
+        /// <summary>
+        /// 用共用账号顶替当前连接。没配置就返回一条提示（保持个人连接，多半看不到表）。
+        /// 切换失败也只算警告：身份已经验证过了，界面还能进，只是查表会报没权限。
+        /// </summary>
+        private string SwitchToBusinessAccount(MesSettings settings)
+        {
+            MesCredential credential = MesCredentialStore.Read();
+            string businessUser = credential?.BusinessUser;
+            if (string.IsNullOrWhiteSpace(businessUser))
+            {
+                return "未配置作業（共用）賬號，当前用个人账号连表；若看不到 MES 表，请在连接设置里填写共用账号。";
+            }
+            string businessPassword = MesCredentialStore.DecryptPassword(credential.BusinessPasswordEnc);
+            if (string.IsNullOrEmpty(businessPassword))
+            {
+                return $"作業賬號 {businessUser} 的密碼解不出來（可能换了电脑/Windows 账号），请在连接设置里重新填写。";
+            }
+            try
+            {
+                _ = _client.Login(businessUser, businessPassword, settings.DataSource, settings.Table);
+                return "";
+            }
+            catch (MesException ex)
+            {
+                _logger.Warn($"作業賬號 {businessUser} 登录失败（{ex.Code}）：{ex.Message}");
+                return $"身份验证成功，但作業賬號 {businessUser} 登录失败：{ex.Message}";
+            }
+        }
 
         /// <summary>上次登录的警告（登录成功但表访问不到等），空表示正常</summary>
         public string LastLoginWarning { get; private set; } = "";
@@ -108,7 +156,18 @@ namespace ORT一键报告.Services.Mes
                         MesCredentialStore.Touch(actual, now);
                     }
                     LastLoginWarning = _client.LastLoginWarning ?? "";
-                    _logger.Info($"SIM44 登录成功：{actual} @ {settings.DataSource}"
+                    IdentityUser = actual;
+                    // 第 2 步：换成「作業（共用）賬號」重新连一次 —— 个人账号只负责证明"你是谁"，
+                    // 真正查表/写表都用共用账号（老程式就是 apitech 这类账号在干活）
+                    string businessWarning = SwitchToBusinessAccount(settings);
+                    if (!string.IsNullOrWhiteSpace(businessWarning))
+                    {
+                        LastLoginWarning = string.IsNullOrWhiteSpace(LastLoginWarning)
+                            ? businessWarning
+                            : LastLoginWarning + "｜" + businessWarning;
+                    }
+                    _logger.Info($"MES 登录成功：身份 {actual} @ {settings.DataSource}"
+                                 + $"／作業賬號 {(_client.CurrentUser ?? actual)}"
                                  + (string.IsNullOrWhiteSpace(_client.LastLoginDiagnostics)
                                      ? ""
                                      : "（表解析：" + _client.LastLoginDiagnostics + "）")

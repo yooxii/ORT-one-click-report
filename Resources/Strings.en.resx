@@ -5185,4 +5185,16 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="Sim44_Settings_ProbeSourcesRunning" xml:space="preserve">
     <value>Probing data sources one by one (one sign-in each, this may take a while)…</value>
   </data>
+  <data name="Mes_Settings_BusinessUser" xml:space="preserve">
+    <value>Job (shared) account</value>
+  </data>
+  <data name="Mes_Settings_BusinessPassword" xml:space="preserve">
+    <value>Job account password</value>
+  </data>
+  <data name="Mes_Settings_BusinessHint" xml:space="preserve">
+    <value>Your own account only verifies who you are; fill in the shared account used by the legacy MES programs (e.g. apitech) here — it does the actual table reads/writes. Leave the password blank to keep the saved one.</value>
+  </data>
+  <data name="Mes_Login_BusinessHint" xml:space="preserve">
+    <value>Sign in with your own account for identity; configure the shared account in Connection settings for table access.</value>
+  </data>
 </root>

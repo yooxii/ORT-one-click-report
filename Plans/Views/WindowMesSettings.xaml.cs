@@ -34,9 +34,14 @@ namespace ORT一键报告.Plans.Views
             txt_dataSource.Text = settings.DataSource ?? "";
             txt_table.Text = settings.Table ?? "";
             txt_bridge.Text = settings.BridgePath ?? "";
+            MesCredential credential = MesCredentialStore.Read();
+            txt_businessUser.Text = credential?.BusinessUser ?? "";
+            // 密码框留空 = 不改已保存的密码（有保存过时，提示里会说明）
+            txt_businessPassword.Password = "";
             txt_probe.Text = string.IsNullOrEmpty(_service.CurrentUser)
                 ? LanguageService.Get("Sim44_Settings_ProbeHint")
-                : string.Format(LanguageService.Get("Sim44_Settings_ProbeUserFormat"), _service.CurrentUser);
+                : string.Format(LanguageService.Get("Sim44_Settings_ProbeUserFormat"),
+                    string.IsNullOrEmpty(_service.IdentityUser) ? _service.CurrentUser : _service.IdentityUser);
         }
 
         private void Btn_Save_Click(object sender, RoutedEventArgs e)
@@ -44,6 +49,8 @@ namespace ORT一键报告.Plans.Views
             string dataSource = (txt_dataSource.Text ?? "").Trim();
             string table = (txt_table.Text ?? "").Trim();
             string bridge = (txt_bridge.Text ?? "").Trim();
+            string businessUser = (txt_businessUser.Text ?? "").Trim();
+            string businessPassword = txt_businessPassword.Password ?? "";
             if (string.IsNullOrEmpty(dataSource))
             {
                 MessageBoxEx.Show(this, LanguageService.Get("Sim44_Settings_MsgDataSourceRequired"),
@@ -65,14 +72,20 @@ namespace ORT一键报告.Plans.Views
                     s.Table = table;
                     s.BridgePath = string.IsNullOrEmpty(bridge) ? null : bridge;
                 });
-                _logger.Info($"SIM44 连接设置已保存：数据源={dataSource}，表名={table}"
+                // 作業（共用）賬號：密码框留空表示沿用已保存的密码
+                if (!string.IsNullOrEmpty(businessUser) || !string.IsNullOrEmpty(businessPassword))
+                {
+                    _service.SaveBusinessCredential(businessUser,
+                        string.IsNullOrEmpty(businessPassword) ? null : businessPassword);
+                }
+                _logger.Info($"MES 连接设置已保存：数据源={dataSource}，表名={table}，作業賬號={businessUser}"
                              + (string.IsNullOrEmpty(bridge) ? "" : "，桥接=" + bridge));
                 ToastService.Show(LanguageService.Get("Sim44_Settings_Saved"), ToastType.Info);
                 Close();
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "保存 SIM44 连接设置失败");
+                _logger.Error(ex, "保存 MES 连接设置失败");
                 MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_SaveFailed"));
             }
         }
