@@ -12,9 +12,14 @@ namespace ORT一键报告.Services
 {
     /// <summary>
     /// 报告扫描服务：遍历报告根目录，按工作编号匹配报告夹，写 report_links 表；
-    /// 匹配到的报告夹额外读 TestStatus 表判定报告状态（已完成/进行中），写回 plans.ReportStatus。
+    /// 匹配到的报告夹再用与「ORT 报告检查与打包」同一套两层校验
+    /// （<see cref="OrtReportExcelService.Analyze"/>）判定，结论写回：
+    /// - plans.ReportStatus：通过 → 已完成，不通过 → 进行中（用户设「无要求」则不再覆盖）；
+    /// - plans.Status（状况列）：通过 → Close，不通过 → Ongoing；
+    /// - plans.ReportCheckNote / ReportCheckedAt：把第二层的具体原因与判定时间一起存下来，
+    ///   界面上「报告状态」单元格的提示里能直接看到。
     /// 设计为可中断的高耗时任务：每处理完一个报告夹检查一次 CancellationToken，
-    /// 当前报告夹的 TestStatus 读完再退出，保证数据完整。
+    /// 当前报告夹的校验做完再退出，保证数据完整。
     /// 与计划索引、一键报告生成通过 HighCostTaskCoordinator 互斥。
     /// </summary>
     public class ReportScanService
@@ -22,13 +27,11 @@ namespace ORT一键报告.Services
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly DatabaseService _db;
         private readonly AppSettingsService _appSettings;
-        private readonly ReportStatusReader _statusReader;
 
-        public ReportScanService(DatabaseService db, AppSettingsService appSettings, ReportStatusReader statusReader)
+        public ReportScanService(DatabaseService db, AppSettingsService appSettings)
         {
             _db = db;
             _appSettings = appSettings;
-            _statusReader = statusReader;
         }
 
         /// <summary>进度/状态变化通知（已切回 UI 线程）</summary>
@@ -79,7 +82,7 @@ namespace ORT一键报告.Services
             RaiseChanged();
 
             List<ReportLink> found = [];
-            Dictionary<string, string> statusUpdates = new();
+            Dictionary<string, ReportVerdict> verdicts = new();
             try
             {
                 await Task.Run(() =>
@@ -134,12 +137,18 @@ namespace ORT一键报告.Services
                             UpdatedAt = DateTime.Now
                         });
 
-                        // 读 TestStatus 判定报告状态（读完当前文件夹再响应取消，保证数据完整）
-                        string status = _statusReader.ReadStatus(overview);
-                        if (status != null)
+                        // 两层校验判定（第一层 TestStatus 数量 + 第二层 Report 齐全且 F6 不早于 Waterfall）；
+                        // 认定不了主表（命名不合规）就不下结论，免得把好好的记录改成 NG
+                        string overviewForCheck = OrtReportExcelService.LocateOrtWorkbook(dir);
+                        if (overviewForCheck == null)
                         {
-                            statusUpdates[job] = status;
+                            _logger.Info($"报告夹认不出主表（需要 \"* ORT Test Report*.xlsx\"），本次跳过判定: {dir}");
+                            Processed++;
+                            RaiseChanged();
+                            continue;
                         }
+                        OrtReportCheckResult check = OrtReportExcelService.Analyze(dir, new OrtReportCheckOptions());
+                        verdicts[job] = new ReportVerdict(check.Ok, ReportVerdictRules.NoteFor(check));
 
                         Processed++;
                         RaiseChanged();
@@ -163,7 +172,7 @@ namespace ORT一键报告.Services
             {
                 try
                 {
-                    PersistResults(found, statusUpdates);
+                    PersistResults(found, verdicts);
                 }
                 catch (Exception ex)
                 {
@@ -172,7 +181,8 @@ namespace ORT一键报告.Services
                 IsRunning = false;
                 CurrentFolder = null;
                 RaiseChanged();
-                _logger.Info($"报告扫描结束: 匹配 {found.Count} 个报告夹，状态更新 {statusUpdates.Count} 条{(WasInterrupted ? "（被中断）" : "")}");
+                int ok = verdicts.Values.Count(v => v.Ok);
+                _logger.Info($"报告扫描结束: 匹配 {found.Count} 个报告夹，判定 {verdicts.Count} 条（OK {ok} / NG {verdicts.Count - ok}）{(WasInterrupted ? "（被中断）" : "")}");
                 try
                 {
                     ScanCompleted?.Invoke(found.Count);
@@ -185,21 +195,26 @@ namespace ORT一键报告.Services
         }
 
         /// <summary>
-        /// 把扫描结果写库：report_links 全量刷新；plans.ReportStatus 按 jobNo 增量更新，
-        /// 且仅当当前值不是「无要求」时才覆盖。
+        /// 把扫描结果写库：report_links 全量刷新；计划表按 jobNo 增量更新——
+        /// 判定通过则 报告状态=已完成、状况=Close；不通过则 报告状态=进行中、状况=Ongoing。
+        /// 用户在报告状态里选了「无要求」的记录一律不动（那是用户明确表示这份报告不用管）。
+        /// 判定明细与判定时间每次都刷新，方便在「报告状态」的提示里看到 NG 的具体原因。
         /// </summary>
-        private void PersistResults(List<ReportLink> found, Dictionary<string, string> statusUpdates)
+        private void PersistResults(List<ReportLink> found, Dictionary<string, ReportVerdict> verdicts)
         {
             _db.FreeSql.Delete<ReportLink>().Where("1=1").ExecuteAffrows();
             if (found.Count > 0)
             {
                 _db.FreeSql.Insert(found).ExecuteAffrows();
             }
-            if (statusUpdates.Count == 0)
+            if (verdicts.Count == 0)
             {
                 return;
             }
-            foreach (KeyValuePair<string, string> kv in statusUpdates)
+
+            int locked = 0;
+            int updated = 0;
+            foreach (KeyValuePair<string, ReportVerdict> kv in verdicts)
             {
                 Plan plan = _db.FreeSql.Select<Plan>().Where(p => p.JobNo == kv.Key).First();
                 if (plan == null)
@@ -208,16 +223,66 @@ namespace ORT一键报告.Services
                 }
                 if (ReportStatusKind.IsUserLocked(plan.ReportStatus))
                 {
+                    locked++;
                     continue;
                 }
-                if (plan.ReportStatus == kv.Value)
+
+                string reportStatus = ReportVerdictRules.ReportStatusOf(kv.Value.Ok);
+                string planStatus = ReportVerdictRules.PlanStatusOf(kv.Value.Ok);
+                DateTime now = DateTime.Now;
+
+                bool changed = false;
+                if (plan.ReportStatus != reportStatus)
+                {
+                    plan.ReportStatus = reportStatus;
+                    changed = true;
+                }
+                if (plan.Status != planStatus)
+                {
+                    plan.Status = planStatus;
+                    changed = true;
+                }
+                if (plan.ReportCheckNote != kv.Value.Note)
+                {
+                    plan.ReportCheckNote = kv.Value.Note;
+                    changed = true;
+                }
+                if (plan.ReportCheckedAt != now)
+                {
+                    plan.ReportCheckedAt = now;
+                    changed = true;
+                }
+                if (!changed)
                 {
                     continue;
                 }
-                plan.ReportStatus = kv.Value;
-                plan.UpdatedAt = DateTime.Now;
+
+                plan.UpdatedAt = now;
                 _db.FreeSql.Update<Plan>().SetSource(plan).Where(p => p.Id == plan.Id).ExecuteAffrows();
+                updated++;
             }
+
+            if (locked > 0)
+            {
+                _logger.Info($"报告判定跳过 {locked} 条：报告状态被设为「{ReportStatusKind.NotRequired}」");
+            }
+            _logger.Info($"报告判定已写回计划表 {updated} 条");
+        }
+
+        /// <summary>一条报告的判定结论</summary>
+        private sealed class ReportVerdict
+        {
+            public ReportVerdict(bool ok, string note)
+            {
+                Ok = ok;
+                Note = note ?? string.Empty;
+            }
+
+            /// <summary>两层校验是否通过</summary>
+            public bool Ok { get; }
+
+            /// <summary>结论明细（写进 plans.ReportCheckNote）</summary>
+            public string Note { get; }
         }
 
         private static int CountCandidateDirs(string root)

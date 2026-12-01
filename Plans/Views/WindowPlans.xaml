@@ -608,12 +608,13 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
-                        <!--报告状态：扫描报告文件夹时按 TestStatus 表自动写入（已完成/进行中）；用户可手工改为「无要求」锁定--> 
+                        <!--报告状态：扫描报告文件夹时按两层校验（TestStatus 数量 + Report 齐全且 F6 不早于 Waterfall）自动写入；
+                            提示里带判定明细，NG 时能直接看到缺哪个项目的报告、哪份报告 F6 早于 Waterfall；用户可改为「无要求」锁定-->
                         <DataGridTemplateColumn Header="{lex:Loc Plans_ReportStatus}" Width="80" SortMemberPath="ReportStatus">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <TextBlock Text="{Binding ReportStatus}" Style="{StaticResource CenterText}"
-                                               ToolTip="{lex:Loc Plans_ReportStatusHint}"/>
+                                               ToolTip="{Binding ReportStatusTip}"/>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                             <DataGridTemplateColumn.CellEditingTemplate>

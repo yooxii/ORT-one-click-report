@@ -140,7 +140,6 @@ namespace ORT一键报告
                 services.AddSingleton<PreIssueReminderScheduler>();
                 services.AddSingleton<DatabaseBackupService>();
                 services.AddSingleton<DatabaseBackupScheduler>();
-                services.AddSingleton<ReportStatusReader>();
                 services.AddSingleton<ReportScanService>();
                 services.AddSingleton<ReportScanScheduler>();
                 services.AddSingleton<HighCostTaskCoordinator>();

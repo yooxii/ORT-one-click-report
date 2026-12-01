@@ -131,12 +131,61 @@ namespace ORT一键报告.Models
 
         private string _reportStatus;
         /// <summary>
-        /// 报告状态（已完成 / 进行中 / 无要求）：扫描报告文件夹时按 TestStatus 表自动写入；
+        /// 报告状态（已完成 / 进行中 / 无要求）：扫描报告文件夹时按两层校验自动写入；
         /// 用户手工设为「无要求」后不再被扫描覆盖，改回其他值则下次扫描重新接管。
         /// null 表示尚未扫描且用户未设置。
         /// </summary>
         [Column(StringLength = 16, IsNullable = true)]
         public string ReportStatus { get => _reportStatus; set => SetProperty(ref _reportStatus, value); }
+
+        private string _reportCheckNote;
+        /// <summary>
+        /// 报告检查明细：两层校验的结论原文（第一层数量对不上、第二层缺哪个项目的报告文件、
+        /// 哪份报告的 F6 早于 Waterfall 几天…）。NG 时在「报告状态」单元格的提示里能看到，
+        /// 通过时是一句简短结论（几个项目、报告是否齐全）。
+        /// </summary>
+        [Column(StringLength = 500, IsNullable = true)]
+        public string ReportCheckNote
+        {
+            get => _reportCheckNote;
+            set
+            {
+                if (SetProperty(ref _reportCheckNote, value))
+                {
+                    OnPropertyChanged(nameof(ReportStatusTip));
+                }
+            }
+        }
+
+        private System.DateTime? _reportCheckedAt;
+        /// <summary>
+        /// 报告检查时间：最近一次两层校验的时间（扫描报告文件夹时写）
+        /// </summary>
+        [Column(IsNullable = true)]
+        public System.DateTime? ReportCheckedAt
+        {
+            get => _reportCheckedAt;
+            set => SetProperty(ref _reportCheckedAt, value);
+        }
+
+        /// <summary>
+        /// 「报告状态」单元格的提示文本：固定说明 + 本次判定明细（没有明细就只显示固定说明）。
+        /// 由 <see cref="ReportCheckNote"/> 现算，不参与存储与快照对比。
+        /// </summary>
+        [Column(IsIgnore = true)]
+        [Newtonsoft.Json.JsonIgnore]
+        public string ReportStatusTip
+        {
+            get
+            {
+                string hint = ORT一键报告.Services.LanguageService.Get("Plans_ReportStatusHint");
+                if (string.IsNullOrWhiteSpace(_reportCheckNote))
+                {
+                    return hint;
+                }
+                return hint + "\n\n" + _reportCheckNote;
+            }
+        }
 
         private string _uploadELab;
         /// <summary>

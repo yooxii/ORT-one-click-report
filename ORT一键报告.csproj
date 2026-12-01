@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.14.0</ApplicationVersion>
+    <ApplicationVersion>0.6.14.1</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -164,7 +164,6 @@
     <Compile Include="Services\OrtBlacklistMatcher.cs" />
     <Compile Include="Services\PreIssueValidation.cs" />
     <Compile Include="Services\PreIssueReminderScheduler.cs" />
-    <Compile Include="Services\ReportStatusReader.cs" />
     <Compile Include="Services\ReportScanService.cs" />
     <Compile Include="Services\ReportScanScheduler.cs" />
     <Compile Include="Services\HighCostTaskCoordinator.cs" />
@@ -172,6 +171,7 @@
     <Compile Include="Services\SingleInstanceManager.cs" />
     <Compile Include="Utils\MemoryTrimmer.cs" />
     <Compile Include="Models\ReportStatusKind.cs" />
+    <Compile Include="Models\ReportVerdictRules.cs" />
     <Compile Include="Models\RequisitionDispositionKind.cs" />
     <Compile Include="Services\ReportTemplateService.cs" />
     <Compile Include="Utils\DataGridRowDrag.cs" />
