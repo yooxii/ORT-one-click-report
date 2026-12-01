@@ -2,7 +2,7 @@
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -23,13 +23,13 @@ namespace ORT一键报告.Plans.Views
     public partial class WindowOqcQuery : Window
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly Sim44Service _service;
+        private readonly MesService _service;
         private bool _busy;
 
         public WindowOqcQuery()
         {
             InitializeComponent();
-            _service = App.ServiceProvider.GetRequiredService<Sim44Service>();
+            _service = App.ServiceProvider.GetRequiredService<MesService>();
             Loaded += async (_, _) => await InitAsync();
         }
 
@@ -80,7 +80,7 @@ namespace ORT一键报告.Plans.Views
                 UpdateLoginUi();
                 return true;
             }
-            WindowSim44Login dialog = new(_service) { Owner = this };
+            WindowMesLogin dialog = new(_service) { Owner = this };
             bool ok = dialog.ShowDialog() == true;
             UpdateLoginUi();
             return ok;
@@ -88,7 +88,7 @@ namespace ORT一键报告.Plans.Views
 
         private async void Btn_Login_Click(object sender, RoutedEventArgs e)
         {
-            WindowSim44Login dialog = new(_service) { Owner = this };
+            WindowMesLogin dialog = new(_service) { Owner = this };
             if (dialog.ShowDialog() == true)
             {
                 UpdateLoginUi();
@@ -98,7 +98,7 @@ namespace ORT一键报告.Plans.Views
 
         private void Btn_Settings_Click(object sender, RoutedEventArgs e)
         {
-            WindowSim44Settings settings = new() { Owner = this };
+            WindowMesSettings settings = new() { Owner = this };
             settings.ShowDialog();
         }
 
@@ -240,7 +240,7 @@ namespace ORT一键报告.Plans.Views
             {
                 await action();
             }
-            catch (Sim44Exception ex)
+            catch (MesException ex)
             {
                 _logger.Warn($"OQC 查询失败（{ex.Code}）：{ex.Message}"
                              + (string.IsNullOrWhiteSpace(ex.Detail) ? "" : "｜SQL：" + ex.Detail));

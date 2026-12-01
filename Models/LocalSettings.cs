@@ -53,7 +53,7 @@ namespace ORT一键报告.Models
         public PreIssueReminderSettings PreIssueReminders { get; set; } = new PreIssueReminderSettings();
 
         /// <summary>MES（SIM44 回线工令）连接设置（本机保存：不同厂区/测试库可能用不同别名）</summary>
-        public Sim44Settings Sim44 { get; set; } = new Sim44Settings();
+        public MesSettings Sim44 { get; set; } = new MesSettings();
 
         /// <summary>
         /// SP程序集里各程式 exe 的路径覆盖（条目 id → 完整路径）。
@@ -67,7 +67,7 @@ namespace ORT一键报告.Models
     /// 数据库别名走 Oracle 的 tnsnames（默认与 BDE 别名 BSFC 指向同一个库），
     /// 表名允许带 schema 前缀（例如 APITECH.SIM44），桥接程序路径用于非常规安装位置。
     /// </summary>
-    public class Sim44Settings
+    public class MesSettings
     {
         /// <summary>Oracle 连接别名（tnsnames.ora 里的名字）</summary>
         public string DataSource { get; set; } = "NT_BSFC.WORLD";

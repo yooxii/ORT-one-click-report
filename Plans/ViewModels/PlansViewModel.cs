@@ -4,7 +4,7 @@ using Newtonsoft.Json;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using ORT一键报告.Utils;
 using System;
 using System.Collections.Generic;
@@ -1939,7 +1939,7 @@ namespace ORT一键报告.Plans.ViewModels
                     return;
                 }
 
-                Sim44Settings settings = Sim44Service.ReadSettings();
+                MesSettings settings = MesService.ReadSettings();
                 List<string> failures = new List<string>();
                 int ok = 0;
                 List<(Requisition requisition, Plan plan, string palletNo)> linked =

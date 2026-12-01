@@ -1,6 +1,6 @@
 using NLog;
 using ORT一键报告.Models;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -19,25 +19,25 @@ namespace ORT一键报告.Services
     public sealed class OrtUploadService
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly Sim44Service _sim44;
+        private readonly MesService _mes;
 
-        public OrtUploadService(Sim44Service sim44)
+        public OrtUploadService(MesService sim44)
         {
-            _sim44 = sim44;
+            _mes = sim44;
         }
 
         /// <summary>确保已登录（先试本机凭据，不行弹登录框）</summary>
         public bool EnsureLogin(Window owner)
         {
-            if (_sim44.IsLoggedIn)
+            if (_mes.IsLoggedIn)
             {
                 return true;
             }
-            if (_sim44.TryAutoLogin(out _))
+            if (_mes.TryAutoLogin(out _))
             {
                 return true;
             }
-            Window dialog = new Plans.Views.WindowSim44Login(_sim44);
+            Window dialog = new Plans.Views.WindowMesLogin(_mes);
             if (owner != null && owner.IsVisible)
             {
                 dialog.Owner = owner;
@@ -49,7 +49,7 @@ namespace ORT一键报告.Services
         public List<OrtReportRecord> Query(string partNo, string testProject, string palletNo, string testUser,
             DateTime? from, DateTime? to)
         {
-            return _sim44.QueryOrtRecords(partNo ?? "", testProject ?? "", palletNo ?? "", testUser ?? "",
+            return _mes.QueryOrtRecords(partNo ?? "", testProject ?? "", palletNo ?? "", testUser ?? "",
                 from?.ToString("yyyyMMdd") ?? "", to?.ToString("yyyyMMdd") ?? "", 500);
         }
 
@@ -122,7 +122,7 @@ namespace ORT一键报告.Services
                 return (false, "测试结果未选择（PASS / FAIL）", "", false);
             }
 
-            Sim44Settings settings = Sim44Service.ReadSettings();
+            MesSettings settings = MesService.ReadSettings();
             string target = TargetPath(settings.OrtShareRoot, fileName);
             if (target.Length == 0)
             {
@@ -155,7 +155,7 @@ namespace ORT一键报告.Services
                 }
 
                 string finalResult = result.Trim().ToUpperInvariant();
-                int affected = _sim44.UpdateOrtReport(record.RowId, fileName.Trim(), fileVer.Trim(), target,
+                int affected = _mes.UpdateOrtReport(record.RowId, fileName.Trim(), fileVer.Trim(), target,
                     (uploadUser ?? "").Trim(), endDate ?? "", finalResult);
                 if (affected <= 0)
                 {
@@ -166,7 +166,7 @@ namespace ORT一键报告.Services
                              + $"结果={finalResult} 路径={target}");
                 return (true, "", target, false);
             }
-            catch (Sim44Exception ex)
+            catch (MesException ex)
             {
                 _logger.Error($"ORT 报告上传失败（写库）：{ex.Message}");
                 return (false, ex.Message, "", false);
@@ -191,11 +191,11 @@ namespace ORT一键报告.Services
             }
             try
             {
-                _sim44.SignOffOrt(record.RowId, record.PartNo, record.Product);
+                _mes.SignOffOrt(record.RowId, record.PartNo, record.Product);
                 _logger.Info($"ORT 报告呈核成功：ORT_NO={record.PalletNo}");
                 return (true, "");
             }
-            catch (Sim44Exception ex)
+            catch (MesException ex)
             {
                 _logger.Warn($"ORT 报告呈核失败：{ex.Message}");
                 return (false, ex.Message);

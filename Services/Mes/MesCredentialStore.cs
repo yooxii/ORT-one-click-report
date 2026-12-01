@@ -6,14 +6,15 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace ORT一键报告.Services.Sim44
+namespace ORT一键报告.Services.Mes
 {
     /// <summary>
-    /// SIM44 数据库账号凭据的读写与加解密。
-    /// 文件：%LocalAppData%\ORT实验室管理系统\sim44.json（与登录 cookie 同一个目录，互不覆盖）。
+    /// MES 数据库账号凭据的读写与加解密（整个 MES 连接共用一份，不只 SIM44 那张表）。
+    /// 文件：%LocalAppData%\ORT实验室管理系统\mes.json（与登录 cookie 同一个目录，互不覆盖）；
+    /// 改名前的 sim44.json 仍会兜底读取，下次保存时自动写到新文件。
     /// 加密：DPAPI CurrentUser —— 换 Windows 用户、拷到别的电脑都解不开，正是我们要的。
     /// </summary>
-    public static class Sim44CredentialStore
+    public static class MesCredentialStore
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
         private static readonly object Gate = new();
@@ -22,36 +23,43 @@ namespace ORT一键报告.Services.Sim44
         public const int PasswordValidDays = 90;
 
         private static readonly string AppFolderName =
-            Attribute.GetCustomAttribute(typeof(Sim44CredentialStore).Assembly,
+            Attribute.GetCustomAttribute(typeof(MesCredentialStore).Assembly,
                 typeof(System.Reflection.AssemblyProductAttribute)) is System.Reflection.AssemblyProductAttribute p
                 && !string.IsNullOrWhiteSpace(p.Product)
                 ? p.Product
-                : typeof(Sim44CredentialStore).Assembly.GetName().Name;
+                : typeof(MesCredentialStore).Assembly.GetName().Name;
+
+        private static string FolderPath => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppFolderName);
 
         /// <summary>凭据文件路径</summary>
-        public static string FilePath => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            AppFolderName, "sim44.json");
+        public static string FilePath => Path.Combine(FolderPath, "mes.json");
+
+        /// <summary>改名前的旧文件路径（读不到新文件时兜底）</summary>
+        private static string LegacyFilePath => Path.Combine(FolderPath, "sim44.json");
 
         /// <summary>读取凭据（不存在或读坏都返回 null）</summary>
-        public static Sim44Credential Read()
+        public static MesCredential Read()
         {
             lock (Gate)
             {
                 try
                 {
-                    if (!File.Exists(FilePath))
+                    string path = File.Exists(FilePath)
+                        ? FilePath
+                        : (File.Exists(LegacyFilePath) ? LegacyFilePath : null);
+                    if (path == null)
                     {
                         return null;
                     }
-                    string text = File.ReadAllText(FilePath);
+                    string text = File.ReadAllText(path);
                     return string.IsNullOrWhiteSpace(text)
                         ? null
-                        : JsonConvert.DeserializeObject<Sim44Credential>(text);
+                        : JsonConvert.DeserializeObject<MesCredential>(text);
                 }
                 catch (Exception ex)
                 {
-                    Logger.Warn($"读取 SIM44 凭据失败（按无凭据处理）：{ex.Message}");
+                    Logger.Warn($"读取 MES 凭据失败（按无凭据处理）：{ex.Message}");
                     return null;
                 }
             }
@@ -64,8 +72,8 @@ namespace ORT一键报告.Services.Sim44
             {
                 try
                 {
-                    Sim44Credential existing = ReadNoLock();
-                    Sim44Credential cred = new()
+                    MesCredential existing = ReadNoLock();
+                    MesCredential cred = new()
                     {
                         Username = username,
                         PasswordEnc = string.IsNullOrEmpty(plainPassword) ? existing?.PasswordEnc : Encrypt(plainPassword),
@@ -76,7 +84,7 @@ namespace ORT一键报告.Services.Sim44
                 }
                 catch (Exception ex)
                 {
-                    Logger.Error(ex, "保存 SIM44 凭据失败");
+                    Logger.Error(ex, "保存 MES 凭据失败");
                 }
             }
         }
@@ -86,7 +94,7 @@ namespace ORT一键报告.Services.Sim44
         {
             lock (Gate)
             {
-                Sim44Credential cred = ReadNoLock();
+                MesCredential cred = ReadNoLock();
                 if (cred == null || !string.Equals(cred.Username, username, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
@@ -101,7 +109,7 @@ namespace ORT一键报告.Services.Sim44
         {
             lock (Gate)
             {
-                Sim44Credential cred = ReadNoLock() ?? new Sim44Credential();
+                MesCredential cred = ReadNoLock() ?? new MesCredential();
                 cred.Username = username;
                 cred.PasswordEnc = Encrypt(newPassword);
                 cred.LastChangedAt = changedAt;
@@ -124,7 +132,7 @@ namespace ORT一键报告.Services.Sim44
                 }
                 catch (Exception ex)
                 {
-                    Logger.Warn($"删除 SIM44 凭据失败：{ex.Message}");
+                    Logger.Warn($"删除 MES 凭据失败：{ex.Message}");
                 }
             }
         }
@@ -144,7 +152,7 @@ namespace ORT一键报告.Services.Sim44
             }
             catch (Exception ex)
             {
-                Logger.Warn($"解密 SIM44 密码失败（可能换了 Windows 用户或电脑）：{ex.Message}");
+                Logger.Warn($"解密 MES 密码失败（可能换了 Windows 用户或电脑）：{ex.Message}");
                 return null;
             }
         }
@@ -166,7 +174,7 @@ namespace ORT一键报告.Services.Sim44
             return Convert.ToBase64String(cipher);
         }
 
-        private static Sim44Credential ReadNoLock()
+        private static MesCredential ReadNoLock()
         {
             try
             {
@@ -175,7 +183,7 @@ namespace ORT一键报告.Services.Sim44
                     return null;
                 }
                 string text = File.ReadAllText(FilePath);
-                return string.IsNullOrWhiteSpace(text) ? null : JsonConvert.DeserializeObject<Sim44Credential>(text);
+                return string.IsNullOrWhiteSpace(text) ? null : JsonConvert.DeserializeObject<MesCredential>(text);
             }
             catch
             {
@@ -183,7 +191,7 @@ namespace ORT一键报告.Services.Sim44
             }
         }
 
-        private static void WriteNoLock(Sim44Credential cred)
+        private static void WriteNoLock(MesCredential cred)
         {
             string dir = Path.GetDirectoryName(FilePath);
             if (!string.IsNullOrEmpty(dir))

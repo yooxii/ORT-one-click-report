@@ -3,7 +3,7 @@ using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Plans.Views;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Threading.Tasks;
 using System.Windows;
@@ -19,14 +19,14 @@ namespace ORT一键报告.Main.Views
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly AuthService _auth;
-        private readonly Sim44Service _sim44;
+        private readonly MesService _mes;
         private bool _busy;
 
         public WindowChangePassword()
         {
             InitializeComponent();
             _auth = App.ServiceProvider.GetRequiredService<AuthService>();
-            _sim44 = App.ServiceProvider.GetRequiredService<Sim44Service>();
+            _mes = App.ServiceProvider.GetRequiredService<MesService>();
             Loaded += (_, _) => LoadAll();
         }
 
@@ -106,7 +106,7 @@ namespace ORT一键报告.Main.Views
 
         private void LoadDbPasswordSection()
         {
-            Sim44CredentialStatus status = _sim44.GetCredentialStatus();
+            MesCredentialStatus status = _mes.GetCredentialStatus();
             if (!status.HasCredential)
             {
                 grp_db.Visibility = Visibility.Collapsed;
@@ -126,7 +126,7 @@ namespace ORT一键报告.Main.Views
             }
             string lastChanged = status.LastChangedAt?.ToString("yyyy/M/d") ?? "-";
             txt_dbHint.Text = string.Format(LanguageService.Get("UserCenter_DbPasswordHintFormat"),
-                Sim44CredentialStore.PasswordValidDays, lastChanged);
+                MesCredentialStore.PasswordValidDays, lastChanged);
             txt_dbOldPassword.Clear();
             txt_dbNewPassword.Clear();
             txt_dbConfirmPassword.Clear();
@@ -184,16 +184,16 @@ namespace ORT一键报告.Main.Views
             try
             {
                 // 改密需要一条有效连接：先试本机凭据，不行就让用户登进去
-                if (!_sim44.IsLoggedIn && !await Task.Run(() => _sim44.TryAutoLogin(out _)))
+                if (!_mes.IsLoggedIn && !await Task.Run(() => _mes.TryAutoLogin(out _)))
                 {
-                    WindowSim44Login login = new(_sim44) { Owner = this };
+                    WindowMesLogin login = new(_mes) { Owner = this };
                     if (login.ShowDialog() != true)
                     {
                         txt_dbHint.Text = LanguageService.Get("Sim44_Status_NotLoggedIn");
                         return;
                     }
                 }
-                (bool ok, string message) = await Task.Run(() => _sim44.ChangePassword(oldPassword, newPassword));
+                (bool ok, string message) = await Task.Run(() => _mes.ChangePassword(oldPassword, newPassword));
                 if (ok)
                 {
                     _logger.Info("用户中心：已修改 MES 数据库密码");

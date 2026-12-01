@@ -4,17 +4,17 @@ using ORT一键报告.Models;
 using System;
 using System.Collections.Generic;
 
-namespace ORT一键报告.Services.Sim44
+namespace ORT一键报告.Services.Mes
 {
     /// <summary>
     /// SIM44（MES 回线工令）服务：统一管理「登录态 + 连接设置 + 凭据」，
     /// 界面只跟这一层打交道，不直接碰桥接进程。
     /// 登录态是进程级的（程序开着就一直有效），密码按用户意愿加密存本机。
     /// </summary>
-    public sealed class Sim44Service : IDisposable
+    public sealed class MesService : IDisposable
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly Sim44BridgeClient _client = new();
+        private readonly MesBridgeClient _client = new();
         private readonly object _gate = new();
 
         /// <summary>当前是否已登录数据库</summary>
@@ -30,24 +30,24 @@ namespace ORT一键报告.Services.Sim44
         public string BridgePath => _client.BridgePath;
 
         /// <summary>读取本机连接设置（读不到用默认值）</summary>
-        public static Sim44Settings ReadSettings()
+        public static MesSettings ReadSettings()
         {
             try
             {
-                return LocalSettingsStore.Read()?.Sim44 ?? new Sim44Settings();
+                return LocalSettingsStore.Read()?.Sim44 ?? new MesSettings();
             }
             catch
             {
-                return new Sim44Settings();
+                return new MesSettings();
             }
         }
 
         /// <summary>保存本机连接设置（只动 Sim44 这一段）</summary>
-        public static void SaveSettings(Action<Sim44Settings> change)
+        public static void SaveSettings(Action<MesSettings> change)
         {
             LocalSettingsStore.Update(s =>
             {
-                s.Sim44 ??= new Sim44Settings();
+                s.Sim44 ??= new MesSettings();
                 change?.Invoke(s.Sim44);
             });
         }
@@ -88,24 +88,24 @@ namespace ORT一键报告.Services.Sim44
         {
             lock (_gate)
             {
-                Sim44Settings settings = ReadSettings();
+                MesSettings settings = ReadSettings();
                 try
                 {
                     string actual = _client.Login(user, password, settings.DataSource, settings.Table);
                     DateTime now = DateTime.Now;
-                    Sim44Credential existing = Sim44CredentialStore.Read();
+                    MesCredential existing = MesCredentialStore.Read();
                     bool sameUser = existing != null &&
                                     string.Equals(existing.Username, actual, StringComparison.OrdinalIgnoreCase);
                     if (remember)
                     {
                         // 换了账号就重新算有效期起点（新账号的密码周期未知，按今天算）
                         DateTime? changedAt = sameUser ? existing.LastChangedAt : now;
-                        Sim44CredentialStore.Save(actual, password, changedAt, now);
+                        MesCredentialStore.Save(actual, password, changedAt, now);
                         SaveSettings(s => { s.LastUser = actual; });
                     }
                     else if (sameUser)
                     {
-                        Sim44CredentialStore.Touch(actual, now);
+                        MesCredentialStore.Touch(actual, now);
                     }
                     LastLoginWarning = _client.LastLoginWarning ?? "";
                     _logger.Info($"SIM44 登录成功：{actual} @ {settings.DataSource}"
@@ -118,7 +118,7 @@ namespace ORT一键报告.Services.Sim44
                     // 登录算成功；表访问不到的情况放在 message 里，界面当警告显示而不是当成登录失败
                     return (LoginOutcome.Success, actual, LastLoginWarning);
                 }
-                catch (Sim44Exception ex)
+                catch (MesException ex)
                 {
                     _logger.Warn($"SIM44 登录失败（{ex.Code}）：{ex.Message}"
                                  + (string.IsNullOrWhiteSpace(ex.Detail) ? "" : "｜SQL：" + ex.Detail));
@@ -147,12 +147,12 @@ namespace ORT一键报告.Services.Sim44
         public bool TryAutoLogin(out string message)
         {
             message = "";
-            Sim44Credential cred = Sim44CredentialStore.Read();
+            MesCredential cred = MesCredentialStore.Read();
             if (cred == null || string.IsNullOrWhiteSpace(cred.Username))
             {
                 return false;
             }
-            string password = Sim44CredentialStore.DecryptPassword(cred.PasswordEnc);
+            string password = MesCredentialStore.DecryptPassword(cred.PasswordEnc);
             if (password == null)
             {
                 message = "本机保存的密码已无法解密（可能换了电脑或 Windows 账号）";
@@ -177,12 +177,12 @@ namespace ORT一键报告.Services.Sim44
         }
 
         /// <summary>本机凭据状态（用户名 / 上次改密 / 剩余天数）</summary>
-        public Sim44CredentialStatus GetCredentialStatus()
+        public MesCredentialStatus GetCredentialStatus()
         {
-            Sim44Credential cred = Sim44CredentialStore.Read();
-            Sim44Settings settings = ReadSettings();
-            int? daysLeft = Sim44CredentialStore.DaysUntilExpiry(cred?.LastChangedAt);
-            return new Sim44CredentialStatus
+            MesCredential cred = MesCredentialStore.Read();
+            MesSettings settings = ReadSettings();
+            int? daysLeft = MesCredentialStore.DaysUntilExpiry(cred?.LastChangedAt);
+            return new MesCredentialStatus
             {
                 HasCredential = cred != null && !string.IsNullOrWhiteSpace(cred.Username),
                 User = cred?.Username ?? settings.LastUser ?? "",
@@ -200,13 +200,13 @@ namespace ORT一键报告.Services.Sim44
             {
                 _client.Logout();
             }
-            Sim44CredentialStore.Clear();
+            MesCredentialStore.Clear();
         }
 
         /* ###############################  数据操作  ################################ */
 
         /// <summary>
-        /// 查询 SIM44。未登录时抛 <see cref="Sim44Exception"/>（Code=nologin）。
+        /// 查询 SIM44。未登录时抛 <see cref="MesException"/>（Code=nologin）。
         /// </summary>
         public JArray Query(string moNo, string partNo, string lineName, DateTime? dateFrom, DateTime? dateTo,
             int limit = 200)
@@ -338,7 +338,7 @@ namespace ORT一键报告.Services.Sim44
             RequireLogin();
             if (request == null)
             {
-                throw new Sim44Exception("badarg", "没有要登记的内容");
+                throw new MesException("badarg", "没有要登记的内容");
             }
             var row = new JObject
             {
@@ -487,29 +487,29 @@ namespace ORT一键报告.Services.Sim44
         /// 用来排查「登录成功但访问不到 SIM621」到底是账号没权限，还是连错了库。
         /// 每个数据源只试一次，避免反复错密码把账号锁掉。
         /// </summary>
-        public System.Collections.Generic.List<Sim44SourceProbe> ProbeDataSources(
+        public System.Collections.Generic.List<MesSourceProbe> ProbeDataSources(
             System.Collections.Generic.IReadOnlyList<string> aliases = null)
         {
-            Sim44Credential credential = Sim44CredentialStore.Read();
+            MesCredential credential = MesCredentialStore.Read();
             if (credential == null || string.IsNullOrWhiteSpace(credential.Username))
             {
-                throw new Sim44Exception("nocred", "本机还没有保存 MES 账号密码，请先在登录框登录一次并勾选「记住密码」");
+                throw new MesException("nocred", "本机还没有保存 MES 账号密码，请先在登录框登录一次并勾选「记住密码」");
             }
-            string password = Sim44CredentialStore.DecryptPassword(credential.PasswordEnc);
+            string password = MesCredentialStore.DecryptPassword(credential.PasswordEnc);
             if (string.IsNullOrEmpty(password))
             {
-                throw new Sim44Exception("nocred", "本机保存的密码解不出来，请重新登录一次");
+                throw new MesException("nocred", "本机保存的密码解不出来，请重新登录一次");
             }
 
             System.Collections.Generic.IReadOnlyList<string> list =
                 aliases == null || aliases.Count == 0 ? DefaultSourceCandidates : aliases;
-            var probes = new System.Collections.Generic.List<Sim44SourceProbe>();
+            var probes = new System.Collections.Generic.List<MesSourceProbe>();
             foreach (string alias in list)
             {
-                var probe = new Sim44SourceProbe { Alias = alias };
+                var probe = new MesSourceProbe { Alias = alias };
                 try
                 {
-                    using var client = new Sim44BridgeClient();
+                    using var client = new MesBridgeClient();
                     _ = client.Login(credential.Username, password, alias, "SIM44", 20000);
                     probe.LoginOk = true;
                     try
@@ -519,12 +519,12 @@ namespace ORT一键报告.Services.Sim44
                         probe.CanSeeOrt = true;
                         probe.Message = "可以访问 SIM621";
                     }
-                    catch (Sim44Exception ex)
+                    catch (MesException ex)
                     {
                         probe.Message = "登录成功，但看不到 SIM621：" + ex.Message;
                     }
                 }
-                catch (Sim44Exception ex)
+                catch (MesException ex)
                 {
                     probe.Message = "登录失败：" + ex.Message;
                 }
@@ -548,11 +548,11 @@ namespace ORT一键报告.Services.Sim44
             try
             {
                 _client.ChangePassword(oldPassword, newPassword);
-                Sim44CredentialStore.MarkPasswordChanged(CurrentUser, newPassword, DateTime.Now);
+                MesCredentialStore.MarkPasswordChanged(CurrentUser, newPassword, DateTime.Now);
                 _logger.Info($"SIM44 账号 {CurrentUser} 已修改数据库密码");
                 return (true, "");
             }
-            catch (Sim44Exception ex)
+            catch (MesException ex)
             {
                 _logger.Warn($"SIM44 改密失败（{ex.Code}）：{ex.Message}");
                 return (false, ex.Message);
@@ -568,7 +568,7 @@ namespace ORT一键报告.Services.Sim44
         {
             if (!IsLoggedIn)
             {
-                throw new Sim44Exception("nologin", "尚未登录数据库");
+                throw new MesException("nologin", "尚未登录数据库");
             }
         }
 
@@ -579,7 +579,7 @@ namespace ORT一键报告.Services.Sim44
     }
 
     /// <summary>本机凭据状态（界面显示「密码还有多少天到期」用）</summary>
-    public sealed class Sim44CredentialStatus
+    public sealed class MesCredentialStatus
     {
         public bool HasCredential { get; set; }
         public bool HasSavedPassword { get; set; }
@@ -654,7 +654,7 @@ namespace ORT一键报告.Services.Sim44
     /// 一次「数据源探测」的结果：这个 tnsnames 别名能不能登录、能不能看到 SIM621。
     /// 用来判断「登录成功却访问不到 SIM621」是账号没权限、还是连错了库。
     /// </summary>
-    public sealed class Sim44SourceProbe
+    public sealed class MesSourceProbe
     {
         /// <summary>数据源（tnsnames 别名）</summary>
         public string Alias { get; set; } = "";

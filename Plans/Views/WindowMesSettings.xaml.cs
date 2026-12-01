@@ -3,7 +3,7 @@ using NLog;
 using ORT一键报告.Main.Views;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Linq;
 using System.Windows;
@@ -16,21 +16,21 @@ namespace ORT一键报告.Plans.Views
     /// 以前只能手改 local_settings.json，用户根本找不到。
     /// 设置存本机（local_settings.json 的 sim44 段），保存后重新登录生效。
     /// </summary>
-    public partial class WindowSim44Settings : Window
+    public partial class WindowMesSettings : Window
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly Sim44Service _service;
+        private readonly MesService _service;
 
-        public WindowSim44Settings()
+        public WindowMesSettings()
         {
             InitializeComponent();
-            _service = App.ServiceProvider.GetRequiredService<Sim44Service>();
+            _service = App.ServiceProvider.GetRequiredService<MesService>();
             Loaded += (_, _) => LoadSettings();
         }
 
         private void LoadSettings()
         {
-            Sim44Settings settings = Sim44Service.ReadSettings();
+            MesSettings settings = MesService.ReadSettings();
             txt_dataSource.Text = settings.DataSource ?? "";
             txt_table.Text = settings.Table ?? "";
             txt_bridge.Text = settings.BridgePath ?? "";
@@ -59,7 +59,7 @@ namespace ORT一键报告.Plans.Views
             }
             try
             {
-                Sim44Service.SaveSettings(s =>
+                MesService.SaveSettings(s =>
                 {
                     s.DataSource = dataSource;
                     s.Table = table;
@@ -115,7 +115,7 @@ namespace ORT一键报告.Plans.Views
             txt_probe.Text = LanguageService.Get("Sim44_Settings_ProbeSourcesRunning");
             try
             {
-                System.Collections.Generic.List<Services.Sim44.Sim44SourceProbe> probes =
+                System.Collections.Generic.List<Services.Mes.MesSourceProbe> probes =
                     _service.ProbeDataSources();
                 txt_probe.Text = probes.Count == 0
                     ? LanguageService.Get("Sim44_Settings_ProbeEmpty")

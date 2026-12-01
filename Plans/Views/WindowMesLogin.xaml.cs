@@ -1,6 +1,6 @@
 ﻿using NLog;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Threading.Tasks;
 using System.Windows;
@@ -11,19 +11,19 @@ namespace ORT一键报告.Plans.Views
     /// MES 数据库登录框：用户没在本机存过密码（或存的不对）时弹出。
     /// 勾「记住密码」会用 DPAPI 加密保存到当前 Windows 用户目录，下次自动登录。
     /// </summary>
-    public partial class WindowSim44Login : Window
+    public partial class WindowMesLogin : Window
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly Sim44Service _service;
+        private readonly MesService _service;
         private bool _busy;
 
-        public WindowSim44Login(Sim44Service service)
+        public WindowMesLogin(MesService service)
         {
             InitializeComponent();
             _service = service ?? throw new ArgumentNullException(nameof(service));
             Loaded += (_, _) =>
             {
-                Sim44CredentialStatus status = _service.GetCredentialStatus();
+                MesCredentialStatus status = _service.GetCredentialStatus();
                 txt_user.Text = string.IsNullOrWhiteSpace(status.User) ? Environment.UserName : status.User;
                 if (!string.IsNullOrWhiteSpace(txt_user.Text))
                 {
@@ -65,30 +65,30 @@ namespace ORT一键报告.Plans.Views
             txt_msg.Text = LanguageService.Get("Sim44_Status_LoggingIn");
             try
             {
-                (Sim44Service.LoginOutcome outcome, string actualUser, string message) =
+                (MesService.LoginOutcome outcome, string actualUser, string message) =
                     await Task.Run(() => _service.Login(user, password, remember));
                 switch (outcome)
                 {
-                    case Sim44Service.LoginOutcome.Success:
+                    case MesService.LoginOutcome.Success:
                         _logger.Info($"MES 数据库登录成功：{actualUser}"
                                      + (string.IsNullOrWhiteSpace(message) ? "" : "｜警告：" + message));
                         DialogResult = true;
                         return;
-                    case Sim44Service.LoginOutcome.BadCredential:
+                    case MesService.LoginOutcome.BadCredential:
                         ShowMessage(LanguageService.Get("Sim44_Msg_BadCredential"));
                         pwd.SelectAll();
                         pwd.Focus();
                         break;
-                    case Sim44Service.LoginOutcome.PasswordExpired:
+                    case MesService.LoginOutcome.PasswordExpired:
                         ShowMessage(LanguageService.Get("Sim44_Msg_PasswordExpired"));
                         break;
-                    case Sim44Service.LoginOutcome.NoTable:
+                    case MesService.LoginOutcome.NoTable:
                         ShowMessage(LanguageService.Get("Sim44_Msg_NoTable") + Environment.NewLine + message);
                         break;
-                    case Sim44Service.LoginOutcome.Network:
+                    case MesService.LoginOutcome.Network:
                         ShowMessage(LanguageService.Get("Sim44_Msg_Network") + Environment.NewLine + message);
                         break;
-                    case Sim44Service.LoginOutcome.Environment:
+                    case MesService.LoginOutcome.Environment:
                         ShowMessage(LanguageService.Get("Sim44_Msg_Environment") + Environment.NewLine + message);
                         break;
                     default:
@@ -129,7 +129,7 @@ namespace ORT一键报告.Plans.Views
         /// <summary>改连接设置（数据源/表名/桥接路径）：登录成功却报表不存在时从这里改</summary>
         private void Btn_Settings_Click(object sender, RoutedEventArgs e)
         {
-            WindowSim44Settings settings = new() { Owner = this };
+            WindowMesSettings settings = new() { Owner = this };
             settings.ShowDialog();
             // 设置改过之后提示重新登录，避免用旧设置继续试
             ShowMessage(LanguageService.Get("Sim44_Settings_ReloginHint"));

@@ -2,7 +2,7 @@ using Microsoft.Win32;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -46,7 +46,7 @@ namespace ORT一键报告.Plans.Views
             cb_result.ItemsSource = new[] { "PASS", "FAIL" };
             cb_result.SelectedItem = "PASS";
 
-            Sim44Settings settings = Sim44Service.ReadSettings();
+            MesSettings settings = MesService.ReadSettings();
             txt_uploadUser.Text = settings.OrtUploadUser ?? "";
             DateTime today = DateTime.Today;
             dp_from.SelectedDate = new DateTime(today.Year, 1, 1);
@@ -116,7 +116,7 @@ namespace ORT一键报告.Plans.Views
             dp_endDate.SelectedDate = ParseDate(record.EndDate) ?? dp_endDate.SelectedDate ?? DateTime.Today;
             if (string.IsNullOrWhiteSpace(txt_uploadUser.Text))
             {
-                txt_uploadUser.Text = Sim44Service.ReadSettings().OrtUploadUser ?? "";
+                txt_uploadUser.Text = MesService.ReadSettings().OrtUploadUser ?? "";
             }
             UpdateTargetText();
         }
@@ -223,9 +223,9 @@ namespace ORT一键报告.Plans.Views
 
         private void Btn_Settings_Click(object sender, RoutedEventArgs e)
         {
-            WindowSim44Settings settings = new() { Owner = this };
+            WindowMesSettings settings = new() { Owner = this };
             settings.ShowDialog();
-            txt_uploadUser.Text = Sim44Service.ReadSettings().OrtUploadUser ?? txt_uploadUser.Text;
+            txt_uploadUser.Text = MesService.ReadSettings().OrtUploadUser ?? txt_uploadUser.Text;
             UpdateTargetText();
         }
 
@@ -261,7 +261,7 @@ namespace ORT一键报告.Plans.Views
 
         private void UpdateTargetText()
         {
-            string target = OrtUploadService.TargetPath(Sim44Service.ReadSettings().OrtShareRoot, txt_fileName.Text);
+            string target = OrtUploadService.TargetPath(MesService.ReadSettings().OrtShareRoot, txt_fileName.Text);
             txt_target.Text = string.IsNullOrWhiteSpace(target)
                 ? LanguageService.Get("OrtUpload_Msg_NoShareRoot")
                 : string.Format(LanguageService.Get("OrtUpload_Msg_TargetFormat"), target);

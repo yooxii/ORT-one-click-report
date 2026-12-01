@@ -1,6 +1,6 @@
 using NLog;
 using ORT一键报告.Models;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,11 +20,13 @@ namespace ORT一键报告.Services
     public sealed class OrtRegistrationService
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly Sim44Service _sim44;
+        private readonly MesService _mes;
+        private readonly IPermissionService _permission;
 
-        public OrtRegistrationService(Sim44Service sim44)
+        public OrtRegistrationService(MesService mes, IPermissionService permission)
         {
-            _sim44 = sim44;
+            _mes = mes;
+            _permission = permission;
         }
 
         /// <summary>
@@ -32,15 +34,15 @@ namespace ORT一键报告.Services
         /// </summary>
         public bool EnsureLogin(Window owner)
         {
-            if (_sim44.IsLoggedIn)
+            if (_mes.IsLoggedIn)
             {
                 return true;
             }
-            if (_sim44.TryAutoLogin(out _))
+            if (_mes.TryAutoLogin(out _))
             {
                 return true;
             }
-            Window login = new Plans.Views.WindowSim44Login(_sim44);
+            Window login = new Plans.Views.WindowMesLogin(_mes);
             if (owner != null && owner.IsVisible)
             {
                 login.Owner = owner;
@@ -52,11 +54,11 @@ namespace ORT一键报告.Services
         /// 把一对「领用 + 计划」拼成 SIM621 请求。SN 有多行时只取第一行（一份报告对应一个栈板）。
         /// 拼不出来时返回 null 并给出原因。
         /// </summary>
-        public OrtRecordRequest BuildRequest(Requisition requisition, Plan plan, Sim44Settings settings,
+        public OrtRecordRequest BuildRequest(Requisition requisition, Plan plan, MesSettings settings,
             out string error)
         {
             error = "";
-            settings ??= new Sim44Settings();
+            settings ??= new MesSettings();
             string sn = FirstLine(requisition?.SN);
             string model = FirstNonEmpty(plan?.ModelName, requisition?.ModelName);
             if (string.IsNullOrWhiteSpace(sn))
@@ -85,7 +87,7 @@ namespace ORT一键报告.Services
                 TestUser = ResolveTester(plan?.Owner, settings),
                 DivisionCode = string.IsNullOrWhiteSpace(settings.OrtDivisionCode) ? "H" : settings.OrtDivisionCode,
                 PartVer = requisition?.Rev ?? "",
-                UpdUser = _sim44.CurrentUser ?? ""
+                UpdUser = _permission.CurrentUser ?? ""
             };
             request.DateCode = request.StartDate.Length >= 8 ? request.StartDate.Substring(0, 6) : "";
             return request;
@@ -102,7 +104,7 @@ namespace ORT一键报告.Services
             }
             try
             {
-                OrtLookupResult lookup = _sim44.LookupOrt(request.BarCode, request.PartNo, request.TestUser);
+                OrtLookupResult lookup = _mes.LookupOrt(request.BarCode, request.PartNo, request.TestUser);
                 if (!string.IsNullOrWhiteSpace(lookup.PalletNo))
                 {
                     request.PalletNo = lookup.PalletNo;
@@ -145,7 +147,7 @@ namespace ORT一键报告.Services
                 }
                 return (true, "");
             }
-            catch (Sim44Exception ex)
+            catch (MesException ex)
             {
                 _logger.Warn($"查 MES 带出信息失败：{ex.Message}");
                 return (false, "查 MES 带出信息失败：" + ex.Message);
@@ -181,7 +183,7 @@ namespace ORT一键报告.Services
                     return (true, $"这笔已经登记过（ORT_NO={request.PalletNo}），跳过。");
                 }
 
-                int affected = _sim44.InsertOrtRecord(request, out int seqNo);
+                int affected = _mes.InsertOrtRecord(request, out int seqNo);
                 if (affected <= 0)
                 {
                     return (false, "MES 没有写入任何数据，请核对字段后再试。");
@@ -194,7 +196,7 @@ namespace ORT一键报告.Services
                              + $" / 项目 {request.TestProject} / 处置 {request.Dispose}");
                 return (true, fillMessage);
             }
-            catch (Sim44Exception ex)
+            catch (MesException ex)
             {
                 _logger.Error($"登记 MES 测试记录失败：{ex.Message}");
                 return (false, ex.Message);
@@ -215,7 +217,7 @@ namespace ORT一键报告.Services
             }
             try
             {
-                List<OrtReportRecord> rows = _sim44.QueryOrtRecords("", "", request.PalletNo, "", "", "", 50);
+                List<OrtReportRecord> rows = _mes.QueryOrtRecords("", "", request.PalletNo, "", "", "", 50);
                 string key = OrtRecordRules.DuplicateKey(request.PalletNo, request.MoNo);
                 return rows.Any(row => OrtRecordRules.DuplicateKey(row.PalletNo, row.MoNo) == key);
             }
@@ -228,7 +230,7 @@ namespace ORT一键报告.Services
         }
 
         /// <summary>计划表「负责人」→ 工号（设置里一行一个 名字=工号）；对不上返回空串让用户填</summary>
-        private static string ResolveTester(string owner, Sim44Settings settings)
+        private static string ResolveTester(string owner, MesSettings settings)
         {
             if (string.IsNullOrWhiteSpace(owner))
             {

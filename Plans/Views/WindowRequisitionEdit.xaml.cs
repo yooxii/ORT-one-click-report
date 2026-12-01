@@ -159,7 +159,7 @@ namespace ORT一键报告.Plans.Views
             btn_saveAndContinue.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
             // 「同时登记 MES 测试记录」只在新增时给（编辑既有记录时不该顺手再建一条 MES 记录）
             chk_registerOrt.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
-            chk_registerOrt.IsChecked = editTarget == null && Services.Sim44.Sim44Service.ReadSettings().OrtRegisterByDefault;
+            chk_registerOrt.IsChecked = editTarget == null && Services.Mes.MesService.ReadSettings().OrtRegisterByDefault;
 
             // 领用日期变化：开始时间跟着走；工作编号/回线RT工令还是自动生成的那个（没手动改过）就一起刷新
             dp_reqDate.SelectedDateChanged += (s, e) => OnReqDateChanged();

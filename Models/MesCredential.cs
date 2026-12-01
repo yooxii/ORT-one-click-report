@@ -7,7 +7,7 @@ namespace ORT一键报告.Models
     /// 密码用 DPAPI（当前 Windows 用户）加密后存在用户目录，只有同一台电脑的同一个 Windows 用户能解；
     /// <see cref="LastChangedAt"/> 用来算「公司要求 90 天变更一次」的到期日。
     /// </summary>
-    public class Sim44Credential
+    public class MesCredential
     {
         /// <summary>数据库账号</summary>
         public string Username { get; set; }

@@ -128,7 +128,7 @@ namespace ORT一键报告
                 services.AddSingleton<PlanExcelService>();
                 services.AddSingleton<AdminService>();
                 services.AddSingleton<ReviewService>();
-                services.AddSingleton<Services.Sim44.Sim44Service>();
+                services.AddSingleton<Services.Mes.MesService>();
                 services.AddSingleton<Services.OrtRegistrationService>();
                 services.AddSingleton<Services.OrtUploadService>();
                 services.AddSingleton<MailService>();

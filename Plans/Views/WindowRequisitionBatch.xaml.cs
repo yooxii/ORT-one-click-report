@@ -3,7 +3,7 @@ using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Plans.ViewModels;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using ORT一键报告.Utils;
 using System;
 using System.Collections.Generic;
@@ -195,7 +195,7 @@ namespace ORT一键报告.Plans.Views
                 _ = MessageBoxEx.Show(LanguageService.Get("ReqReturn_MesNeedRtOrder"), LanguageService.Get("Cap_Info"));
                 return;
             }
-            Sim44Service service = App.ServiceProvider.GetRequiredService<Sim44Service>();
+            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
             DateTime date = dp_returnDate.SelectedDate ?? DateTime.Today;
             string qty = string.IsNullOrWhiteSpace(req.ReturnQty) ? req.OutQty : req.ReturnQty;
             Sim44Row prefill = new()

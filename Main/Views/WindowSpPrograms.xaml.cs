@@ -3,7 +3,7 @@ using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Plans.Views;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -235,7 +235,7 @@ namespace ORT一键报告.Main.Views
         {
             if (row.Info.Id == SpProgramCatalog.Sim44Id)
             {
-                Sim44Service service = App.ServiceProvider.GetRequiredService<Sim44Service>();
+                MesService service = App.ServiceProvider.GetRequiredService<MesService>();
                 WindowSim44Return window = new(service) { Owner = this };
                 window.ShowDialog();
                 return;

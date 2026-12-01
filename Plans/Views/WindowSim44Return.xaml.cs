@@ -1,7 +1,7 @@
 ﻿using NLog;
 using ORT一键报告.Main.Views;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -13,12 +13,12 @@ namespace ORT一键报告.Plans.Views
     /// <summary>
     /// MES 回线工令（SIM44）维护窗口：把原来要在 C_SIM19「重工工令輸入」里手工敲的
     /// 工令 / 机种（料号）/ 线别 / 日期 / 数量，直接在 ORT 回线界面里查询、新增、修改。
-    /// 走 32 位桥接进程连 Oracle（见 Sim44Service），首次操作时按需提示登录。
+    /// 走 32 位桥接进程连 Oracle（见 MesService），首次操作时按需提示登录。
     /// </summary>
     public partial class WindowSim44Return : Window
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly Sim44Service _service;
+        private readonly MesService _service;
         private List<Sim44Row> _rows = [];
         private bool _busy;
 
@@ -28,7 +28,7 @@ namespace ORT一键报告.Plans.Views
         /// <summary>
         /// 构造：可带一条「从回线记录预填」的数据（工令=回线RT工令、线别、日期、数量、机种名用于找料号）。
         /// </summary>
-        public WindowSim44Return(Sim44Service service, Sim44Row prefill = null, string modelHint = null)
+        public WindowSim44Return(MesService service, Sim44Row prefill = null, string modelHint = null)
         {
             InitializeComponent();
             _service = service ?? throw new ArgumentNullException(nameof(service));
@@ -98,7 +98,7 @@ namespace ORT一键报告.Plans.Views
                 txt_expiry.Text = _service.LastLoginWarning;
                 return;
             }
-            Sim44CredentialStatus status = _service.GetCredentialStatus();
+            MesCredentialStatus status = _service.GetCredentialStatus();
             if (status.DaysLeft is int days)
             {
                 txt_expiry.Text = days < 0
@@ -130,7 +130,7 @@ namespace ORT一键报告.Plans.Views
 
         private Task<bool> ShowLoginDialogAsync()
         {
-            WindowSim44Login dialog = new(_service) { Owner = this };
+            WindowMesLogin dialog = new(_service) { Owner = this };
             return Task.FromResult(dialog.ShowDialog() == true);
         }
 
@@ -153,7 +153,7 @@ namespace ORT一键报告.Plans.Views
         /// <summary>连接设置：数据源/表名/桥接路径（改完要重新登录）</summary>
         private void Btn_Settings_Click(object sender, RoutedEventArgs e)
         {
-            WindowSim44Settings settings = new() { Owner = this };
+            WindowMesSettings settings = new() { Owner = this };
             settings.ShowDialog();
             SetStatus(LanguageService.Get("Sim44_Settings_ReloginHint"));
         }
@@ -332,7 +332,7 @@ namespace ORT一键报告.Plans.Views
                     var existing = await Task.Run(() => _service.GetByMoNo(row.MoNo));
                     if (existing == null || existing.Count == 0)
                     {
-                        throw new Sim44Exception("notfound",
+                        throw new MesException("notfound",
                             string.Format(LanguageService.Get("Sim44_Msg_NoSuchMo"), row.MoNo));
                     }
                     int affected = await Task.Run(() => _service.Update(row));
@@ -469,7 +469,7 @@ namespace ORT一键报告.Plans.Views
             {
                 await action();
             }
-            catch (Sim44Exception ex)
+            catch (MesException ex)
             {
                 _logger.Warn($"SIM44 操作失败（{ex.Code}）：{ex.Message}"
                              + (string.IsNullOrWhiteSpace(ex.Detail) ? "" : "｜SQL：" + ex.Detail));

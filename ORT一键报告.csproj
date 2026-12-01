@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.16.1</ApplicationVersion>
+    <ApplicationVersion>0.6.16.2</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -186,13 +186,13 @@
     <Compile Include="Services\AppSettingsService.cs" />
     <Compile Include="Models\LocalSettings.cs" />
     <Compile Include="Models\LoginCredential.cs" />
-    <Compile Include="Models\Sim44Credential.cs" />
+    <Compile Include="Models\MesCredential.cs" />
     <Compile Include="Models\SpProgramCatalog.cs" />
     <Compile Include="Services\LocalSettingsStore.cs" />
     <Compile Include="Services\LoginCredentialStore.cs" />
-    <Compile Include="Services\Sim44\Sim44BridgeClient.cs" />
-    <Compile Include="Services\Sim44\Sim44CredentialStore.cs" />
-    <Compile Include="Services\Sim44\Sim44Service.cs" />
+    <Compile Include="Services\Mes\MesBridgeClient.cs" />
+    <Compile Include="Services\Mes\MesCredentialStore.cs" />
+    <Compile Include="Services\Mes\MesService.cs" />
     <Compile Include="Services\DataFolderMigrator.cs" />
     <Compile Include="Utils\FolderUtil.cs" />
     <Compile Include="Utils\NetworkDriveMapper.cs" />
@@ -272,14 +272,14 @@
     <Compile Include="Plans\Views\WindowRequisitionReturn.xaml.cs">
       <DependentUpon>WindowRequisitionReturn.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Plans\Views\WindowSim44Login.xaml.cs">
-      <DependentUpon>WindowSim44Login.xaml</DependentUpon>
+    <Compile Include="Plans\Views\WindowMesLogin.xaml.cs">
+      <DependentUpon>WindowMesLogin.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowSim44Return.xaml.cs">
       <DependentUpon>WindowSim44Return.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Plans\Views\WindowSim44Settings.xaml.cs">
-      <DependentUpon>WindowSim44Settings.xaml</DependentUpon>
+    <Compile Include="Plans\Views\WindowMesSettings.xaml.cs">
+      <DependentUpon>WindowMesSettings.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowOqcQuery.xaml.cs">
       <DependentUpon>WindowOqcQuery.xaml</DependentUpon>
@@ -591,7 +591,7 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Plans\Views\WindowSim44Login.xaml">
+    <Page Include="Plans\Views\WindowMesLogin.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -599,7 +599,7 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Plans\Views\WindowSim44Settings.xaml">
+    <Page Include="Plans\Views\WindowMesSettings.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

@@ -1,5 +1,5 @@
 using NUnit.Framework;
-using ORT一键报告.Services.Sim44;
+using ORT一键报告.Services.Mes;
 using System;
 using System.Linq;
 using System.Reflection;
@@ -13,41 +13,41 @@ namespace ORT一键报告.Tests
     /// 3) 工令行与桥接程序之间的 JSON 往返。
     /// </summary>
     [TestFixture]
-    public class Sim44CredentialTests
+    public class MesCredentialTests
     {
         [Test]
         public void 到期计算_今天改密还剩满额天数()
         {
-            Assert.That(Sim44CredentialStore.DaysUntilExpiry(DateTime.Today),
-                Is.EqualTo(Sim44CredentialStore.PasswordValidDays));
+            Assert.That(MesCredentialStore.DaysUntilExpiry(DateTime.Today),
+                Is.EqualTo(MesCredentialStore.PasswordValidDays));
         }
 
         [Test]
         public void 到期计算_按天数递减_超期给负数()
         {
-            Assert.That(Sim44CredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-89)), Is.EqualTo(1));
-            Assert.That(Sim44CredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-90)), Is.EqualTo(0));
-            Assert.That(Sim44CredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-91)), Is.EqualTo(-1));
+            Assert.That(MesCredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-89)), Is.EqualTo(1));
+            Assert.That(MesCredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-90)), Is.EqualTo(0));
+            Assert.That(MesCredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-91)), Is.EqualTo(-1));
         }
 
         [Test]
         public void 到期计算_不知道上次改密时间时不给结论()
         {
-            Assert.That(Sim44CredentialStore.DaysUntilExpiry(null), Is.Null);
+            Assert.That(MesCredentialStore.DaysUntilExpiry(null), Is.Null);
         }
 
         [Test]
         public void 到期计算_忽略时分秒只按日期算()
         {
             DateTime changed = DateTime.Today.AddDays(-10).AddHours(23).AddMinutes(59);
-            Assert.That(Sim44CredentialStore.DaysUntilExpiry(changed),
-                Is.EqualTo(Sim44CredentialStore.PasswordValidDays - 10));
+            Assert.That(MesCredentialStore.DaysUntilExpiry(changed),
+                Is.EqualTo(MesCredentialStore.PasswordValidDays - 10));
         }
 
         [Test]
         public void 密码加密_能解回原文_且密文里看不到明文()
         {
-            MethodInfo encrypt = typeof(Sim44CredentialStore).GetMethod("Encrypt",
+            MethodInfo encrypt = typeof(MesCredentialStore).GetMethod("Encrypt",
                 BindingFlags.NonPublic | BindingFlags.Static);
             Assert.That(encrypt, Is.Not.Null, "找不到 DPAPI 加密方法");
 
@@ -56,16 +56,16 @@ namespace ORT一键报告.Tests
             Assert.That(cipher, Is.Not.Null.And.Not.Empty);
             Assert.That(cipher, Does.Not.Contain("P@ssw0rd"));
 
-            string decrypted = Sim44CredentialStore.DecryptPassword(cipher);
+            string decrypted = MesCredentialStore.DecryptPassword(cipher);
             Assert.That(decrypted, Is.EqualTo(plain));
         }
 
         [Test]
         public void 密码解密_空值或坏数据返回空而不是抛异常()
         {
-            Assert.That(Sim44CredentialStore.DecryptPassword(null), Is.Null);
-            Assert.That(Sim44CredentialStore.DecryptPassword(""), Is.Null);
-            Assert.That(Sim44CredentialStore.DecryptPassword("这不是Base64"), Is.Null);
+            Assert.That(MesCredentialStore.DecryptPassword(null), Is.Null);
+            Assert.That(MesCredentialStore.DecryptPassword(""), Is.Null);
+            Assert.That(MesCredentialStore.DecryptPassword("这不是Base64"), Is.Null);
         }
 
         [Test]

@@ -8,7 +8,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace ORT一键报告.Services.Sim44
+namespace ORT一键报告.Services.Mes
 {
     /// <summary>
     /// SIM44 桥接进程客户端。
@@ -17,7 +17,7 @@ namespace ORT一键报告.Services.Sim44
     /// 所以把「连 Oracle」这件事交给随程序发布的 MesBridge.exe（x86，模块 sim44），
     /// 双方用 stdin/stdout 一行一条 JSON 通信。
     /// </summary>
-    public sealed class Sim44BridgeClient : IDisposable
+    public sealed class MesBridgeClient : IDisposable
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly object _gate = new();
@@ -123,7 +123,7 @@ namespace ORT一键报告.Services.Sim44
             string path = ResolveBridgePath();
             if (!File.Exists(path))
             {
-                throw new Sim44Exception("nobridge",
+                throw new MesException("nobridge",
                     "找不到 MES 桥接程序（MesBridge.exe）。请确认安装包完整，或重新解压发布包。路径：" + path);
             }
             ProcessStartInfo psi = new()
@@ -142,7 +142,7 @@ namespace ORT一键报告.Services.Sim44
             _process = Process.Start(psi);
             if (_process == null)
             {
-                throw new Sim44Exception("nobridge", "无法启动 SIM44 桥接程序：" + path);
+                throw new MesException("nobridge", "无法启动 SIM44 桥接程序：" + path);
             }
             // .NET Framework 的 ProcessStartInfo 没有 StandardInputEncoding，
             // 直接包一层 UTF-8 写入器，保证中文在两端一致（桥接进程读 stdin 也用 UTF-8）。
@@ -187,7 +187,7 @@ namespace ORT一键报告.Services.Sim44
                 if (!readTask.Wait(timeoutMs))
                 {
                     Kill();
-                    throw new Sim44Exception("timeout", "数据库无响应（超时 " + timeoutMs / 1000 + " 秒），请检查网络后重试");
+                    throw new MesException("timeout", "数据库无响应（超时 " + timeoutMs / 1000 + " 秒），请检查网络后重试");
                 }
                 string response = readTask.Result;
                 watch.Stop();
@@ -196,7 +196,7 @@ namespace ORT一键报告.Services.Sim44
                     int exitCode = -1;
                     try { exitCode = _process.HasExited ? _process.ExitCode : -1; } catch { }
                     Kill();
-                    throw new Sim44Exception("crashed", "SIM44 桥接程序异常退出（exit=" + exitCode + "）");
+                    throw new MesException("crashed", "SIM44 桥接程序异常退出（exit=" + exitCode + "）");
                 }
                 JObject reply;
                 try
@@ -205,7 +205,7 @@ namespace ORT一键报告.Services.Sim44
                 }
                 catch (Exception ex)
                 {
-                    throw new Sim44Exception("badreply", "桥接程序返回了无法解析的内容：" + ex.Message);
+                    throw new MesException("badreply", "桥接程序返回了无法解析的内容：" + ex.Message);
                 }
                 if (reply.Value<bool?>("ok") != true)
                 {
@@ -214,7 +214,7 @@ namespace ORT一键报告.Services.Sim44
                     string sql = reply.Value<string>("sql") ?? "";
                     _logger.Warn($"← 失败〔{code}〕{watch.ElapsedMilliseconds}ms：{message}"
                                  + (string.IsNullOrWhiteSpace(sql) ? "" : "｜SQL：" + sql));
-                    throw new Sim44Exception(code, message) { Detail = sql };
+                    throw new MesException(code, message) { Detail = sql };
                 }
                 _logger.Debug($"← 成功 {watch.ElapsedMilliseconds}ms：" + MaskSecrets(reply.ToString(Newtonsoft.Json.Formatting.None)));
                 return reply;
@@ -501,7 +501,7 @@ namespace ORT一键报告.Services.Sim44
 
         /// <summary>
         /// 呈核：调库里的 SEND_ORT_SIM621。过程里抛的原话（例如「該單據已簽核!」）
-        /// 会以 Sim44Exception 抛上来，Message 里带 ORA- 码，调用方原样显示即可。
+        /// 会以 MesException 抛上来，Message 里带 ORA- 码，调用方原样显示即可。
         /// </summary>
         public void OrtSignOff(string rowId, string partNo, string product, int timeoutMs = 30000)
         {
@@ -577,9 +577,9 @@ namespace ORT一键报告.Services.Sim44
     }
 
     /// <summary>SIM44 访问异常（Code 对应桥接程序给出的分类：auth / net / expired / dup / notfound …）</summary>
-    public sealed class Sim44Exception : Exception
+    public sealed class MesException : Exception
     {
-        public Sim44Exception(string code, string message) : base(message)
+        public MesException(string code, string message) : base(message)
         {
             Code = code ?? "";
         }
