@@ -111,6 +111,10 @@
                           ToolTip="{lex:Loc Plans_ToolTip_RefreshReports}"/>
                 <MenuItem Header="{lex:Loc Plans_Menu_PlanIndex}" Click="Menu_PlanIndex_Click"
                           ToolTip="{lex:Loc PlanIndex_ToolTip_Build}"/>
+                <!--ORT 报告检查与打包：两层校验（TestStatus 数量、Report 齐全且 F6 不早于 Waterfall）→ 打 zip → 出上传清单，
+                    领退表与计划表共用这一个入口（工具菜单是两张表共用的）-->
+                <MenuItem Header="{lex:Loc OrtCheck_Menu}" Click="Menu_OrtReportCheck_Click"
+                          ToolTip="{lex:Loc OrtCheck_MenuToolTip}"/>
                 <Separator/>
                 <MenuItem Header="{lex:Loc Plans_ReturnTransfer}" Click="Btn_ReturnLine_Click"/>
                 <Separator/>

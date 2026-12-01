@@ -4773,4 +4773,226 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="ProdQuery_Msg_StockFormat" xml:space="preserve">
     <value>{0} pallet(s) in stock for part {1} (restored from C_IVI33)</value>
   </data>
+  <data name="OrtCheck_Title" xml:space="preserve">
+    <value>ORT Report Check &amp; Package</value>
+  </data>
+  <data name="OrtCheck_Menu" xml:space="preserve">
+    <value>ORT report check &amp;&amp; package (upload prep)…</value>
+  </data>
+  <data name="OrtCheck_MenuToolTip" xml:space="preserve">
+    <value>Two-layer check → zip → upload manifest, preparing for the e-Lab upload</value>
+  </data>
+  <data name="OrtCheck_PathsSection" xml:space="preserve">
+    <value>Report folders</value>
+  </data>
+  <data name="OrtCheck_PathsToolTip" xml:space="preserve">
+    <value>One folder per line: a report folder or a parent folder holding several (UNC paths supported; you can also drop folders onto the window)</value>
+  </data>
+  <data name="OrtCheck_AddFolder" xml:space="preserve">
+    <value>Add folder…</value>
+  </data>
+  <data name="OrtCheck_RemoveFolder" xml:space="preserve">
+    <value>Remove selected</value>
+  </data>
+  <data name="OrtCheck_OutDir" xml:space="preserve">
+    <value>Output folder</value>
+  </data>
+  <data name="OrtCheck_OptionsSection" xml:space="preserve">
+    <value>Check options</value>
+  </data>
+  <data name="OrtCheck_Layer1" xml:space="preserve">
+    <value>Layer 1: TestStatus quantities</value>
+  </data>
+  <data name="OrtCheck_Layer2" xml:space="preserve">
+    <value>Layer 2: Report files + F6 not earlier than Waterfall</value>
+  </data>
+  <data name="OrtCheck_Strict" xml:space="preserve">
+    <value>Strict: FAIL must be 0 when TOTAL equals UNITS</value>
+  </data>
+  <data name="OrtCheck_Tolerance" xml:space="preserve">
+    <value>Allowed days F6 may be earlier</value>
+  </data>
+  <data name="OrtCheck_DoZip" xml:space="preserve">
+    <value>Package when passed</value>
+  </data>
+  <data name="OrtCheck_KeepRoot" xml:space="preserve">
+    <value>Keep top folder inside zip</value>
+  </data>
+  <data name="OrtCheck_Overwrite" xml:space="preserve">
+    <value>Overwrite existing zip</value>
+  </data>
+  <data name="OrtCheck_SkipDone" xml:space="preserve">
+    <value>Skip reports in the done ledger</value>
+  </data>
+  <data name="OrtCheck_Resume" xml:space="preserve">
+    <value>Resume existing manifest</value>
+  </data>
+  <data name="OrtCheck_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="OrtCheck_Stop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="OrtCheck_Export" xml:space="preserve">
+    <value>Export manifest</value>
+  </data>
+  <data name="OrtCheck_OpenOutDir" xml:space="preserve">
+    <value>Open output folder</value>
+  </data>
+  <data name="OrtCheck_ResultsSection" xml:space="preserve">
+    <value>Check results</value>
+  </data>
+  <data name="OrtCheck_ItemsSection" xml:space="preserve">
+    <value>Test item details (select a row above)</value>
+  </data>
+  <data name="OrtCheck_LogSection" xml:space="preserve">
+    <value>Log</value>
+  </data>
+  <data name="OrtCheck_Col_Verdict" xml:space="preserve">
+    <value>Verdict</value>
+  </data>
+  <data name="OrtCheck_Col_Model" xml:space="preserve">
+    <value>Model</value>
+  </data>
+  <data name="OrtCheck_Col_Folder" xml:space="preserve">
+    <value>Report folder</value>
+  </data>
+  <data name="OrtCheck_Col_Sn" xml:space="preserve">
+    <value>SN</value>
+  </data>
+  <data name="OrtCheck_Col_StartDate" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="OrtCheck_Col_EndDate" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="OrtCheck_Col_Status" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="OrtCheck_Col_Message" xml:space="preserve">
+    <value>Message</value>
+  </data>
+  <data name="OrtCheck_Col_Sub" xml:space="preserve">
+    <value>Sub</value>
+  </data>
+  <data name="OrtCheck_Col_TestItem" xml:space="preserve">
+    <value>Test item</value>
+  </data>
+  <data name="OrtCheck_Col_F6" xml:space="preserve">
+    <value>F6 start</value>
+  </data>
+  <data name="OrtCheck_Col_ReportFile" xml:space="preserve">
+    <value>Report file</value>
+  </data>
+  <data name="OrtCheck_PickFolder" xml:space="preserve">
+    <value>Select a report folder or its parent</value>
+  </data>
+  <data name="OrtCheck_PickOutDir" xml:space="preserve">
+    <value>Select the output folder</value>
+  </data>
+  <data name="OrtCheck_State_Idle" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="OrtCheck_State_Running" xml:space="preserve">
+    <value>Checking {0} ({1}/{2})</value>
+  </data>
+  <data name="OrtCheck_Row_Resumed" xml:space="preserve">
+    <value>resumed</value>
+  </data>
+  <data name="OrtCheck_Msg_NoPath" xml:space="preserve">
+    <value>Add at least one report folder first.</value>
+  </data>
+  <data name="OrtCheck_Msg_PathMissing" xml:space="preserve">
+    <value>Folder not found: {0}</value>
+  </data>
+  <data name="OrtCheck_Msg_Done" xml:space="preserve">
+    <value>Finished: {0} passed, {1} failed; manifest has {2} rows.</value>
+  </data>
+  <data name="OrtCheck_Msg_Exported" xml:space="preserve">
+    <value>Manifest exported: {0}</value>
+  </data>
+  <data name="OrtCheck_Msg_ExportFail" xml:space="preserve">
+    <value>Export failed: {0}</value>
+  </data>
+  <data name="OrtCheck_Msg_OpenFail" xml:space="preserve">
+    <value>Cannot open: {0}</value>
+  </data>
+  <data name="OrtCheck_Msg_OutDirMissing" xml:space="preserve">
+    <value>The output folder does not exist yet; one run will create it.</value>
+  </data>
+  <data name="OrtCheck_Msg_Stopping" xml:space="preserve">
+    <value>Stopping after the current folder…</value>
+  </data>
+  <data name="OrtCheck_Msg_ConfirmClose" xml:space="preserve">
+    <value>Still running. Close the window anyway?</value>
+  </data>
+  <data name="OrtCheck_Log_SearchPaths" xml:space="preserve">
+    <value>Search paths: {0}</value>
+  </data>
+  <data name="OrtCheck_Log_NoFolder" xml:space="preserve">
+    <value>No report folder found (a folder must contain "* ORT Test Report*.xlsx")</value>
+  </data>
+  <data name="OrtCheck_Log_Ledger" xml:space="preserve">
+    <value>Done ledger: {0} ({1} rows)</value>
+  </data>
+  <data name="OrtCheck_Log_SkipDone" xml:space="preserve">
+    <value>Skipped done: {0}</value>
+  </data>
+  <data name="OrtCheck_Log_AllDone" xml:space="preserve">
+    <value>Everything is already done; nothing to check.</value>
+  </data>
+  <data name="OrtCheck_Log_Params" xml:space="preserve">
+    <value>Options: layer1={0} layer2={1} tolerance={2}d package={3}</value>
+  </data>
+  <data name="OrtCheck_Log_Cancelled" xml:space="preserve">
+    <value>Stopped.</value>
+  </data>
+  <data name="OrtCheck_Log_CheckOne" xml:space="preserve">
+    <value>Checking: {0}</value>
+  </data>
+  <data name="OrtCheck_Log_KeepRows" xml:space="preserve">
+    <value>Kept {0} rows that were not scanned this time.</value>
+  </data>
+  <data name="OrtCheck_Log_Lack" xml:space="preserve">
+    <value>{0} rows still need manual completion:</value>
+  </data>
+  <data name="OrtCheck_Log_Failed" xml:space="preserve">
+    <value>Check failed: {0}</value>
+  </data>
+  <data name="OrtCheck_Log_ResumeSkip" xml:space="preserve">
+    <value>  resume: already complete ({0} ~ {1}), skipped</value>
+  </data>
+  <data name="OrtCheck_Log_ResumeFill" xml:space="preserve">
+    <value>  resume: fill only {0}</value>
+  </data>
+  <data name="OrtCheck_Log_Zipped" xml:space="preserve">
+    <value>  packed -&gt; {0} ({1:F1} MB)</value>
+  </data>
+  <data name="OrtCheck_Log_ZipSkipped" xml:space="preserve">
+    <value>  skipped {0} files (maybe locked)</value>
+  </data>
+  <data name="OrtCheck_Log_ZipExists" xml:space="preserve">
+    <value>  target zip exists and overwrite is off; reusing it: {0}</value>
+  </data>
+  <data name="OrtCheck_Log_Ok" xml:space="preserve">
+    <value>  result: OK   model={0}  SN={1}  start={2}  end={3}</value>
+  </data>
+  <data name="OrtCheck_Log_Ng" xml:space="preserve">
+    <value>  result: NG</value>
+  </data>
+  <data name="OrtCheck_Log_Manifest" xml:space="preserve">
+    <value>Manifest written: {0}.xlsx / .csv / .json</value>
+  </data>
+  <data name="OrtCheck_Log_ManifestFail" xml:space="preserve">
+    <value>Cannot write the manifest: {0}</value>
+  </data>
+  <data name="OrtCheck_Log_Resume" xml:space="preserve">
+    <value>Resumed manifests: {0} file(s) -&gt; {1} rows ({2} complete)</value>
+  </data>
+  <data name="OrtCheck_On" xml:space="preserve">
+    <value>on</value>
+  </data>
+  <data name="OrtCheck_Off" xml:space="preserve">
+    <value>off</value>
+  </data>
 </root>

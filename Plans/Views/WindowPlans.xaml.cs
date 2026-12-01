@@ -1485,6 +1485,23 @@ namespace ORT一键报告.Plans.Views
         /// 工具菜单「回线工令编号检查」：扫描领退表的回线RT工令，列出月段与领用日期不符、
         /// 以及不是编号形状的记录（只读提示，不改数据）。
         /// </summary>
+        /// <summary>
+        /// 工具菜单「ORT 报告检查与打包」：把报告文件夹做两层校验（TestStatus 数量、
+        /// Report 齐全且 F6 不早于 Waterfall）→ 打 zip → 出上传清单，供后续上传使用。
+        /// 入口放在工具菜单，领退表与计划表共用；默认目录取设置里的报告根目录。
+        /// </summary>
+        private void Menu_OrtReportCheck_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_permission.Can("plan.view"))
+            {
+                _ = MessageBox.Show(LanguageService.Get("Msg_OrtSettingsNeedRole"),
+                    LanguageService.Get("Cap_NoPermission"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            WindowOrtReportCheck window = new(_appSettings.ReportDir) { Owner = this };
+            _ = window.ShowDialog();
+        }
+
         private void Menu_ReturnRtCheck_Click(object sender, RoutedEventArgs e)
         {
             DatabaseService db = App.ServiceProvider.GetRequiredService<DatabaseService>();
