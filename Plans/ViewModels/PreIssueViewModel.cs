@@ -28,14 +28,16 @@ namespace ORT一键报告.Plans.ViewModels
         private readonly IPermissionService _permission;
         private readonly IPathService _pathService;
         private readonly OrtBoardService _board;
+        private readonly PreIssueExportService _exportService;
 
         public PreIssueViewModel(PreIssueService service, IPermissionService permission, IPathService pathService,
-            OrtBoardService board)
+            OrtBoardService board, PreIssueExportService exportService)
         {
             _service = service;
             _permission = permission;
             _pathService = pathService;
             _board = board;
+            _exportService = exportService;
             BoardView = CollectionViewSource.GetDefaultView(BoardRows);
             BoardView.Filter = FilterBoard;
             ReqView = CollectionViewSource.GetDefaultView(ReqRows);
@@ -271,7 +273,34 @@ namespace ORT一键报告.Plans.ViewModels
         {
             ScheduleRows.Clear();
             string keyword = ScheduleSearch?.Trim();
-            IEnumerable<IGrouping<string, PreScheduleItem>> groups = _scheduleItems
+            foreach (PreScheduleRow row in BuildScheduleRowsFrom(_scheduleItems))
+            {
+                if (keyword != null && keyword.Length > 0
+                    && (row.Line ?? "").IndexOf(keyword, StringComparison.OrdinalIgnoreCase) < 0
+                    && (row.Model ?? "").IndexOf(keyword, StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
+                // 线别 / 机种列头筛选（多选，命中任意一个即显示）
+                if (!ScheduleColumnAllows(nameof(PreScheduleRow.Line), row.Line)
+                    || !ScheduleColumnAllows(nameof(PreScheduleRow.Model), row.Model))
+                {
+                    continue;
+                }
+                ScheduleRows.Add(row);
+            }
+            ScheduleSummary = _scheduleItems.Count == 0
+                ? "没有排程数据"
+                : $"{ScheduleRows.Count} 个機種 · {_scheduleItems.Count} 个排班格 · 合计 {_scheduleItems.Sum(i => (long)i.Qty):N0} pcs";
+        }
+
+        /// <summary>
+        /// 把排程明细按「線別 + 機種」并成矩阵行（一个机种一行，格子是当天数量），按線別 / 機種排序。
+        /// 表格与导出共用：表格在这之上再套搜索与列头筛选，导出「全部 / 可领用 / 不领用」则直接用整份。
+        /// </summary>
+        private static List<PreScheduleRow> BuildScheduleRowsFrom(IEnumerable<PreScheduleItem> source)
+        {
+            IEnumerable<IGrouping<string, PreScheduleItem>> groups = (source ?? [])
                 .Where(i => !string.IsNullOrWhiteSpace(i.Model))
                 .GroupBy(i => (i.Line ?? "").Trim() + "\u0001" + i.Model.Trim());
 
@@ -302,29 +331,12 @@ namespace ORT一键报告.Plans.ViewModels
                     row.Days[day] = row.Quantities[day] > 0 ? row.Quantities[day].ToString("N0", CultureInfo.InvariantCulture) : "";
                 }
                 row.Total = total;
-                if (keyword != null && keyword.Length > 0
-                    && (row.Line ?? "").IndexOf(keyword, StringComparison.OrdinalIgnoreCase) < 0
-                    && (row.Model ?? "").IndexOf(keyword, StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    continue;
-                }
-                // 线别 / 机种列头筛选（多选，命中任意一个即显示）
-                if (!ScheduleColumnAllows(nameof(PreScheduleRow.Line), row.Line)
-                    || !ScheduleColumnAllows(nameof(PreScheduleRow.Model), row.Model))
-                {
-                    continue;
-                }
                 rows.Add(row);
             }
-            foreach (PreScheduleRow row in rows
+            return rows
                 .OrderBy(r => r.Line, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(r => r.Model, StringComparer.OrdinalIgnoreCase))
-            {
-                ScheduleRows.Add(row);
-            }
-            ScheduleSummary = _scheduleItems.Count == 0
-                ? "没有排程数据"
-                : $"{ScheduleRows.Count} 个機種 · {_scheduleItems.Count} 个排班格 · 合计 {_scheduleItems.Sum(i => (long)i.Qty):N0} pcs";
+                .ThenBy(r => r.Model, StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         /* ------------------ 月排程：线别 / 机种列头筛选 ------------------ */
@@ -793,6 +805,157 @@ namespace ORT一键报告.Plans.ViewModels
             catch (Exception ex)
             {
                 _logger.Warn($"按黑名单清理待开单失败: {ex.Message}");
+            }
+        }
+
+        /* ###############################  导出（月排程 / ORT看板）  ################################ */
+
+        /// <summary>导出与导入同一档权限（技术员及以上）</summary>
+        public bool CanExport => _permission.Can("plan.export");
+
+        /// <summary>
+        /// 月排程导出。<paramref name="scopeTag"/> 来自下拉菜单：
+        /// all = 本月全部、current = 当前表里显示的、usable = 可领用（过滤掉黑名单机种）、usable 的反面 unusable = 不领用。
+        /// 当前视图连「当前显示的日期列」一起导（周视图就只导这一周），其它范围导整月。
+        /// </summary>
+        public void ExportSchedule(string scopeTag)
+        {
+            if (!PreIssueExportService.TryParseScope(scopeTag, out PreIssueExportScope scope) || !EnsureCanExport())
+            {
+                return;
+            }
+            try
+            {
+                List<PreScheduleExportRow> all = BuildScheduleRowsFrom(_scheduleItems).Select(ToExportRow).ToList();
+                List<PreScheduleExportRow> visible = ScheduleRows.Select(ToExportRow).ToList();
+                List<PreScheduleExportRow> rows = PreIssueExportService.SelectScheduleRows(
+                    all, visible, scope, _service.BuildBlacklistMatcher());
+                if (rows.Count == 0)
+                {
+                    StatusMessage = $"{MonthTitle} 没有可导出的月排程（{PreIssueExportService.ScopeText(scope)}）";
+                    _ = MessageBoxEx.Show(StatusMessage, LanguageService.Get("PreIssue_ExportScheduleTitle"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                List<int> days = scope == PreIssueExportScope.Current ? CurrentScheduleDays() : WholeMonthDays();
+                string file = _pathService.SavePathDialog(LanguageService.Get("PreIssue_ExportScheduleTitle"),
+                    ExportFileName("月排程", scope));
+                if (string.IsNullOrEmpty(file))
+                {
+                    return;
+                }
+                int count = _exportService.ExportSchedule(file, Month, rows, days);
+                StatusMessage = $"月排程已导出 {count} 行：{file}";
+                ToastService.Show($"月排程已导出：{System.IO.Path.GetFileName(file)}");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "导出月排程失败");
+                _ = MessageBoxEx.Show($"导出月排程失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+            }
+        }
+
+        /// <summary>
+        /// ORT 看板导出。<paramref name="scopeTag"/> 与月排程相同（all / current / usable / unusable）；
+        /// 「当前」按表格里显示的行（含搜索、只看已入库、只看待转、排序）导出。
+        /// </summary>
+        public void ExportBoard(string scopeTag)
+        {
+            if (!PreIssueExportService.TryParseScope(scopeTag, out PreIssueExportScope scope) || !EnsureCanExport())
+            {
+                return;
+            }
+            try
+            {
+                RefreshBoardBlacklistFlags();
+                List<OrtBoardRow> rows = PreIssueExportService.SelectBoardRows(
+                    _boardAll, BoardView.Cast<OrtBoardRow>().ToList(), scope);
+                if (rows.Count == 0)
+                {
+                    StatusMessage = $"{MonthTitle} 没有可导出的看板记录（{PreIssueExportService.ScopeText(scope)}）";
+                    _ = MessageBoxEx.Show(StatusMessage, LanguageService.Get("PreIssue_ExportBoardTitle"),
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                string file = _pathService.SavePathDialog(LanguageService.Get("PreIssue_ExportBoardTitle"),
+                    ExportFileName("ORT看板", scope));
+                if (string.IsNullOrEmpty(file))
+                {
+                    return;
+                }
+                int count = _exportService.ExportBoard(file, rows);
+                StatusMessage = $"ORT看板已导出 {count} 行：{file}";
+                ToastService.Show($"ORT看板已导出：{System.IO.Path.GetFileName(file)}");
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "导出 ORT 看板失败");
+                _ = MessageBoxEx.Show($"导出 ORT 看板失败:\n{ex.Message}", LanguageService.Get("Cap_Error"));
+            }
+        }
+
+        /// <summary>没有导出权限时给一句提示（与领退表的导出口径一致）</summary>
+        private bool EnsureCanExport()
+        {
+            if (CanExport)
+            {
+                return true;
+            }
+            StatusMessage = "无导出权限";
+            return false;
+        }
+
+        /// <summary>表格行 → 导出行（数量数组只读，共用即可）</summary>
+        private static PreScheduleExportRow ToExportRow(PreScheduleRow row) => new()
+        {
+            Line = row.Line,
+            Model = row.Model,
+            Quantities = row.Quantities
+        };
+
+        /// <summary>整月的日列（1..当月天数）；月份认不出来时按 31 天</summary>
+        private List<int> WholeMonthDays()
+        {
+            DateTime? start = PreIssueService.MonthStart(Month);
+            if (start == null)
+            {
+                return Enumerable.Range(1, 31).ToList();
+            }
+            return Enumerable.Range(1, DateTime.DaysInMonth(start.Value.Year, start.Value.Month)).ToList();
+        }
+
+        /// <summary>当前显示的日列（周视图 = 这一周，整月视图 = 整月）；没有可用的列时退回整月</summary>
+        private List<int> CurrentScheduleDays()
+        {
+            List<int> days = ScheduleColumns
+                .Where(c => c.InMonth && c.Day >= 1)
+                .Select(c => c.Day)
+                .Distinct()
+                .OrderBy(d => d)
+                .ToList();
+            return days.Count > 0 ? days : WholeMonthDays();
+        }
+
+        /// <summary>导出文件名：在月排程 / ORT看板 之后带上范围（全部不带后缀）</summary>
+        private string ExportFileName(string what, PreIssueExportScope scope) =>
+            scope == PreIssueExportScope.All
+                ? $"{Month} {what}.xlsx"
+                : $"{Month} {what}（{PreIssueExportService.ScopeText(scope)}）.xlsx";
+
+        /// <summary>导出前按当前黑名单重算看板行的黑名单标记（黑名单窗口刚改过也能导对）</summary>
+        private void RefreshBoardBlacklistFlags()
+        {
+            try
+            {
+                OrtBlacklistMatcher blacklist = _service.BuildBlacklistMatcher();
+                foreach (OrtBoardRow row in _boardAll)
+                {
+                    row.Blacklisted = blacklist.Matches(row.Model);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"重算看板黑名单标记失败: {ex.Message}");
             }
         }
 

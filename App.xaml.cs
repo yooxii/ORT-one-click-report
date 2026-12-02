@@ -139,6 +139,7 @@ namespace ORT一键报告
                 services.AddSingleton<PlanIndexService>();
                 services.AddSingleton<PlanIndexScheduler>();
                 services.AddSingleton<PreIssueService>();
+                services.AddSingleton<PreIssueExportService>();
                 services.AddSingleton<PreIssueReminderScheduler>();
                 services.AddSingleton<DatabaseBackupService>();
                 services.AddSingleton<DatabaseBackupScheduler>();

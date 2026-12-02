@@ -3626,6 +3626,42 @@
   <data name="PreIssue_Clear" xml:space="preserve">
     <value>清除本月</value>
   </data>
+  <data name="PreIssue_Export" xml:space="preserve">
+    <value>匯出</value>
+  </data>
+  <data name="PreIssue_ExportTip" xml:space="preserve">
+    <value>選擇匯出範圍：本月全部 / 目前表格顯示的 / 可領用 / 不領用</value>
+  </data>
+  <data name="PreIssue_ExportAll" xml:space="preserve">
+    <value>全部匯出（本月所有記錄）</value>
+  </data>
+  <data name="PreIssue_ExportAllTip" xml:space="preserve">
+    <value>匯出本月的全部記錄，不管搜尋與篩選</value>
+  </data>
+  <data name="PreIssue_ExportCurrent" xml:space="preserve">
+    <value>匯出目前（目前表格顯示的所有記錄）</value>
+  </data>
+  <data name="PreIssue_ExportCurrentTip" xml:space="preserve">
+    <value>依目前的搜尋、篩選與顯示範圍匯出；月排程只匯出目前顯示的日期欄</value>
+  </data>
+  <data name="PreIssue_ExportUsable" xml:space="preserve">
+    <value>匯出可領用（過濾掉黑名單裡的機種）</value>
+  </data>
+  <data name="PreIssue_ExportUsableTip" xml:space="preserve">
+    <value>只匯出機種不在黑名單裡的記錄</value>
+  </data>
+  <data name="PreIssue_ExportUnusable" xml:space="preserve">
+    <value>匯出不領用（黑名單裡包括的）</value>
+  </data>
+  <data name="PreIssue_ExportUnusableTip" xml:space="preserve">
+    <value>只匯出機種命中黑名單的記錄（ORT 做不了、不領用）</value>
+  </data>
+  <data name="PreIssue_ExportScheduleTitle" xml:space="preserve">
+    <value>匯出月排程</value>
+  </data>
+  <data name="PreIssue_ExportBoardTitle" xml:space="preserve">
+    <value>匯出 ORT 看板</value>
+  </data>
   <data name="PreIssue_UndoTip" xml:space="preserve">
     <value>把本月資料還原成上次匯入之前的樣子（只針對整體替換型的匯入）</value>
   </data>

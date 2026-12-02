@@ -94,6 +94,24 @@
                                 ToolTip="{lex:Loc PreIssue_ClearTip}"/>
                         <Button Style="{StaticResource PreButton}" Content="{lex:Loc PreIssue_Refresh}"
                                 Command="{Binding RefreshCommand}"/>
+                        <!--导出：可下拉选全部 / 当前表里显示的 / 可领用（黑白名单过滤）/ 不领用-->
+                        <Button x:Name="btn_export_schedule" Style="{StaticResource PreButton}"
+                                Content="{lex:Loc PreIssue_Export}" Click="Btn_ExportSchedule_Click"
+                                ToolTip="{lex:Loc PreIssue_ExportTip}">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{lex:Loc PreIssue_ExportAll}" Tag="all"
+                                              Click="Menu_ExportSchedule_Click" ToolTip="{lex:Loc PreIssue_ExportAllTip}"/>
+                                    <MenuItem Header="{lex:Loc PreIssue_ExportCurrent}" Tag="current"
+                                              Click="Menu_ExportSchedule_Click" ToolTip="{lex:Loc PreIssue_ExportCurrentTip}"/>
+                                    <Separator/>
+                                    <MenuItem Header="{lex:Loc PreIssue_ExportUsable}" Tag="usable"
+                                              Click="Menu_ExportSchedule_Click" ToolTip="{lex:Loc PreIssue_ExportUsableTip}"/>
+                                    <MenuItem Header="{lex:Loc PreIssue_ExportUnusable}" Tag="unusable"
+                                              Click="Menu_ExportSchedule_Click" ToolTip="{lex:Loc PreIssue_ExportUnusableTip}"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
                         <Separator Margin="4,0"/>
                         <!-- 视图：周视图（默认，一次看一周、不用左右拖）/ 整月视图（原平铺样） -->
                         <RadioButton Content="{lex:Loc PreIssue_WeekView}" VerticalAlignment="Center" Margin="2,0"
@@ -177,6 +195,24 @@
                                 Click="Btn_Blacklist_Click"/>
                         <Button Style="{StaticResource PreButton}" Content="{lex:Loc PreIssue_Refresh}"
                                 Command="{Binding RefreshCommand}"/>
+                        <!--导出：可下拉选全部 / 当前表里显示的 / 可领用（黑白名单过滤）/ 不领用-->
+                        <Button x:Name="btn_export_board" Style="{StaticResource PreButton}"
+                                Content="{lex:Loc PreIssue_Export}" Click="Btn_ExportBoard_Click"
+                                ToolTip="{lex:Loc PreIssue_ExportTip}">
+                            <Button.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="{lex:Loc PreIssue_ExportAll}" Tag="all"
+                                              Click="Menu_ExportBoard_Click" ToolTip="{lex:Loc PreIssue_ExportAllTip}"/>
+                                    <MenuItem Header="{lex:Loc PreIssue_ExportCurrent}" Tag="current"
+                                              Click="Menu_ExportBoard_Click" ToolTip="{lex:Loc PreIssue_ExportCurrentTip}"/>
+                                    <Separator/>
+                                    <MenuItem Header="{lex:Loc PreIssue_ExportUsable}" Tag="usable"
+                                              Click="Menu_ExportBoard_Click" ToolTip="{lex:Loc PreIssue_ExportUsableTip}"/>
+                                    <MenuItem Header="{lex:Loc PreIssue_ExportUnusable}" Tag="unusable"
+                                              Click="Menu_ExportBoard_Click" ToolTip="{lex:Loc PreIssue_ExportUnusableTip}"/>
+                                </ContextMenu>
+                            </Button.ContextMenu>
+                        </Button>
                         <Separator Margin="4,0"/>
                         <CheckBox Content="{lex:Loc PreIssue_BoardOnlyStocked}" VerticalAlignment="Center" Margin="2,0"
                                   IsChecked="{Binding BoardOnlyStocked, Mode=TwoWay}"/>

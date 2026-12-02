@@ -3626,6 +3626,42 @@
   <data name="PreIssue_Clear" xml:space="preserve">
     <value>清除本月</value>
   </data>
+  <data name="PreIssue_Export" xml:space="preserve">
+    <value>导出</value>
+  </data>
+  <data name="PreIssue_ExportTip" xml:space="preserve">
+    <value>选择导出范围：本月全部 / 当前表里显示的 / 可领用 / 不领用</value>
+  </data>
+  <data name="PreIssue_ExportAll" xml:space="preserve">
+    <value>全部导出（本月所有记录）</value>
+  </data>
+  <data name="PreIssue_ExportAllTip" xml:space="preserve">
+    <value>导出本月的全部记录，不管搜索与筛选</value>
+  </data>
+  <data name="PreIssue_ExportCurrent" xml:space="preserve">
+    <value>导出当前（当前表里显示的所有记录）</value>
+  </data>
+  <data name="PreIssue_ExportCurrentTip" xml:space="preserve">
+    <value>按现在的搜索、筛选与显示范围导出；月排程只导当前显示的日期列</value>
+  </data>
+  <data name="PreIssue_ExportUsable" xml:space="preserve">
+    <value>导出可领用（过滤掉黑名单里的机种）</value>
+  </data>
+  <data name="PreIssue_ExportUsableTip" xml:space="preserve">
+    <value>只导出机种不在黑名单里的记录</value>
+  </data>
+  <data name="PreIssue_ExportUnusable" xml:space="preserve">
+    <value>导出不领用（黑名单里包括的）</value>
+  </data>
+  <data name="PreIssue_ExportUnusableTip" xml:space="preserve">
+    <value>只导出机种命中黑名单的记录（ORT 做不了、不领用）</value>
+  </data>
+  <data name="PreIssue_ExportScheduleTitle" xml:space="preserve">
+    <value>导出月排程</value>
+  </data>
+  <data name="PreIssue_ExportBoardTitle" xml:space="preserve">
+    <value>导出 ORT 看板</value>
+  </data>
   <data name="PreIssue_UndoTip" xml:space="preserve">
     <value>把本月数据还原成上次导入之前的样子（只针对整体替换型的导入）</value>
   </data>

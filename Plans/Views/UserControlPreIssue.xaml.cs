@@ -258,6 +258,49 @@ namespace ORT一键报告.Plans.Views
             dialog.ShowDialog();
         }
 
+        /* ------------------ 导出（按钮 + 下拉菜单选范围） ------------------ */
+
+        /// <summary>月排程「导出」按钮：点一下把范围菜单贴在按钮下方</summary>
+        private void Btn_ExportSchedule_Click(object sender, RoutedEventArgs e) => OpenExportMenu(sender);
+
+        /// <summary>ORT看板「导出」按钮：点一下把范围菜单贴在按钮下方</summary>
+        private void Btn_ExportBoard_Click(object sender, RoutedEventArgs e) => OpenExportMenu(sender);
+
+        /// <summary>把按钮自己的右键菜单当作下拉菜单弹出来（全部 / 当前 / 可领用 / 不领用）</summary>
+        private static void OpenExportMenu(object sender)
+        {
+            if (sender is not Button button || button.ContextMenu == null)
+            {
+                return;
+            }
+            ContextMenu menu = button.ContextMenu;
+            menu.PlacementTarget = button;
+            menu.Placement = PlacementMode.Bottom;
+            menu.IsOpen = true;
+        }
+
+        /// <summary>月排程导出：菜单项的 Tag 就是范围（all / current / usable / unusable）</summary>
+        private void Menu_ExportSchedule_Click(object sender, RoutedEventArgs e) => SafeRun(
+            LanguageService.Get("PreIssue_ExportScheduleTitle"),
+            () =>
+            {
+                if (_vm != null && sender is MenuItem item)
+                {
+                    _vm.ExportSchedule(item.Tag as string);
+                }
+            });
+
+        /// <summary>ORT看板导出：菜单项的 Tag 就是范围（all / current / usable / unusable）</summary>
+        private void Menu_ExportBoard_Click(object sender, RoutedEventArgs e) => SafeRun(
+            LanguageService.Get("PreIssue_ExportBoardTitle"),
+            () =>
+            {
+                if (_vm != null && sender is MenuItem item)
+                {
+                    _vm.ExportBoard(item.Tag as string);
+                }
+            });
+
         /// <summary>同系列客户优先级：编辑「前 6 位相同则只开一单」时优先挑哪个客户代码</summary>
         private void Btn_CustomerPriority_Click(object sender, RoutedEventArgs e)
         {

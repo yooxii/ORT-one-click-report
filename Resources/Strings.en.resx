@@ -3626,6 +3626,42 @@ Programs on a remote path (network share or mapped network drive) cannot start w
   <data name="PreIssue_Clear" xml:space="preserve">
     <value>Clear month</value>
   </data>
+  <data name="PreIssue_Export" xml:space="preserve">
+    <value>Export</value>
+  </data>
+  <data name="PreIssue_ExportTip" xml:space="preserve">
+    <value>Choose what to export: the whole month / what the table shows now / usable / not usable</value>
+  </data>
+  <data name="PreIssue_ExportAll" xml:space="preserve">
+    <value>Export all (every record this month)</value>
+  </data>
+  <data name="PreIssue_ExportAllTip" xml:space="preserve">
+    <value>Export every record of this month, ignoring search and filters</value>
+  </data>
+  <data name="PreIssue_ExportCurrent" xml:space="preserve">
+    <value>Export current (everything shown in the table)</value>
+  </data>
+  <data name="PreIssue_ExportCurrentTip" xml:space="preserve">
+    <value>Follow the current search, filters and visible range; for the schedule only the visible day columns are exported</value>
+  </data>
+  <data name="PreIssue_ExportUsable" xml:space="preserve">
+    <value>Export usable (blacklisted models removed)</value>
+  </data>
+  <data name="PreIssue_ExportUsableTip" xml:space="preserve">
+    <value>Only records whose model is not on the blacklist</value>
+  </data>
+  <data name="PreIssue_ExportUnusable" xml:space="preserve">
+    <value>Export not usable (models on the blacklist)</value>
+  </data>
+  <data name="PreIssue_ExportUnusableTip" xml:space="preserve">
+    <value>Only records whose model hits the blacklist (ORT cannot handle them)</value>
+  </data>
+  <data name="PreIssue_ExportScheduleTitle" xml:space="preserve">
+    <value>Export schedule</value>
+  </data>
+  <data name="PreIssue_ExportBoardTitle" xml:space="preserve">
+    <value>Export ORT board</value>
+  </data>
   <data name="PreIssue_UndoTip" xml:space="preserve">
     <value>Restore this month to the state before the last import (whole-month imports only)</value>
   </data>
