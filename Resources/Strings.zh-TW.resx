@@ -3633,7 +3633,7 @@
     <value>開啟匯出設定：勾選要匯出的內容（可多選，一項一張工作表）</value>
   </data>
   <data name="PreIssue_ExportOptionsHint" xml:space="preserve">
-    <value>勾選要匯出的內容，勾多項時每項各匯出一張工作表。「全部記錄」不篩選，勾上它會取消並停用其它選項。</value>
+    <value>勾選要匯出的內容，勾多項時每項各匯出一張工作表。「全部記錄」不篩選，與其餘三項互斥（勾誰就取消另一方）。</value>
   </data>
   <data name="PreIssue_ExportRange" xml:space="preserve">
     <value>匯出範圍</value>

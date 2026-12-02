@@ -69,6 +69,91 @@ namespace ORT一键报告.Services
     }
 
     /// <summary>
+    /// 导出选项框的勾选状态：可以多选，条件互斥的自动互斥——
+    /// 「全部记录」（不过滤）与其余三项互相取消（勾谁就取消另一方），
+    /// 「可领用」与「不领用」是黑名单的两半，可以同时勾。
+    /// 只有「一条都没勾」才算空（此时不能确定）；勾了几项不影响能不能点确定。
+    /// 单独抽出来是为了让这套规则能脱离界面做单元测试。
+    /// </summary>
+    public class PreIssueExportSelection
+    {
+        private bool _all;
+        private bool _current;
+        private bool _usable;
+        private bool _unusable;
+
+        /// <summary>一条都没勾（导出按钮此时应该不可点）</summary>
+        public bool IsEmpty => !_all && !_current && !_usable && !_unusable;
+
+        /// <summary>勾上的条件（按固定的展示顺序）</summary>
+        public IReadOnlyList<PreIssueExportScope> Scopes
+        {
+            get
+            {
+                List<PreIssueExportScope> scopes = [];
+                if (_all)
+                {
+                    scopes.Add(PreIssueExportScope.All);
+                }
+                if (_current)
+                {
+                    scopes.Add(PreIssueExportScope.Current);
+                }
+                if (_usable)
+                {
+                    scopes.Add(PreIssueExportScope.Usable);
+                }
+                if (_unusable)
+                {
+                    scopes.Add(PreIssueExportScope.Unusable);
+                }
+                return scopes;
+            }
+        }
+
+        /// <summary>读/写某一项的勾选；写入时顺带按互斥规则调整其它项</summary>
+        public bool this[PreIssueExportScope scope]
+        {
+            get => scope switch
+            {
+                PreIssueExportScope.All => _all,
+                PreIssueExportScope.Current => _current,
+                PreIssueExportScope.Usable => _usable,
+                _ => _unusable
+            };
+            set
+            {
+                switch (scope)
+                {
+                    case PreIssueExportScope.All:
+                        _all = value;
+                        if (value)
+                        {
+                            _current = false;
+                            _usable = false;
+                            _unusable = false;
+                        }
+                        break;
+                    case PreIssueExportScope.Current:
+                        _current = value;
+                        break;
+                    case PreIssueExportScope.Usable:
+                        _usable = value;
+                        break;
+                    default:
+                        _unusable = value;
+                        break;
+                }
+                // 勾上「当前 / 可领用 / 不领用」中任意一项，都要取消「全部记录」（它俩是同一件事的两头）
+                if (value && scope != PreIssueExportScope.All)
+                {
+                    _all = false;
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// 预领导出：把月排程（線別 / 機種 一行，列是日期）与 ORT 看板（A~O 共 15 列）
     /// 按选中的条件各写一张工作表到同一个 xlsx。
     /// 只负责「取哪一批记录」与「怎么写成表」，存盘路径、权限与提示都在视图模型里。

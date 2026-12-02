@@ -3633,7 +3633,7 @@ Programs on a remote path (network share or mapped network drive) cannot start w
     <value>Open export options: pick what to export (multiple allowed, one sheet each)</value>
   </data>
   <data name="PreIssue_ExportOptionsHint" xml:space="preserve">
-    <value>Tick what to export; each ticked option becomes its own worksheet. "All records" applies no filter, so ticking it clears and disables the other options.</value>
+    <value>Tick what to export; each ticked option becomes its own worksheet. "All records" applies no filter and is mutually exclusive with the other three.</value>
   </data>
   <data name="PreIssue_ExportRange" xml:space="preserve">
     <value>Range</value>

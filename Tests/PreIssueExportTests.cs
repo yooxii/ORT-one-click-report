@@ -153,6 +153,61 @@ namespace ORT一键报告.Tests
             }));
         }
 
+        /* ------------------ 勾选状态（选项框）的互斥规则 ------------------ */
+
+        [Test]
+        public void 勾选状态_勾上全部_把其余三项都取消()
+        {
+            PreIssueExportSelection selection = new();
+            selection[PreIssueExportScope.Current] = true;
+            selection[PreIssueExportScope.Usable] = true;
+            selection[PreIssueExportScope.Unusable] = true;
+
+            selection[PreIssueExportScope.All] = true;
+
+            Assert.That(selection.Scopes, Is.EqualTo(new List<PreIssueExportScope> { PreIssueExportScope.All }));
+        }
+
+        [Test]
+        public void 勾选状态_勾其它项_取消全部_且不影响已勾的其它项()
+        {
+            PreIssueExportSelection selection = new();
+            selection[PreIssueExportScope.All] = true;
+
+            selection[PreIssueExportScope.Usable] = true;
+            selection[PreIssueExportScope.Unusable] = true;
+
+            Assert.That(selection[PreIssueExportScope.All], Is.False);
+            Assert.That(selection.Scopes, Is.EqualTo(new List<PreIssueExportScope>
+            {
+                PreIssueExportScope.Usable, PreIssueExportScope.Unusable
+            }));
+        }
+
+        [Test]
+        public void 勾选状态_勾了当前与可领用_不算空_确定可以点()
+        {
+            PreIssueExportSelection selection = new();
+            selection[PreIssueExportScope.Current] = true;
+            selection[PreIssueExportScope.Usable] = true;
+
+            Assert.That(selection.IsEmpty, Is.False);
+            Assert.That(selection.Scopes.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void 勾选状态_一条都没勾才算空()
+        {
+            PreIssueExportSelection selection = new();
+
+            Assert.That(selection.IsEmpty, Is.True);
+
+            selection[PreIssueExportScope.Current] = true;
+            selection[PreIssueExportScope.Current] = false;
+
+            Assert.That(selection.IsEmpty, Is.True);
+        }
+
         /* ------------------ 写出来的文件 ------------------ */
 
         private static string TempFile(string name) =>

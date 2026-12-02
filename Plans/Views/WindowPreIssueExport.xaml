@@ -15,14 +15,15 @@
         <TextBlock x:Name="txt_hint" TextWrapping="Wrap" Margin="0,6,0,0"
                    Foreground="{DynamicResource TextSecondaryBrush}"/>
 
-        <!-- 范围：全部记录与其余条件互斥（全部 = 不过滤），勾上全部时其它项自动取消并置灰 -->
+        <!-- 范围：勾选框之间互斥——「全部记录」（不过滤）与其余三项互相取消，勾谁就自动取消另一方 -->
         <GroupBox Header="{lex:Loc PreIssue_ExportRange}" Margin="0,14,0,0" Padding="10,8">
             <StackPanel>
                 <CheckBox x:Name="chk_all" Content="{lex:Loc PreIssue_ExportAll}" IsChecked="True"
-                          Checked="Chk_All_Changed" Unchecked="Chk_All_Changed"
+                          Checked="Chk_State_Changed" Unchecked="Chk_State_Changed"
                           ToolTip="{lex:Loc PreIssue_ExportAllTip}"/>
                 <CheckBox x:Name="chk_current" Content="{lex:Loc PreIssue_ExportCurrent}" Margin="0,8,0,0"
-                          IsEnabled="False" ToolTip="{lex:Loc PreIssue_ExportCurrentTip}"/>
+                          Checked="Chk_State_Changed" Unchecked="Chk_State_Changed"
+                          ToolTip="{lex:Loc PreIssue_ExportCurrentTip}"/>
             </StackPanel>
         </GroupBox>
 
@@ -30,9 +31,11 @@
         <GroupBox Header="{lex:Loc PreIssue_ExportFilter}" Margin="0,10,0,0" Padding="10,8">
             <StackPanel>
                 <CheckBox x:Name="chk_usable" Content="{lex:Loc PreIssue_ExportUsable}"
-                          IsEnabled="False" ToolTip="{lex:Loc PreIssue_ExportUsableTip}"/>
+                          Checked="Chk_State_Changed" Unchecked="Chk_State_Changed"
+                          ToolTip="{lex:Loc PreIssue_ExportUsableTip}"/>
                 <CheckBox x:Name="chk_unusable" Content="{lex:Loc PreIssue_ExportUnusable}" Margin="0,8,0,0"
-                          IsEnabled="False" ToolTip="{lex:Loc PreIssue_ExportUnusableTip}"/>
+                          Checked="Chk_State_Changed" Unchecked="Chk_State_Changed"
+                          ToolTip="{lex:Loc PreIssue_ExportUnusableTip}"/>
             </StackPanel>
         </GroupBox>
 
