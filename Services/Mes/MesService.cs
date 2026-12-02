@@ -32,6 +32,9 @@ namespace ORT一键报告.Services.Mes
         /// </summary>
         public string IdentityUser { get; private set; } = "";
 
+        /// <summary>当前实际连的数据源（SAP=BSFC / BAP=BMRP2，用于界面显示）</summary>
+        public string CurrentSource => _client.CurrentSource;
+
         /// <summary>
         /// 配置「作業（共用）賬號」：个人账号只验证身份，查表/写表用它。
         /// 账密都存在本机 DPAPI 加密文件里，重新登录后生效。
@@ -43,10 +46,63 @@ namespace ORT一键报告.Services.Mes
         }
 
         /// <summary>
+        /// 试一下刚保存的作業賬號能不能登录（失败会立刻把当前个人连接恢复回来）。
+        /// 保存设置时用它当场验密码，避免"保存成功但永远用不上"。
+        /// </summary>
+        public (bool ok, string message) TestBusinessCredential()
+        {
+            MesCredential credential = MesCredentialStore.Read();
+            string businessUser = credential?.BusinessUser;
+            if (string.IsNullOrWhiteSpace(businessUser))
+            {
+                return (true, "");
+            }
+            string businessPassword = MesCredentialStore.DecryptPassword(credential.BusinessPasswordEnc);
+            if (string.IsNullOrEmpty(businessPassword))
+            {
+                return (false, $"作業賬號 {businessUser} 的密碼解不出來，请重新填写。");
+            }
+            MesSettings settings = ReadSettings();
+            if (!IsLoggedIn)
+            {
+                return (true, "");   // 还没登录，等登录时自然会试
+            }
+            string identityPassword = MesCredentialStore.DecryptPassword(credential.PasswordEnc);
+            string target = settings.DataSource;
+            try
+            {
+                _ = _client.Login(businessUser, businessPassword, target, settings.Table);
+                return (true, "");
+            }
+            catch (MesException ex)
+            {
+                _logger.Warn($"作業賬號 {businessUser} 验证失败（{ex.Code}）：{ex.Message}");
+                try
+                {
+                    if (!string.IsNullOrEmpty(identityPassword) && !string.IsNullOrEmpty(credential.Username))
+                    {
+                        _ = _client.Login(credential.Username, identityPassword, target, settings.Table);
+                        _logger.Info($"已恢复个人账号连接：{credential.Username}");
+                    }
+                    else
+                    {
+                        _logger.Warn("没有保存个人密码，无法自动恢复连接；请重新登录。");
+                    }
+                }
+                catch (MesException restoreEx)
+                {
+                    _logger.Error($"恢复连接失败：{restoreEx.Message}");
+                }
+                return (false, ex.Message);
+            }
+        }
+
+        /// <summary>
         /// 用共用账号顶替当前连接。没配置就返回一条提示（保持个人连接，多半看不到表）。
         /// 切换失败也只算警告：身份已经验证过了，界面还能进，只是查表会报没权限。
         /// </summary>
-        private string SwitchToBusinessAccount(MesSettings settings)
+        private string SwitchToBusinessAccount(MesSettings settings, string dataSource, string identityUser,
+            string identityPassword)
         {
             MesCredential credential = MesCredentialStore.Read();
             string businessUser = credential?.BusinessUser;
@@ -61,12 +117,23 @@ namespace ORT一键报告.Services.Mes
             }
             try
             {
-                _ = _client.Login(businessUser, businessPassword, settings.DataSource, settings.Table);
+                _ = _client.Login(businessUser, businessPassword, dataSource, settings.Table);
                 return "";
             }
             catch (MesException ex)
             {
                 _logger.Warn($"作業賬號 {businessUser} 登录失败（{ex.Code}）：{ex.Message}");
+                // 关键：作业账号把原连接顶掉了又没连上，必须用刚才验证过的个人账号恢复，
+                // 否则桥接变成「未登录」，后面每次查询都会报 nologin。
+                try
+                {
+                    _ = _client.Login(identityUser, identityPassword, dataSource, settings.Table);
+                    _logger.Info($"已恢复个人账号连接：{identityUser} @ {dataSource}");
+                }
+                catch (MesException restoreEx)
+                {
+                    _logger.Error($"恢复个人账号连接失败：{restoreEx.Message}");
+                }
                 return $"身份验证成功，但作業賬號 {businessUser} 登录失败：{ex.Message}";
             }
         }
@@ -131,15 +198,20 @@ namespace ORT一键报告.Services.Mes
 
         /// <summary>
         /// 用「账号 + 明文密码」登录。remember 为 true 时把密码 DPAPI 加密存到本机。
+        /// <paramref name="dataSourceOverride"/> 非空时连这个库（SAP=BSFC / BAP=BMRP2 用），否则用设置里的默认库。
         /// </summary>
-        public (LoginOutcome outcome, string user, string message) Login(string user, string password, bool remember)
+        public (LoginOutcome outcome, string user, string message) Login(string user, string password, bool remember,
+            string dataSourceOverride = null)
         {
             lock (_gate)
             {
                 MesSettings settings = ReadSettings();
+                string dataSource = string.IsNullOrWhiteSpace(dataSourceOverride)
+                    ? settings.DataSource
+                    : dataSourceOverride.Trim();
                 try
                 {
-                    string actual = _client.Login(user, password, settings.DataSource, settings.Table);
+                    string actual = _client.Login(user, password, dataSource, settings.Table);
                     DateTime now = DateTime.Now;
                     MesCredential existing = MesCredentialStore.Read();
                     bool sameUser = existing != null &&
@@ -158,15 +230,16 @@ namespace ORT一键报告.Services.Mes
                     LastLoginWarning = _client.LastLoginWarning ?? "";
                     IdentityUser = actual;
                     // 第 2 步：换成「作業（共用）賬號」重新连一次 —— 个人账号只负责证明"你是谁"，
-                    // 真正查表/写表都用共用账号（老程式就是 apitech 这类账号在干活）
-                    string businessWarning = SwitchToBusinessAccount(settings);
+                    // 真正查表/写表都用共用账号（老程式就是 apitech 这类账号在干活）。
+                    // 共用账号登不进时**必须把个人连接恢复回来**，否则后面所有查询都会变成 nologin。
+                    string businessWarning = SwitchToBusinessAccount(settings, dataSource, user, password);
                     if (!string.IsNullOrWhiteSpace(businessWarning))
                     {
                         LastLoginWarning = string.IsNullOrWhiteSpace(LastLoginWarning)
                             ? businessWarning
                             : LastLoginWarning + "｜" + businessWarning;
                     }
-                    _logger.Info($"MES 登录成功：身份 {actual} @ {settings.DataSource}"
+                    _logger.Info($"MES 登录成功：身份 {actual} @ {dataSource}"
                                  + $"／作業賬號 {(_client.CurrentUser ?? actual)}"
                                  + (string.IsNullOrWhiteSpace(_client.LastLoginDiagnostics)
                                      ? ""

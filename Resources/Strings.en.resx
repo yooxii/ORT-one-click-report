@@ -4522,13 +4522,13 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Query</value>
   </data>
   <data name="MainWindow_Button_SpPrograms" xml:space="preserve">
-    <value>SP Programs</value>
+    <value>SAP &amp; BAP programs</value>
   </data>
   <data name="MainWindow_ToolTip_SpPrograms" xml:space="preserve">
     <value>Collection of frequently used MES programs: return work order entry, OQC query, and more</value>
   </data>
   <data name="SpPrograms_Title" xml:space="preserve">
-    <value>SP Programs</value>
+    <value>SAP &amp; BAP programs</value>
   </data>
   <data name="SpPrograms_Hint" xml:space="preserve">
     <value>Select a row and click Open, or just double-click. Programs marked “To do” are not wired up yet.</value>
@@ -5202,5 +5202,26 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   </data>
   <data name="Mes_Settings_ScheduleSourceHint" xml:space="preserve">
     <value>IVM540 / IVM530_MP live in the BMRP2 database — the legacy programs connect via the bmrp2 alias (AIX_BMRP2.world). Leave blank to use the data source above.</value>
+  </data>
+  <data name="SpPrograms_Menu_Login" xml:space="preserve">
+    <value>MES sign-in</value>
+  </data>
+  <data name="SpPrograms_Menu_LoginSap" xml:space="preserve">
+    <value>Sign in to SAP (BSFC)</value>
+  </data>
+  <data name="SpPrograms_Menu_LoginBap" xml:space="preserve">
+    <value>Sign in to BAP (BMRP2)</value>
+  </data>
+  <data name="SpPrograms_Msg_AlreadyLogged" xml:space="preserve">
+    <value>Already signed in: {0} (database {1}). Use Sign out first to switch account or environment.</value>
+  </data>
+  <data name="SpPrograms_Msg_LoggedFormat" xml:space="preserve">
+    <value>Signed in: identity {0}, job account {1}, database {2}</value>
+  </data>
+  <data name="SpPrograms_Msg_LoggedOut" xml:space="preserve">
+    <value>Signed out of MES</value>
+  </data>
+  <data name="Mes_Settings_BusinessTestFailed" xml:space="preserve">
+    <value>The job account check failed (saved, but it may not work): {0}</value>
   </data>
 </root>

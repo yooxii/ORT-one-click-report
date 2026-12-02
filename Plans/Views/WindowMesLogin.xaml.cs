@@ -1,4 +1,4 @@
-﻿using NLog;
+using NLog;
 using ORT一键报告.Services;
 using ORT一键报告.Services.Mes;
 using System;
@@ -15,12 +15,22 @@ namespace ORT一键报告.Plans.Views
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly MesService _service;
+        private readonly string _dataSource;
         private bool _busy;
 
-        public WindowMesLogin(MesService service)
+        /// <summary>
+        /// <param name="dataSource"/> 非空时连这个库（SAP=BSFC / BAP=BMRP2 两个入口用），
+        /// 空则用连接设置里的默认库。
+        /// </summary>
+        public WindowMesLogin(MesService service, string dataSource = null)
         {
             InitializeComponent();
             _service = service ?? throw new ArgumentNullException(nameof(service));
+            _dataSource = string.IsNullOrWhiteSpace(dataSource) ? null : dataSource.Trim();
+            if (_dataSource != null)
+            {
+                Title = Title + " - " + _dataSource;
+            }
             Loaded += (_, _) =>
             {
                 MesCredentialStatus status = _service.GetCredentialStatus();
@@ -66,7 +76,7 @@ namespace ORT一键报告.Plans.Views
             try
             {
                 (MesService.LoginOutcome outcome, string actualUser, string message) =
-                    await Task.Run(() => _service.Login(user, password, remember));
+                    await Task.Run(() => _service.Login(user, password, remember, _dataSource));
                 switch (outcome)
                 {
                     case MesService.LoginOutcome.Success:

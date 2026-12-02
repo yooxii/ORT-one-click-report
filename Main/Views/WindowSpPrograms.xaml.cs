@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Plans.Views;
@@ -15,7 +15,9 @@ using System.Windows.Controls;
 namespace ORT一键报告.Main.Views
 {
     /// <summary>
-    /// SP程序集：把公司 MES 的常用旧程式集中到一个窗口里，点一下就能打开。
+    /// SAP和BAP程序：把公司 MES 的常用旧程式集中到一个窗口里，点一下就能打开；
+    /// 并把 MES 数据库的「SAP 环境登录（BSFC）」「BAP 环境登录（BMRP2）」和「连接设置」放到了本窗口的菜单里，
+    /// 不再只藏在回线工令窗口。
     /// 三类条目：
     /// 1) 本程序自己的窗口（回线工令登记、OQC 测试记录查询）—— 直接开 WPF 窗口；
     /// 2) 外部程式（还没接进来的旧程式）—— 启动它自己的 exe；
@@ -198,6 +200,9 @@ namespace ORT一键报告.Main.Views
 
         private void Dg_Programs_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateState();
 
+        /// <summary>状态栏写一句话（登录/切库等操作后的反馈）</summary>
+        private void SetState(string text) => txt_state.Text = text ?? "";
+
         private void Dg_Programs_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
             if (dg_programs.SelectedItem is ProgramRow row)
@@ -340,5 +345,50 @@ namespace ORT一键报告.Main.Views
         }
 
         private void Btn_Close_Click(object sender, RoutedEventArgs e) => Close();
+
+        /* ###############################  MES 登录入口（SAP / BAP）  ################################ */
+
+        /// <summary>SAP 环境（actelap 那批：SIM44 / SIM621 所在的 BSFC 库）登录</summary>
+        private void Menu_LoginSap_Click(object sender, RoutedEventArgs e) => LoginTo(MesSettings.DefaultSapSource);
+
+        /// <summary>BAP 环境（acbelap 那批：月排程 / 准备领用所在的 BMRP2 库）登录</summary>
+        private void Menu_LoginBap_Click(object sender, RoutedEventArgs e) => LoginTo(MesSettings.DefaultBapSource);
+
+        private void LoginTo(string dataSource)
+        {
+            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            if (service.IsLoggedIn)
+            {
+                // 已经登录就别重复弹框：提示当前身份/库，需要换账号请先「退出登录」
+                MessageBoxEx.Show(string.Format(LanguageService.Get("SpPrograms_Msg_AlreadyLogged"),
+                        string.IsNullOrEmpty(service.IdentityUser) ? service.CurrentUser : service.IdentityUser,
+                        service.CurrentSource),
+                    LanguageService.Get("Cap_Info"));
+                return;
+            }
+            WindowMesLogin dialog = new(service, dataSource) { Owner = this };
+            if (dialog.ShowDialog() == true)
+            {
+                SetState(string.Format(LanguageService.Get("SpPrograms_Msg_LoggedFormat"),
+                    service.IdentityUser, service.CurrentUser, service.CurrentSource));
+            }
+        }
+
+        /// <summary>退出 MES 登录（换账号/换环境前先点这个）</summary>
+        private void Menu_Logout_Click(object sender, RoutedEventArgs e)
+        {
+            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            service.Logout();
+            SetState(LanguageService.Get("SpPrograms_Msg_LoggedOut"));
+        }
+
+        /// <summary>连接设置：数据源、表名、桥接路径、作業（共用）賬號、月排程数据源</summary>
+        private void Menu_Settings_Click(object sender, RoutedEventArgs e)
+        {
+            WindowMesSettings settings = new() { Owner = this };
+            settings.ShowDialog();
+            SetState(LanguageService.Get("Sim44_Settings_ReloginHint"));
+        }
+
     }
 }

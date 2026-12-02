@@ -75,11 +75,18 @@ namespace ORT一键报告.Plans.Views
                     s.BridgePath = string.IsNullOrEmpty(bridge) ? null : bridge;
                     s.ScheduleDataSource = string.IsNullOrEmpty(scheduleSource) ? null : scheduleSource;
                 });
-                // 作業（共用）賬號：密码框留空表示沿用已保存的密码
+                // 作業（共用）賬號：密码框留空表示沿用已保存的密码；保存后立刻验一次，失败当场告诉你
                 if (!string.IsNullOrEmpty(businessUser) || !string.IsNullOrEmpty(businessPassword))
                 {
                     _service.SaveBusinessCredential(businessUser,
                         string.IsNullOrEmpty(businessPassword) ? null : businessPassword);
+                    (bool businessOk, string businessMessage) = _service.TestBusinessCredential();
+                    if (!businessOk)
+                    {
+                        MessageBoxEx.Show(this,
+                            string.Format(LanguageService.Get("Mes_Settings_BusinessTestFailed"), businessMessage),
+                            LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
                 }
                 _logger.Info($"MES 连接设置已保存：数据源={dataSource}，表名={table}，作業賬號={businessUser}"
                              + (string.IsNullOrEmpty(bridge) ? "" : "，桥接=" + bridge));

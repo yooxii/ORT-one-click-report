@@ -75,6 +75,12 @@ namespace ORT一键报告.Models
         /// <summary>业务域：月排程 / 准备领用（IVM540 / IVM530_MP 在 BMRP2）</summary>
         public const string ScheduleDomain = "schedule";
 
+        /// <summary>SAP 环境默认数据源（actelap 那批程式用的 BSFC 库：SIM44 / SIM621 / OQC）</summary>
+        public const string DefaultSapSource = "NT_BSFC.WORLD";
+
+        /// <summary>BAP 环境默认数据源（acbelap 那批程式用的 BMRP2 库：IVM540 / IVM530_MP）</summary>
+        public const string DefaultBapSource = "AIX_BMRP2.world";
+
         /// <summary>Oracle 连接别名（tnsnames.ora 里的名字）</summary>
         public string DataSource { get; set; } = "NT_BSFC.WORLD";
 

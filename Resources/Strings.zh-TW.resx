@@ -4135,13 +4135,13 @@
     <value>查詢</value>
   </data>
   <data name="MainWindow_Button_SpPrograms" xml:space="preserve">
-    <value>SP程式集</value>
+    <value>SAP和BAP程式</value>
   </data>
   <data name="MainWindow_ToolTip_SpPrograms" xml:space="preserve">
     <value>公司 MES 常用舊程式的集合：回線工令登記、OQC 測試記錄查詢等，點一下直接開啟</value>
   </data>
   <data name="SpPrograms_Title" xml:space="preserve">
-    <value>SP程式集</value>
+    <value>SAP和BAP程式</value>
   </data>
   <data name="SpPrograms_Hint" xml:space="preserve">
     <value>選取一列點「開啟」，或直接雙擊。狀態為「待接入」的程式還沒做進來。</value>
@@ -4593,5 +4593,26 @@
   </data>
   <data name="Mes_Settings_ScheduleSourceHint" xml:space="preserve">
     <value>IVM540 / IVM530_MP 在 BMRP2 庫：舊程式連的就是 bmrp2 別名（AIX_BMRP2.world）。留空表示與上面的資料源相同。</value>
+  </data>
+  <data name="SpPrograms_Menu_Login" xml:space="preserve">
+    <value>MES 登入</value>
+  </data>
+  <data name="SpPrograms_Menu_LoginSap" xml:space="preserve">
+    <value>登入 SAP 環境（BSFC）</value>
+  </data>
+  <data name="SpPrograms_Menu_LoginBap" xml:space="preserve">
+    <value>登入 BAP 環境（BMRP2）</value>
+  </data>
+  <data name="SpPrograms_Msg_AlreadyLogged" xml:space="preserve">
+    <value>已經登入：{0}（目前庫 {1}）。要換帳號或換環境請先「退出登入」。</value>
+  </data>
+  <data name="SpPrograms_Msg_LoggedFormat" xml:space="preserve">
+    <value>已登入：身份 {0}，作業帳號 {1}，目前庫 {2}</value>
+  </data>
+  <data name="SpPrograms_Msg_LoggedOut" xml:space="preserve">
+    <value>已登出 MES</value>
+  </data>
+  <data name="Mes_Settings_BusinessTestFailed" xml:space="preserve">
+    <value>作業賬號驗證失敗（已保存，但可能用不了）：{0}</value>
   </data>
 </root>
