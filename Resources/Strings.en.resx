@@ -3630,7 +3630,16 @@ Programs on a remote path (network share or mapped network drive) cannot start w
     <value>Export</value>
   </data>
   <data name="PreIssue_ExportTip" xml:space="preserve">
-    <value>Choose what to export: the whole month / what the table shows now / usable / not usable</value>
+    <value>Open export options: pick what to export (multiple allowed, one sheet each)</value>
+  </data>
+  <data name="PreIssue_ExportOptionsHint" xml:space="preserve">
+    <value>Tick what to export; each ticked option becomes its own worksheet. "All records" applies no filter, so ticking it clears and disables the other options.</value>
+  </data>
+  <data name="PreIssue_ExportRange" xml:space="preserve">
+    <value>Range</value>
+  </data>
+  <data name="PreIssue_ExportFilter" xml:space="preserve">
+    <value>Model filter (blacklist)</value>
   </data>
   <data name="PreIssue_ExportAll" xml:space="preserve">
     <value>Export all (every record this month)</value>

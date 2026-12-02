@@ -10,21 +10,23 @@ using System.IO;
 namespace ORT一键报告.Tests
 {
     /// <summary>
-    /// 预领导出（月排程 / ORT看板 的「导出」下拉）测试：
-    /// 1) 四个范围的解析与筛选——全部 / 当前表里显示的 / 可领用（机种不在黑名单）/ 不领用（机种在黑名单）；
-    /// 2) 写出来的 xlsx 是不是该有的样子（表头、数据行、月排程只写当前显示的那几列、合计按这几列算）。
+    /// 预领导出（月排程 / ORT看板 的「导出」选项框）测试：
+    /// 1) 勾选的四个条件——全部 / 当前表里显示的 / 可领用（机种不在黑名单）/ 不领用（机种在黑名单）——
+    ///    怎么挑行、怎么归一化（全部与其余互斥），
+    /// 2) 写出来的 xlsx 是不是该有的样子（一个条件一张工作表、表头、数据行、
+    ///    月排程只写当前显示的那几列、合计按这几列算）。
     /// </summary>
     [TestFixture]
     public class PreIssueExportTests
     {
-        /* ------------------ 范围解析 ------------------ */
+        /* ------------------ 条件解析 ------------------ */
 
         [TestCase("all", PreIssueExportScope.All)]
         [TestCase("current", PreIssueExportScope.Current)]
         [TestCase("usable", PreIssueExportScope.Usable)]
         [TestCase("unusable", PreIssueExportScope.Unusable)]
         [TestCase(" Current ", PreIssueExportScope.Current)]
-        public void TryParseScope_识别下拉菜单的标记(string tag, PreIssueExportScope expected)
+        public void TryParseScope_识别导出条件的标记(string tag, PreIssueExportScope expected)
         {
             Assert.That(PreIssueExportService.TryParseScope(tag, out PreIssueExportScope scope), Is.True);
             Assert.That(scope, Is.EqualTo(expected));
@@ -37,7 +39,7 @@ namespace ORT一键报告.Tests
             Assert.That(scope, Is.EqualTo(PreIssueExportScope.All));
         }
 
-        /* ------------------ 看板：按范围挑行 ------------------ */
+        /* ------------------ 看板：按条件挑行 ------------------ */
 
         private static List<OrtBoardRow> BuildBoardRows() =>
         [
@@ -82,7 +84,7 @@ namespace ORT一键报告.Tests
             Assert.That(usable.Count + unusable.Count, Is.EqualTo(all.Count));
         }
 
-        /* ------------------ 月排程：按范围挑行 ------------------ */
+        /* ------------------ 月排程：按条件挑行 ------------------ */
 
         private static List<PreScheduleExportRow> BuildScheduleRows() =>
         [
@@ -123,6 +125,34 @@ namespace ORT一键报告.Tests
                 Is.Empty);
         }
 
+        /* ------------------ 勾选条件归一化（互斥） ------------------ */
+
+        [Test]
+        public void 归一化_全部与其它条件互斥_只留全部()
+        {
+            List<PreIssueExportScope> scopes = PreIssueExportService.NormalizeScopes(
+            [
+                PreIssueExportScope.Usable, PreIssueExportScope.All, PreIssueExportScope.Current
+            ]);
+
+            Assert.That(scopes, Is.EqualTo(new List<PreIssueExportScope> { PreIssueExportScope.All }));
+        }
+
+        [Test]
+        public void 归一化_可领用与不领用可以同时存在_按固定顺序且去重()
+        {
+            List<PreIssueExportScope> scopes = PreIssueExportService.NormalizeScopes(
+            [
+                PreIssueExportScope.Unusable, PreIssueExportScope.Current,
+                PreIssueExportScope.Unusable, PreIssueExportScope.Usable
+            ]);
+
+            Assert.That(scopes, Is.EqualTo(new List<PreIssueExportScope>
+            {
+                PreIssueExportScope.Current, PreIssueExportScope.Usable, PreIssueExportScope.Unusable
+            }));
+        }
+
         /* ------------------ 写出来的文件 ------------------ */
 
         private static string TempFile(string name) =>
@@ -137,12 +167,21 @@ namespace ORT一键报告.Tests
             row.Quantities[3] = 50;
             row.Quantities[9] = 20;
 
-            int count = new PreIssueExportService().ExportSchedule(path, "202611", [row], [2, 3]);
+            int count = new PreIssueExportService().ExportSchedule(path, "202611",
+            [
+                new PreScheduleExportSection
+                {
+                    Scope = PreIssueExportScope.All,
+                    Rows = [row],
+                    Days = [2, 3]
+                }
+            ]);
 
             Assert.That(count, Is.EqualTo(1));
             using FileStream stream = new(path, FileMode.Open, FileAccess.Read);
             IWorkbook workbook = new NPOI.XSSF.UserModel.XSSFWorkbook(stream);
             ISheet sheet = workbook.GetSheetAt(0);
+            Assert.That(sheet.SheetName, Is.EqualTo("月排程-全部"));
             Assert.That(ExcelNpoi.CellText(sheet, 1, 1), Is.EqualTo("年月"));
             Assert.That(ExcelNpoi.CellText(sheet, 1, 2), Is.EqualTo("線別"));
             Assert.That(ExcelNpoi.CellText(sheet, 1, 3), Is.EqualTo("機種"));
@@ -174,18 +213,51 @@ namespace ORT一键报告.Tests
                 PartNo = "PN-001"
             };
 
-            int count = new PreIssueExportService().ExportBoard(path, [row]);
+            int count = new PreIssueExportService().ExportBoard(path,
+            [
+                new OrtBoardExportSection { Scope = PreIssueExportScope.All, Rows = [row] }
+            ]);
 
             Assert.That(count, Is.EqualTo(1));
             using FileStream stream = new(path, FileMode.Open, FileAccess.Read);
             IWorkbook workbook = new NPOI.XSSF.UserModel.XSSFWorkbook(stream);
             ISheet sheet = workbook.GetSheetAt(0);
+            Assert.That(sheet.SheetName, Is.EqualTo("ORT看板-全部"));
             Assert.That(ExcelNpoi.CellText(sheet, 1, 1), Is.EqualTo("日期"));
             Assert.That(ExcelNpoi.CellText(sheet, 1, 10), Is.EqualTo("SIM87入庫否"));
             Assert.That(ExcelNpoi.CellText(sheet, 1, 15), Is.EqualTo("SIM94禁止出貨"));
             Assert.That(ExcelNpoi.CellText(sheet, 2, 3), Is.EqualTo("FSL020-00AG"));
             Assert.That(ExcelNpoi.CellText(sheet, 2, 6), Is.EqualTo("JOB-001"));
             Assert.That(ExcelNpoi.CellText(sheet, 2, 10), Is.EqualTo("Y"));
+        }
+
+        [Test]
+        public void 勾了两项条件_导出两张工作表()
+        {
+            string path = TempFile("ORT看板两张表.xlsx");
+            List<OrtBoardRow> all = BuildBoardRows();
+            List<OrtBoardExportSection> sections =
+            [
+                new OrtBoardExportSection
+                {
+                    Scope = PreIssueExportScope.Usable,
+                    Rows = PreIssueExportService.SelectBoardRows(all, null, PreIssueExportScope.Usable)
+                },
+                new OrtBoardExportSection
+                {
+                    Scope = PreIssueExportScope.Unusable,
+                    Rows = PreIssueExportService.SelectBoardRows(all, null, PreIssueExportScope.Unusable)
+                }
+            ];
+
+            int count = new PreIssueExportService().ExportBoard(path, sections);
+
+            Assert.That(count, Is.EqualTo(3));
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read);
+            IWorkbook workbook = new NPOI.XSSF.UserModel.XSSFWorkbook(stream);
+            Assert.That(workbook.NumberOfSheets, Is.EqualTo(2));
+            Assert.That(workbook.GetSheetAt(0).SheetName, Is.EqualTo("ORT看板-可领用"));
+            Assert.That(workbook.GetSheetAt(1).SheetName, Is.EqualTo("ORT看板-不领用"));
         }
     }
 }

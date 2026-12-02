@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.16.6</ApplicationVersion>
+    <ApplicationVersion>0.6.16.7</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -339,6 +339,9 @@
     </Compile>
     <Compile Include="Plans\Views\WindowPreIssueDeletePending.xaml.cs">
       <DependentUpon>WindowPreIssueDeletePending.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\WindowPreIssueExport.xaml.cs">
+      <DependentUpon>WindowPreIssueExport.xaml</DependentUpon>
     </Compile>
     <Compile Include="Utils\SmartTableExtractor.cs" />
     <Compile Include="Utils\SnVerification.cs" />
@@ -677,6 +680,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Plans\Views\WindowPreIssueDeletePending.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Plans\Views\WindowPreIssueExport.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

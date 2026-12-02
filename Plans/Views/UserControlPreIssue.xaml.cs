@@ -258,46 +258,43 @@ namespace ORT一键报告.Plans.Views
             dialog.ShowDialog();
         }
 
-        /* ------------------ 导出（按钮 + 下拉菜单选范围） ------------------ */
+        /* ------------------ 导出（选项框：可多选，一项一张工作表） ------------------ */
 
-        /// <summary>月排程「导出」按钮：点一下把范围菜单贴在按钮下方</summary>
-        private void Btn_ExportSchedule_Click(object sender, RoutedEventArgs e) => OpenExportMenu(sender);
-
-        /// <summary>ORT看板「导出」按钮：点一下把范围菜单贴在按钮下方</summary>
-        private void Btn_ExportBoard_Click(object sender, RoutedEventArgs e) => OpenExportMenu(sender);
-
-        /// <summary>把按钮自己的右键菜单当作下拉菜单弹出来（全部 / 当前 / 可领用 / 不领用）</summary>
-        private static void OpenExportMenu(object sender)
-        {
-            if (sender is not Button button || button.ContextMenu == null)
-            {
-                return;
-            }
-            ContextMenu menu = button.ContextMenu;
-            menu.PlacementTarget = button;
-            menu.Placement = PlacementMode.Bottom;
-            menu.IsOpen = true;
-        }
-
-        /// <summary>月排程导出：菜单项的 Tag 就是范围（all / current / usable / unusable）</summary>
-        private void Menu_ExportSchedule_Click(object sender, RoutedEventArgs e) => SafeRun(
+        /// <summary>月排程「导出」：弹选项框，勾选要导出的内容后交给视图模型导出</summary>
+        private void Btn_ExportSchedule_Click(object sender, RoutedEventArgs e) => SafeRun(
             LanguageService.Get("PreIssue_ExportScheduleTitle"),
             () =>
             {
-                if (_vm != null && sender is MenuItem item)
+                if (_vm == null)
                 {
-                    _vm.ExportSchedule(item.Tag as string);
+                    return;
+                }
+                WindowPreIssueExport dialog = new(LanguageService.Get("PreIssue_ExportScheduleTitle"), _vm.MonthTitle)
+                {
+                    Owner = Window.GetWindow(this)
+                };
+                if (dialog.ShowDialog() == true)
+                {
+                    _vm.ExportSchedule(dialog.Scopes);
                 }
             });
 
-        /// <summary>ORT看板导出：菜单项的 Tag 就是范围（all / current / usable / unusable）</summary>
-        private void Menu_ExportBoard_Click(object sender, RoutedEventArgs e) => SafeRun(
+        /// <summary>ORT看板「导出」：弹选项框，勾选要导出的内容后交给视图模型导出</summary>
+        private void Btn_ExportBoard_Click(object sender, RoutedEventArgs e) => SafeRun(
             LanguageService.Get("PreIssue_ExportBoardTitle"),
             () =>
             {
-                if (_vm != null && sender is MenuItem item)
+                if (_vm == null)
                 {
-                    _vm.ExportBoard(item.Tag as string);
+                    return;
+                }
+                WindowPreIssueExport dialog = new(LanguageService.Get("PreIssue_ExportBoardTitle"), _vm.MonthTitle)
+                {
+                    Owner = Window.GetWindow(this)
+                };
+                if (dialog.ShowDialog() == true)
+                {
+                    _vm.ExportBoard(dialog.Scopes);
                 }
             });
 
@@ -372,6 +369,11 @@ namespace ORT一键报告.Plans.Views
         private void Menu_BoardAddBlacklist_Click(object sender, RoutedEventArgs e) => SafeRun(
             LanguageService.Get("PreIssue_AddBlacklistTitle"),
             () => OpenBlacklistEditor(_contextRow is OrtBoardRow board ? board.Model : null));
+
+        /// <summary>月排程右键「加入黑名单」：把这一行的机种带进黑名单编辑框（可再改成同系列正则）</summary>
+        private void Menu_ScheduleAddBlacklist_Click(object sender, RoutedEventArgs e) => SafeRun(
+            LanguageService.Get("PreIssue_AddBlacklistTitle"),
+            () => OpenBlacklistEditor(_contextRow is PreScheduleRow schedule ? schedule.Model : null));
 
         private void Menu_ReqAddBlacklist_Click(object sender, RoutedEventArgs e) => SafeRun(
             LanguageService.Get("PreIssue_AddBlacklistTitle"),

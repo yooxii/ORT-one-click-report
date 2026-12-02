@@ -1,0 +1,45 @@
+<Window x:Class="ORT一键报告.Plans.Views.WindowPreIssueExport"
+        Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        mc:Ignorable="d"
+        Width="520" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize">
+
+    <StackPanel Margin="16">
+        <!-- 标题栏文字在代码里按「月排程 / ORT看板 + 月份」拼 -->
+        <TextBlock x:Name="txt_title" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap"/>
+        <TextBlock x:Name="txt_hint" TextWrapping="Wrap" Margin="0,6,0,0"
+                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+        <!-- 范围：全部记录与其余条件互斥（全部 = 不过滤），勾上全部时其它项自动取消并置灰 -->
+        <GroupBox Header="{lex:Loc PreIssue_ExportRange}" Margin="0,14,0,0" Padding="10,8">
+            <StackPanel>
+                <CheckBox x:Name="chk_all" Content="{lex:Loc PreIssue_ExportAll}" IsChecked="True"
+                          Checked="Chk_All_Changed" Unchecked="Chk_All_Changed"
+                          ToolTip="{lex:Loc PreIssue_ExportAllTip}"/>
+                <CheckBox x:Name="chk_current" Content="{lex:Loc PreIssue_ExportCurrent}" Margin="0,8,0,0"
+                          IsEnabled="False" ToolTip="{lex:Loc PreIssue_ExportCurrentTip}"/>
+            </StackPanel>
+        </GroupBox>
+
+        <!-- 机种筛选：可领用与不领用是黑名单的两半，可以同时勾（各出一张表） -->
+        <GroupBox Header="{lex:Loc PreIssue_ExportFilter}" Margin="0,10,0,0" Padding="10,8">
+            <StackPanel>
+                <CheckBox x:Name="chk_usable" Content="{lex:Loc PreIssue_ExportUsable}"
+                          IsEnabled="False" ToolTip="{lex:Loc PreIssue_ExportUsableTip}"/>
+                <CheckBox x:Name="chk_unusable" Content="{lex:Loc PreIssue_ExportUnusable}" Margin="0,8,0,0"
+                          IsEnabled="False" ToolTip="{lex:Loc PreIssue_ExportUnusableTip}"/>
+            </StackPanel>
+        </GroupBox>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button x:Name="btn_ok" Content="{lex:Loc Common_OK}" IsDefault="True" MinWidth="84" Padding="10,3"
+                    IsEnabled="False" Click="Btn_Ok_Click"/>
+            <Button Content="{lex:Loc Common_Cancel}" IsCancel="True" MinWidth="84" Padding="10,3" Margin="8,0,0,0"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

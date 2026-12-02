@@ -3630,7 +3630,16 @@
     <value>导出</value>
   </data>
   <data name="PreIssue_ExportTip" xml:space="preserve">
-    <value>选择导出范围：本月全部 / 当前表里显示的 / 可领用 / 不领用</value>
+    <value>打开导出设置：勾选要导出的内容（可多选，一项一张工作表）</value>
+  </data>
+  <data name="PreIssue_ExportOptionsHint" xml:space="preserve">
+    <value>勾选要导出的内容，勾多项时每项各导出一张工作表。「全部记录」不过滤，勾上它会取消并停用其它选项。</value>
+  </data>
+  <data name="PreIssue_ExportRange" xml:space="preserve">
+    <value>导出范围</value>
+  </data>
+  <data name="PreIssue_ExportFilter" xml:space="preserve">
+    <value>机种筛选（黑名单）</value>
   </data>
   <data name="PreIssue_ExportAll" xml:space="preserve">
     <value>全部导出（本月所有记录）</value>

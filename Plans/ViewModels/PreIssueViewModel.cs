@@ -814,13 +814,18 @@ namespace ORT一键报告.Plans.ViewModels
         public bool CanExport => _permission.Can("plan.export");
 
         /// <summary>
-        /// 月排程导出。<paramref name="scopeTag"/> 来自下拉菜单：
-        /// all = 本月全部、current = 当前表里显示的、usable = 可领用（过滤掉黑名单机种）、usable 的反面 unusable = 不领用。
-        /// 当前视图连「当前显示的日期列」一起导（周视图就只导这一周），其它范围导整月。
+        /// 月排程导出。<paramref name="scopes"/> 是选项框里勾的条件（可多选，一个条件一张工作表）：
+        /// All = 本月全部、Current = 当前表里显示的、Usable = 可领用（过滤掉黑名单机种）、Unusable = 不领用。
+        /// 当前视图连「当前显示的日期列」一起导（周视图就只导这一周），其它条件导整月。
         /// </summary>
-        public void ExportSchedule(string scopeTag)
+        public void ExportSchedule(IEnumerable<PreIssueExportScope> scopes)
         {
-            if (!PreIssueExportService.TryParseScope(scopeTag, out PreIssueExportScope scope) || !EnsureCanExport())
+            if (!EnsureCanExport())
+            {
+                return;
+            }
+            List<PreIssueExportScope> picked = PreIssueExportService.NormalizeScopes(scopes);
+            if (picked.Count == 0)
             {
                 return;
             }
@@ -828,24 +833,37 @@ namespace ORT一键报告.Plans.ViewModels
             {
                 List<PreScheduleExportRow> all = BuildScheduleRowsFrom(_scheduleItems).Select(ToExportRow).ToList();
                 List<PreScheduleExportRow> visible = ScheduleRows.Select(ToExportRow).ToList();
-                List<PreScheduleExportRow> rows = PreIssueExportService.SelectScheduleRows(
-                    all, visible, scope, _service.BuildBlacklistMatcher());
-                if (rows.Count == 0)
+                OrtBlacklistMatcher blacklist = _service.BuildBlacklistMatcher();
+                List<PreScheduleExportSection> sections = [];
+                foreach (PreIssueExportScope scope in picked)
                 {
-                    StatusMessage = $"{MonthTitle} 没有可导出的月排程（{PreIssueExportService.ScopeText(scope)}）";
+                    List<PreScheduleExportRow> rows = PreIssueExportService.SelectScheduleRows(all, visible, scope, blacklist);
+                    if (rows.Count == 0)
+                    {
+                        continue;
+                    }
+                    sections.Add(new PreScheduleExportSection
+                    {
+                        Scope = scope,
+                        Rows = rows,
+                        Days = scope == PreIssueExportScope.Current ? CurrentScheduleDays() : WholeMonthDays()
+                    });
+                }
+                if (sections.Count == 0)
+                {
+                    StatusMessage = $"{MonthTitle} 没有可导出的月排程（{DescribeScopes(picked)}）";
                     _ = MessageBoxEx.Show(StatusMessage, LanguageService.Get("PreIssue_ExportScheduleTitle"),
                         MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
-                List<int> days = scope == PreIssueExportScope.Current ? CurrentScheduleDays() : WholeMonthDays();
                 string file = _pathService.SavePathDialog(LanguageService.Get("PreIssue_ExportScheduleTitle"),
-                    ExportFileName("月排程", scope));
+                    ExportFileName("月排程", picked));
                 if (string.IsNullOrEmpty(file))
                 {
                     return;
                 }
-                int count = _exportService.ExportSchedule(file, Month, rows, days);
-                StatusMessage = $"月排程已导出 {count} 行：{file}";
+                int count = _exportService.ExportSchedule(file, Month, sections);
+                StatusMessage = $"月排程已导出 {count} 行（{sections.Count} 张表）：{file}";
                 ToastService.Show($"月排程已导出：{System.IO.Path.GetFileName(file)}");
             }
             catch (Exception ex)
@@ -856,35 +874,49 @@ namespace ORT一键报告.Plans.ViewModels
         }
 
         /// <summary>
-        /// ORT 看板导出。<paramref name="scopeTag"/> 与月排程相同（all / current / usable / unusable）；
+        /// ORT 看板导出。<paramref name="scopes"/> 与月排程相同；
         /// 「当前」按表格里显示的行（含搜索、只看已入库、只看待转、排序）导出。
         /// </summary>
-        public void ExportBoard(string scopeTag)
+        public void ExportBoard(IEnumerable<PreIssueExportScope> scopes)
         {
-            if (!PreIssueExportService.TryParseScope(scopeTag, out PreIssueExportScope scope) || !EnsureCanExport())
+            if (!EnsureCanExport())
+            {
+                return;
+            }
+            List<PreIssueExportScope> picked = PreIssueExportService.NormalizeScopes(scopes);
+            if (picked.Count == 0)
             {
                 return;
             }
             try
             {
                 RefreshBoardBlacklistFlags();
-                List<OrtBoardRow> rows = PreIssueExportService.SelectBoardRows(
-                    _boardAll, BoardView.Cast<OrtBoardRow>().ToList(), scope);
-                if (rows.Count == 0)
+                List<OrtBoardRow> visible = BoardView.Cast<OrtBoardRow>().ToList();
+                List<OrtBoardExportSection> sections = [];
+                foreach (PreIssueExportScope scope in picked)
                 {
-                    StatusMessage = $"{MonthTitle} 没有可导出的看板记录（{PreIssueExportService.ScopeText(scope)}）";
+                    List<OrtBoardRow> rows = PreIssueExportService.SelectBoardRows(_boardAll, visible, scope);
+                    if (rows.Count == 0)
+                    {
+                        continue;
+                    }
+                    sections.Add(new OrtBoardExportSection { Scope = scope, Rows = rows });
+                }
+                if (sections.Count == 0)
+                {
+                    StatusMessage = $"{MonthTitle} 没有可导出的看板记录（{DescribeScopes(picked)}）";
                     _ = MessageBoxEx.Show(StatusMessage, LanguageService.Get("PreIssue_ExportBoardTitle"),
                         MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
                 string file = _pathService.SavePathDialog(LanguageService.Get("PreIssue_ExportBoardTitle"),
-                    ExportFileName("ORT看板", scope));
+                    ExportFileName("ORT看板", picked));
                 if (string.IsNullOrEmpty(file))
                 {
                     return;
                 }
-                int count = _exportService.ExportBoard(file, rows);
-                StatusMessage = $"ORT看板已导出 {count} 行：{file}";
+                int count = _exportService.ExportBoard(file, sections);
+                StatusMessage = $"ORT看板已导出 {count} 行（{sections.Count} 张表）：{file}";
                 ToastService.Show($"ORT看板已导出：{System.IO.Path.GetFileName(file)}");
             }
             catch (Exception ex)
@@ -904,6 +936,10 @@ namespace ORT一键报告.Plans.ViewModels
             StatusMessage = "无导出权限";
             return false;
         }
+
+        /// <summary>勾选条件的说法（提示里用，例如「当前视图、可领用」）</summary>
+        private static string DescribeScopes(IEnumerable<PreIssueExportScope> scopes) =>
+            string.Join("、", (scopes ?? []).Select(PreIssueExportService.ScopeText));
 
         /// <summary>表格行 → 导出行（数量数组只读，共用即可）</summary>
         private static PreScheduleExportRow ToExportRow(PreScheduleRow row) => new()
@@ -936,11 +972,11 @@ namespace ORT一键报告.Plans.ViewModels
             return days.Count > 0 ? days : WholeMonthDays();
         }
 
-        /// <summary>导出文件名：在月排程 / ORT看板 之后带上范围（全部不带后缀）</summary>
-        private string ExportFileName(string what, PreIssueExportScope scope) =>
-            scope == PreIssueExportScope.All
-                ? $"{Month} {what}.xlsx"
-                : $"{Month} {what}（{PreIssueExportService.ScopeText(scope)}）.xlsx";
+        /// <summary>导出文件名：勾了一个条件就在后面带上它，多选时不带（表名在文件里）</summary>
+        private string ExportFileName(string what, IReadOnlyList<PreIssueExportScope> scopes) =>
+            scopes.Count == 1 && scopes[0] != PreIssueExportScope.All
+                ? $"{Month} {what}（{PreIssueExportService.ScopeText(scopes[0])}）.xlsx"
+                : $"{Month} {what}.xlsx";
 
         /// <summary>导出前按当前黑名单重算看板行的黑名单标记（黑名单窗口刚改过也能导对）</summary>
         private void RefreshBoardBlacklistFlags()
