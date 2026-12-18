@@ -382,7 +382,7 @@ namespace ORT一键报告.Main.Views
             SetState(LanguageService.Get("SpPrograms_Msg_LoggedOut"));
         }
 
-        /// <summary>连接设置：数据源、表名、桥接路径、作業（共用）賬號、月排程数据源</summary>
+        /// <summary>连接设置：数据源、表名、桥接路径、管理员配置的读写共用账号、月排程数据源</summary>
         private void Menu_Settings_Click(object sender, RoutedEventArgs e)
         {
             WindowMesSettings settings = new() { Owner = this };

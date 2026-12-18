@@ -21,14 +21,14 @@ namespace ORT一键报告.Services.Mes
         public bool IsLoggedIn => !string.IsNullOrEmpty(_client.CurrentUser);
 
         /// <summary>
-        /// 当前连库（作业）账号：配了共用账号时是共用账号，否则就是个人账号。
+        /// 当前连库账号：管理员配置的读写共用账号（登录成功后）。
         /// 只用于显示连的是谁，业务审计请用 <see cref="IdentityUser"/>。
         /// </summary>
         public string CurrentUser => _client.CurrentUser;
 
         /// <summary>
-        /// 登录者的身份账号（个人账号，用来验证"你是谁"）。配了作业账号时，
-        /// 数据库连接会切换成作业账号，但 UPD_USER 一类别写个人工号。
+        /// 登录者的身份账号（个人工号，用来验证"你是谁"）。
+        /// 数据库连接随后会切换成管理员配置的共用账号，但 UPD_USER 一类字段必须写个人工号。
         /// </summary>
         public string IdentityUser { get; private set; } = "";
 
@@ -36,105 +36,92 @@ namespace ORT一键报告.Services.Mes
         public string CurrentSource => _client.CurrentSource;
 
         /// <summary>
-        /// 配置「作業（共用）賬號」：个人账号只验证身份，查表/写表用它。
-        /// 账密都存在本机 DPAPI 加密文件里，重新登录后生效。
+        /// 管理员配置「读写共用账号」：个人账号只验证身份，查表/写表用它。
+        /// 写入 ProgramData 的共用配置文件，本机所有用户下次登录/切库时生效。
+        /// 非管理员（未提升权限）调用会抛 <see cref="UnauthorizedAccessException"/>。
         /// </summary>
         public void SaveBusinessCredential(string businessUser, string plainPassword)
         {
-            MesCredentialStore.SaveBusiness(businessUser, plainPassword);
-            _logger.Info($"MES 作業賬號已保存：{businessUser}");
+            MesAdminCredentialStore.Save(businessUser, plainPassword);
         }
 
         /// <summary>
-        /// 试一下刚保存的作業賬號能不能登录（失败会立刻把当前个人连接恢复回来）。
-        /// 保存设置时用它当场验密码，避免"保存成功但永远用不上"。
+        /// 用管理员配置的共用账号，分别登录默认库和月排程库做验证（不改动当前会话）。
+        /// 成功时 message 返回验证通过的库清单；失败时返回各库的错误原因。
         /// </summary>
         public (bool ok, string message) TestBusinessCredential()
         {
-            MesCredential credential = MesCredentialStore.Read();
-            string businessUser = credential?.BusinessUser;
+            MesAdminCredential admin = MesAdminCredentialStore.Read();
+            string businessUser = admin?.BusinessUser;
             if (string.IsNullOrWhiteSpace(businessUser))
             {
-                return (true, "");
+                return (false, "管理员尚未配置 MES 读写共用账号。");
             }
-            string businessPassword = MesCredentialStore.DecryptPassword(credential.BusinessPasswordEnc);
+            string businessPassword = MesAdminCredentialStore.DecryptPassword(admin.BusinessPasswordEnc);
             if (string.IsNullOrEmpty(businessPassword))
             {
-                return (false, $"作業賬號 {businessUser} 的密碼解不出來，请重新填写。");
+                return (false, $"共用账号 {businessUser} 的密码解不出来，请管理员重新填写。");
             }
             MesSettings settings = ReadSettings();
-            if (!IsLoggedIn)
+            List<string> sources = new();
+            void AddSource(string value)
             {
-                return (true, "");   // 还没登录，等登录时自然会试
+                value = (value ?? "").Trim();
+                if (!string.IsNullOrEmpty(value)
+                    && !sources.Exists(s => string.Equals(s, value, StringComparison.OrdinalIgnoreCase)))
+                {
+                    sources.Add(value);
+                }
             }
-            string identityPassword = MesCredentialStore.DecryptPassword(credential.PasswordEnc);
-            string target = settings.DataSource;
-            try
+            AddSource(settings.DataSource);
+            AddSource(settings.DataSourceFor(MesSettings.ScheduleDomain));
+            List<string> verified = new();
+            List<string> failures = new();
+            foreach (string source in sources)
             {
-                _ = _client.Login(businessUser, businessPassword, target, settings.Table);
-                return (true, "");
-            }
-            catch (MesException ex)
-            {
-                _logger.Warn($"作業賬號 {businessUser} 验证失败（{ex.Code}）：{ex.Message}");
                 try
                 {
-                    if (!string.IsNullOrEmpty(identityPassword) && !string.IsNullOrEmpty(credential.Username))
-                    {
-                        _ = _client.Login(credential.Username, identityPassword, target, settings.Table);
-                        _logger.Info($"已恢复个人账号连接：{credential.Username}");
-                    }
-                    else
-                    {
-                        _logger.Warn("没有保存个人密码，无法自动恢复连接；请重新登录。");
-                    }
+                    using MesBridgeClient client = new();
+                    _ = client.Login(businessUser, businessPassword, source, settings.Table, 20000);
+                    verified.Add(source);
                 }
-                catch (MesException restoreEx)
+                catch (Exception ex)
                 {
-                    _logger.Error($"恢复连接失败：{restoreEx.Message}");
+                    _logger.Warn($"共用账号 {businessUser} 在 {source} 验证失败：{ex.Message}");
+                    failures.Add($"{source}：{ex.Message}");
                 }
-                return (false, ex.Message);
             }
+            return failures.Count > 0
+                ? (false, string.Join("；", failures))
+                : (true, string.Join("、", verified));
         }
 
         /// <summary>
-        /// 用共用账号顶替当前连接。没配置就返回一条提示（保持个人连接，多半看不到表）。
-        /// 切换失败也只算警告：身份已经验证过了，界面还能进，只是查表会报没权限。
+        /// 用管理员配置的读写共用账号顶替当前连接。未配置/解不开/登录失败都返回明确原因，
+        /// 由 <see cref="Login"/> 把我方会话整体退出，避免把共用账号的错误误报成个人密码错误。
         /// </summary>
-        private string SwitchToBusinessAccount(MesSettings settings, string dataSource, string identityUser,
-            string identityPassword)
+        private (bool ok, string message) SwitchToSharedAccount(MesAdminCredential admin, MesSettings settings,
+            string dataSource)
         {
-            MesCredential credential = MesCredentialStore.Read();
-            string businessUser = credential?.BusinessUser;
+            string businessUser = admin?.BusinessUser?.Trim();
             if (string.IsNullOrWhiteSpace(businessUser))
             {
-                return "未配置作業（共用）賬號，当前用个人账号连表；若看不到 MES 表，请在连接设置里填写共用账号。";
+                return (false, "管理员尚未配置 MES 读写共用账号，请联系管理员在「连接设置 → 管理员配置共用账号」中设置。");
             }
-            string businessPassword = MesCredentialStore.DecryptPassword(credential.BusinessPasswordEnc);
+            string businessPassword = MesAdminCredentialStore.DecryptPassword(admin.BusinessPasswordEnc);
             if (string.IsNullOrEmpty(businessPassword))
             {
-                return $"作業賬號 {businessUser} 的密碼解不出來（可能换了电脑/Windows 账号），请在连接设置里重新填写。";
+                return (false, $"共用账号 {businessUser} 的密码无法解密（可能换了电脑或配置损坏），请管理员重新配置。");
             }
             try
             {
                 _ = _client.Login(businessUser, businessPassword, dataSource, settings.Table);
-                return "";
+                return (true, "");
             }
             catch (MesException ex)
             {
-                _logger.Warn($"作業賬號 {businessUser} 登录失败（{ex.Code}）：{ex.Message}");
-                // 关键：作业账号把原连接顶掉了又没连上，必须用刚才验证过的个人账号恢复，
-                // 否则桥接变成「未登录」，后面每次查询都会报 nologin。
-                try
-                {
-                    _ = _client.Login(identityUser, identityPassword, dataSource, settings.Table);
-                    _logger.Info($"已恢复个人账号连接：{identityUser} @ {dataSource}");
-                }
-                catch (MesException restoreEx)
-                {
-                    _logger.Error($"恢复个人账号连接失败：{restoreEx.Message}");
-                }
-                return $"身份验证成功，但作業賬號 {businessUser} 登录失败：{ex.Message}";
+                _logger.Warn($"共用账号 {businessUser} 登录失败（{ex.Code}）：{ex.Message}");
+                return (false, $"管理员配置的共用账号 {businessUser} 登录失败：{ex.Message}");
             }
         }
 
@@ -192,12 +179,17 @@ namespace ORT一键报告.Services.Mes
             Environment,
             /// <summary>登录成功，但这个账号访问不到 SIM44 表（缺授权/同义词）</summary>
             NoTable,
+            /// <summary>个人身份验证通过，但管理员尚未配置读写共用账号</summary>
+            SharedAccountMissing,
+            /// <summary>个人身份验证通过，但管理员配置的共用账号登录失败</summary>
+            SharedAccountFailed,
             /// <summary>其它错误</summary>
             Other,
         }
 
         /// <summary>
-        /// 用「账号 + 明文密码」登录。remember 为 true 时把密码 DPAPI 加密存到本机。
+        /// 用「个人账号 + 明文密码」验证身份；随后切到管理员配置的读写共用账号执行查表/写表。
+        /// remember 为 true 时把个人密码 DPAPI 加密存到本机。
         /// <paramref name="dataSourceOverride"/> 非空时连这个库（SAP=BSFC / BAP=BMRP2 用），否则用设置里的默认库。
         /// </summary>
         public (LoginOutcome outcome, string user, string message) Login(string user, string password, bool remember,
@@ -209,6 +201,7 @@ namespace ORT一键报告.Services.Mes
                 string dataSource = string.IsNullOrWhiteSpace(dataSourceOverride)
                     ? settings.DataSource
                     : dataSourceOverride.Trim();
+                LastLoginWarning = "";
                 try
                 {
                     string actual = _client.Login(user, password, dataSource, settings.Table);
@@ -227,20 +220,29 @@ namespace ORT一键报告.Services.Mes
                     {
                         MesCredentialStore.Touch(actual, now);
                     }
-                    LastLoginWarning = _client.LastLoginWarning ?? "";
                     IdentityUser = actual;
-                    // 第 2 步：换成「作業（共用）賬號」重新连一次 —— 个人账号只负责证明"你是谁"，
-                    // 真正查表/写表都用共用账号（老程式就是 apitech 这类账号在干活）。
-                    // 共用账号登不进时**必须把个人连接恢复回来**，否则后面所有查询都会变成 nologin。
-                    string businessWarning = SwitchToBusinessAccount(settings, dataSource, user, password);
-                    if (!string.IsNullOrWhiteSpace(businessWarning))
+                    // 第 2 步：换成管理员配置的读写共用账号。个人账号只用 CONNECT 权限验证身份，
+                    // 不需要任何表权限；数据访问全部由共用账号完成。
+                    MesAdminCredential admin = MesAdminCredentialStore.Read();
+                    if (admin == null || string.IsNullOrWhiteSpace(admin.BusinessUser))
                     {
-                        LastLoginWarning = string.IsNullOrWhiteSpace(LastLoginWarning)
-                            ? businessWarning
-                            : LastLoginWarning + "｜" + businessWarning;
+                        string missing = "管理员尚未配置 MES 读写共用账号，请联系管理员在「连接设置 → 管理员配置共用账号」中设置。";
+                        _logger.Warn($"MES 个人身份验证成功（{actual}），但{missing}");
+                        _client.Logout();
+                        IdentityUser = "";
+                        return (LoginOutcome.SharedAccountMissing, actual, missing);
                     }
+                    (bool sharedOk, string sharedMessage) = SwitchToSharedAccount(admin, settings, dataSource);
+                    if (!sharedOk)
+                    {
+                        _logger.Warn($"MES 个人身份验证成功（{actual}），但共用账号切换失败：{sharedMessage}");
+                        _client.Logout();
+                        IdentityUser = "";
+                        return (LoginOutcome.SharedAccountFailed, actual, sharedMessage);
+                    }
+                    LastLoginWarning = _client.LastLoginWarning ?? "";
                     _logger.Info($"MES 登录成功：身份 {actual} @ {dataSource}"
-                                 + $"／作業賬號 {(_client.CurrentUser ?? actual)}"
+                                 + $"／共用账号 {_client.CurrentUser}"
                                  + (string.IsNullOrWhiteSpace(_client.LastLoginDiagnostics)
                                      ? ""
                                      : "（表解析：" + _client.LastLoginDiagnostics + "）")
@@ -263,11 +265,17 @@ namespace ORT一键报告.Services.Mes
                         "nobridge" or "crashed" or "badreply" => LoginOutcome.Environment,
                         _ => LoginOutcome.Other,
                     };
+                    _client.Logout();
+                    IdentityUser = "";
+                    LastLoginWarning = "";
                     return (outcome, "", ex.Message);
                 }
                 catch (Exception ex)
                 {
                     _logger.Error(ex, "SIM44 登录异常");
+                    _client.Logout();
+                    IdentityUser = "";
+                    LastLoginWarning = "";
                     return (LoginOutcome.Other, "", ex.Message);
                 }
             }
@@ -305,6 +313,8 @@ namespace ORT一键报告.Services.Mes
             lock (_gate)
             {
                 _client.Logout();
+                IdentityUser = "";
+                LastLoginWarning = "";
             }
         }
 
@@ -708,26 +718,37 @@ namespace ORT一键报告.Services.Mes
         }
 
         /// <summary>
-        /// 改数据库密码：成功后会同步更新本机保存的密码与「上次改密日期」（90 天重新计时）。
+        /// 改的是**个人工号**的数据库密码：另开一条只属于个人账号的桥接连接来改，
+        /// 绝不在共用账号的会话上执行（否则会把大家共用的账号密码改掉）。
+        /// 成功后会同步更新本机保存的个人密码与「上次改密日期」（90 天重新计时）。
         /// </summary>
         public (bool ok, string message) ChangePassword(string oldPassword, string newPassword)
         {
             RequireLogin();
+            string identityUser = IdentityUser;
+            if (string.IsNullOrWhiteSpace(identityUser))
+            {
+                return (false, "当前登录身份未知，请退出后重新登录。");
+            }
+            MesSettings settings = ReadSettings();
+            string dataSource = string.IsNullOrWhiteSpace(CurrentSource) ? settings.DataSource : CurrentSource;
             try
             {
-                _client.ChangePassword(oldPassword, newPassword);
-                MesCredentialStore.MarkPasswordChanged(CurrentUser, newPassword, DateTime.Now);
-                _logger.Info($"SIM44 账号 {CurrentUser} 已修改数据库密码");
+                using MesBridgeClient personal = new();
+                _ = personal.Login(identityUser, oldPassword, dataSource, settings.Table);
+                personal.ChangePassword(oldPassword, newPassword);
+                MesCredentialStore.MarkPasswordChanged(identityUser, newPassword, DateTime.Now);
+                _logger.Info($"MES 个人账号 {identityUser} 已修改数据库密码（{dataSource}）");
                 return (true, "");
             }
             catch (MesException ex)
             {
-                _logger.Warn($"SIM44 改密失败（{ex.Code}）：{ex.Message}");
+                _logger.Warn($"MES 个人账号 {identityUser} 改密失败（{ex.Code}）：{ex.Message}");
                 return (false, ex.Message);
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "SIM44 改密异常");
+                _logger.Error(ex, $"MES 个人账号 {identityUser} 改密异常");
                 return (false, ex.Message);
             }
         }

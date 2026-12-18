@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using ORT一键报告.Models;
 using ORT一键报告.Services.Mes;
 using System;
 using System.Linq;
@@ -66,6 +67,33 @@ namespace ORT一键报告.Tests
             Assert.That(MesCredentialStore.DecryptPassword(null), Is.Null);
             Assert.That(MesCredentialStore.DecryptPassword(""), Is.Null);
             Assert.That(MesCredentialStore.DecryptPassword("这不是Base64"), Is.Null);
+        }
+
+        [Test]
+        public void 管理员共用密码_本机加密能解回原文_且密文里看不到明文()
+        {
+            MethodInfo encrypt = typeof(MesAdminCredentialStore).GetMethod("EncryptForMachine",
+                BindingFlags.NonPublic | BindingFlags.Static);
+            Assert.That(encrypt, Is.Not.Null, "找不到管理员共用密码的本机加密方法");
+
+            const string plain = "Shared-P@ss-测试-456";
+            string cipher = (string)encrypt.Invoke(null, [plain]);
+            Assert.That(cipher, Is.Not.Null.And.Not.Empty);
+            Assert.That(cipher, Does.Not.Contain("Shared-P@ss"));
+
+            string decrypted = MesAdminCredentialStore.DecryptPassword(cipher);
+            Assert.That(decrypted, Is.EqualTo(plain));
+        }
+
+        [Test]
+        public void 个人凭据_读旧版文件时忽略残留的共用账号字段()
+        {
+            MesCredential cred = Newtonsoft.Json.JsonConvert.DeserializeObject<MesCredential>(
+                "{\"Username\":\"22400616\",\"PasswordEnc\":\"abc\",\"BusinessUser\":\"old-shared\",\"BusinessPasswordEnc\":\"xyz\"}");
+            Assert.That(cred, Is.Not.Null);
+            Assert.That(cred.Username, Is.EqualTo("22400616"));
+            Assert.That(typeof(MesCredential).GetProperty("BusinessUser"), Is.Null,
+                "共用账号不应再存在个人凭据里");
         }
 
         [Test]

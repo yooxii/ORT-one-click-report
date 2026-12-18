@@ -1,0 +1,53 @@
+<Window x:Class="ORT一键报告.Plans.Views.WindowMesAdminSettings"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:lex="http://wpflocalizeextension.codeplex.com"
+        mc:Ignorable="d"
+        Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+        Title="{lex:Loc Mes_Admin_Title}" Width="560" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen">
+
+    <StackPanel Margin="16">
+        <TextBlock Text="{lex:Loc Mes_Admin_Intro}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12"/>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" MinWidth="120"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Label Content="{lex:Loc Mes_Admin_BusinessUser}" VerticalContentAlignment="Center"/>
+            <TextBox x:Name="txt_businessUser" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+
+            <Label Grid.Row="1" Content="{lex:Loc Mes_Admin_BusinessPassword}" VerticalContentAlignment="Center"/>
+            <PasswordBox x:Name="txt_businessPassword" Grid.Row="1" Grid.Column="1" Margin="4,3"
+                         VerticalContentAlignment="Center"/>
+
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{lex:Loc Mes_Admin_Hint}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,0,0,0"/>
+        </Grid>
+
+        <TextBlock x:Name="txt_status" TextWrapping="Wrap" Margin="0,12,0,0"
+                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+        <Grid Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Button x:Name="btn_save" Grid.Column="1" Content="{lex:Loc Common_Save}" Width="90" Padding="0,3"
+                    Click="Btn_Save_Click" IsDefault="True"/>
+            <Button Grid.Column="2" Content="{lex:Loc Common_Close}" Width="90" Padding="0,3" Margin="10,0,0,0"
+                    IsCancel="True" Click="Btn_Close_Click"/>
+        </Grid>
+    </StackPanel>
+</Window>

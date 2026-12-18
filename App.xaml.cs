@@ -45,6 +45,15 @@ namespace ORT一键报告
             {
                 base.OnStartup(e);
 
+                // 管理员配置共用账号：独立的小模式，不抢单实例、不走平台登录/主窗口，
+                // 由「连接设置 → 管理员配置共用账号…」通过 UAC（runas）拉起。
+                if (e.Args != null && e.Args.Any(a =>
+                        string.Equals(a, "--mes-admin-settings", StringComparison.OrdinalIgnoreCase)))
+                {
+                    RunMesAdminSettings();
+                    return;
+                }
+
                 // 兜底：界面线程上任何没被处理的异常都不再直接把程序带崩（生产现场最怕闪退丢操作）。
                 // 记日志 + 告诉用户，然后继续运行；如果状态已经乱了，提示用户保存后重启。
                 DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -290,6 +299,34 @@ namespace ORT一键报告
             }
         }
 
+        /// <summary>以管理员身份运行时只打开「MES 共用账号」配置窗口，保存/关闭后直接退出。</summary>
+        private void RunMesAdminSettings()
+        {
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            try
+            {
+                ORT一键报告.Services.LanguageService.Initialize();
+                ORT一键报告.Services.ThemeService.Initialize();
+                WPFLocalizeExtension.Engine.LocalizeDictionary.Instance.DefaultProvider =
+                    new ORT一键报告.Services.OrtLocalizationProvider();
+                ServiceCollection services = new();
+                services.AddSingleton<ORT一键报告.Services.Mes.MesService>();
+                ServiceProvider = services.BuildServiceProvider();
+                ORT一键报告.Plans.Views.WindowMesAdminSettings dialog = new();
+                dialog.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex, "打开 MES 管理员配置窗口失败");
+                _ = MessageBoxEx.Show("打开管理员配置窗口失败：" + ex.Message, "ORT实验室管理系统",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                Shutdown(0);
+            }
+        }
+
         /// <summary>
         /// 界面线程未处理异常的兜底：记日志、弹一次友好提示，然后继续运行。
         /// 只兜底不吞错——信息都进日志（Help → 查看日志），方便事后定位。
@@ -385,4 +422,3 @@ namespace ORT一键报告
         }
     }
 }
-

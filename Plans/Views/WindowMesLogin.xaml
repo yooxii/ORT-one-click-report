@@ -26,7 +26,7 @@
         <StackPanel Grid.ColumnSpan="2" Margin="0,0,0,10">
             <TextBlock Text="{lex:Loc Sim44_Login_Hint}" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondaryBrush}"/>
-            <!--身份 vs 作业账号：个人账号只验证身份，查表用连接设置里的共用账号-->
+            <!--身份 vs 共用账号：个人账号只验证身份，查表/写表用管理员配置的读写共用账号-->
             <TextBlock Text="{lex:Loc Mes_Login_BusinessHint}" TextWrapping="Wrap" Margin="0,4,0,0"
                        Foreground="{DynamicResource TextSecondaryBrush}"/>
         </StackPanel>

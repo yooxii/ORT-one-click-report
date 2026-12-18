@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.16.8</ApplicationVersion>
+    <ApplicationVersion>0.6.17.0</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -193,6 +193,7 @@
     <Compile Include="Services\LoginCredentialStore.cs" />
     <Compile Include="Services\Mes\MesBridgeClient.cs" />
     <Compile Include="Services\Mes\MesCredentialStore.cs" />
+    <Compile Include="Services\Mes\MesAdminCredentialStore.cs" />
     <Compile Include="Services\Mes\MesService.cs" />
     <Compile Include="Services\DataFolderMigrator.cs" />
     <Compile Include="Utils\FolderUtil.cs" />
@@ -281,6 +282,9 @@
     </Compile>
     <Compile Include="Plans\Views\WindowMesSettings.xaml.cs">
       <DependentUpon>WindowMesSettings.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\WindowMesAdminSettings.xaml.cs">
+      <DependentUpon>WindowMesAdminSettings.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowOqcQuery.xaml.cs">
       <DependentUpon>WindowOqcQuery.xaml</DependentUpon>
@@ -604,6 +608,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Plans\Views\WindowMesSettings.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Plans\Views\WindowMesAdminSettings.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

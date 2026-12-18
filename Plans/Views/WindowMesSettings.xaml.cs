@@ -5,6 +5,9 @@ using ORT一键报告.Models;
 using ORT一键报告.Services;
 using ORT一键报告.Services.Mes;
 using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Windows;
 
@@ -35,14 +38,22 @@ namespace ORT一键报告.Plans.Views
             txt_table.Text = settings.Table ?? "";
             txt_bridge.Text = settings.BridgePath ?? "";
             txt_scheduleSource.Text = settings.ScheduleDataSource ?? "";
-            MesCredential credential = MesCredentialStore.Read();
-            txt_businessUser.Text = credential?.BusinessUser ?? "";
-            // 密码框留空 = 不改已保存的密码（有保存过时，提示里会说明）
-            txt_businessPassword.Password = "";
+            LoadSharedStatus();
             txt_probe.Text = string.IsNullOrEmpty(_service.CurrentUser)
                 ? LanguageService.Get("Sim44_Settings_ProbeHint")
                 : string.Format(LanguageService.Get("Sim44_Settings_ProbeUserFormat"),
                     string.IsNullOrEmpty(_service.IdentityUser) ? _service.CurrentUser : _service.IdentityUser);
+        }
+
+        private void LoadSharedStatus()
+        {
+            MesAdminCredential admin = MesAdminCredentialStore.Read();
+            txt_sharedStatus.Text = admin == null || string.IsNullOrWhiteSpace(admin.BusinessUser)
+                ? LanguageService.Get("Mes_Admin_StatusUnconfigured")
+                : string.Format(LanguageService.Get("Mes_Admin_StatusConfiguredFormat"),
+                    admin.BusinessUser,
+                    admin.SavedAt?.ToString("yyyy-MM-dd HH:mm") ?? "-",
+                    string.IsNullOrWhiteSpace(admin.SavedBy) ? "-" : admin.SavedBy);
         }
 
         private void Btn_Save_Click(object sender, RoutedEventArgs e)
@@ -50,8 +61,6 @@ namespace ORT一键报告.Plans.Views
             string dataSource = (txt_dataSource.Text ?? "").Trim();
             string table = (txt_table.Text ?? "").Trim();
             string bridge = (txt_bridge.Text ?? "").Trim();
-            string businessUser = (txt_businessUser.Text ?? "").Trim();
-            string businessPassword = txt_businessPassword.Password ?? "";
             string scheduleSource = (txt_scheduleSource.Text ?? "").Trim();
             if (string.IsNullOrEmpty(dataSource))
             {
@@ -75,20 +84,7 @@ namespace ORT一键报告.Plans.Views
                     s.BridgePath = string.IsNullOrEmpty(bridge) ? null : bridge;
                     s.ScheduleDataSource = string.IsNullOrEmpty(scheduleSource) ? null : scheduleSource;
                 });
-                // 作業（共用）賬號：密码框留空表示沿用已保存的密码；保存后立刻验一次，失败当场告诉你
-                if (!string.IsNullOrEmpty(businessUser) || !string.IsNullOrEmpty(businessPassword))
-                {
-                    _service.SaveBusinessCredential(businessUser,
-                        string.IsNullOrEmpty(businessPassword) ? null : businessPassword);
-                    (bool businessOk, string businessMessage) = _service.TestBusinessCredential();
-                    if (!businessOk)
-                    {
-                        MessageBoxEx.Show(this,
-                            string.Format(LanguageService.Get("Mes_Settings_BusinessTestFailed"), businessMessage),
-                            LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                    }
-                }
-                _logger.Info($"MES 连接设置已保存：数据源={dataSource}，表名={table}，作業賬號={businessUser}"
+                _logger.Info($"MES 连接设置已保存：数据源={dataSource}，表名={table}"
                              + (string.IsNullOrEmpty(bridge) ? "" : "，桥接=" + bridge));
                 ToastService.Show(LanguageService.Get("Sim44_Settings_Saved"), ToastType.Info);
                 Close();
@@ -97,6 +93,43 @@ namespace ORT一键报告.Plans.Views
             {
                 _logger.Error(ex, "保存 MES 连接设置失败");
                 MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_SaveFailed"));
+            }
+        }
+
+        /// <summary>
+        /// 打开管理员配置窗口：通过 UAC 以管理员身份启动同一支程序（--mes-admin-settings），
+        /// 配置写到 ProgramData；普通用户的连接设置窗口只看状态。
+        /// </summary>
+        private void Btn_AdminShared_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string exe = Process.GetCurrentProcess().MainModule?.FileName;
+                if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
+                {
+                    MessageBoxEx.Show(this, LanguageService.Get("Mes_Admin_ExeNotFound"),
+                        LanguageService.Get("Cap_Error"));
+                    return;
+                }
+                ProcessStartInfo info = new()
+                {
+                    FileName = exe,
+                    Arguments = "--mes-admin-settings",
+                    UseShellExecute = true,
+                    Verb = "runas",
+                };
+                Process process = Process.Start(info);
+                process?.WaitForExit();
+                LoadSharedStatus();
+            }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
+            {
+                // 用户在 UAC 提示里取消：保持原状，不需要报错
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn("打开管理员共用账号配置失败：" + ex.Message);
+                MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_Error"));
             }
         }
 

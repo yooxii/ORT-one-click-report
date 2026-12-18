@@ -5231,16 +5231,16 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Probing data sources one by one (one sign-in each, this may take a while)…</value>
   </data>
   <data name="Mes_Settings_BusinessUser" xml:space="preserve">
-    <value>Job (shared) account</value>
+    <value>Shared account (admin-configured)</value>
   </data>
   <data name="Mes_Settings_BusinessPassword" xml:space="preserve">
-    <value>Job account password</value>
+    <value>Shared account password</value>
   </data>
   <data name="Mes_Settings_BusinessHint" xml:space="preserve">
-    <value>Your own account only verifies who you are; fill in the shared account used by the legacy MES programs (e.g. apitech) here — it does the actual table reads/writes. Leave the password blank to keep the saved one.</value>
+    <value>Configured by an administrator and shared by all Windows users on this PC. Normal users only sign in with their own employee ID and password; contact the administrator to change it.</value>
   </data>
   <data name="Mes_Login_BusinessHint" xml:space="preserve">
-    <value>Sign in with your own account for identity; configure the shared account in Connection settings for table access.</value>
+    <value>Sign in with your own employee ID and password. Table reads and writes use the admin-configured read/write shared account; you do not need to enter it.</value>
   </data>
   <data name="Mes_Settings_ScheduleSource" xml:space="preserve">
     <value>Schedule data source</value>
@@ -5261,12 +5261,54 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Already signed in: {0} (database {1}). Use Sign out first to switch account or environment.</value>
   </data>
   <data name="SpPrograms_Msg_LoggedFormat" xml:space="preserve">
-    <value>Signed in: identity {0}, job account {1}, database {2}</value>
+    <value>Signed in: identity {0}, shared account {1}, database {2}</value>
   </data>
   <data name="SpPrograms_Msg_LoggedOut" xml:space="preserve">
     <value>Signed out of MES</value>
   </data>
   <data name="Mes_Settings_BusinessTestFailed" xml:space="preserve">
-    <value>The job account check failed (saved, but it may not work): {0}</value>
+    <value>The shared account check failed (saved, but it may not work): {0}</value>
+  </data>
+  <data name="Mes_Admin_Title" xml:space="preserve">
+    <value>MES shared account (administrator)</value>
+  </data>
+  <data name="Mes_Admin_Intro" xml:space="preserve">
+    <value>Normal users verify their identity with their own employee ID and password; table reads and writes use the read/write shared account configured here. This machine-wide setting applies to all Windows users and can only be changed by an administrator.</value>
+  </data>
+  <data name="Mes_Admin_BusinessUser" xml:space="preserve">
+    <value>Shared account (read/write)</value>
+  </data>
+  <data name="Mes_Admin_BusinessPassword" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="Mes_Admin_Hint" xml:space="preserve">
+    <value>The password is encrypted with a machine key. Leave it blank to keep the saved password; a password is required for the first setup or when changing the account.</value>
+  </data>
+  <data name="Mes_Admin_Open" xml:space="preserve">
+    <value>Configure shared account as administrator…</value>
+  </data>
+  <data name="Mes_Admin_StatusConfiguredFormat" xml:space="preserve">
+    <value>Current shared account: {0} (saved {1} by {2})</value>
+  </data>
+  <data name="Mes_Admin_StatusUnconfigured" xml:space="preserve">
+    <value>The administrator has not configured the shared account; MES queries and writes are unavailable.</value>
+  </data>
+  <data name="Mes_Admin_NoAdmin" xml:space="preserve">
+    <value>This must be configured from an elevated administrator window. Click “Configure shared account as administrator…” and allow the Windows prompt.</value>
+  </data>
+  <data name="Mes_Admin_SavedVerifiedFormat" xml:space="preserve">
+    <value>Shared account saved and verified ({0}).</value>
+  </data>
+  <data name="Mes_Admin_SavedNotVerifiedFormat" xml:space="preserve">
+    <value>Shared account saved, but sign-in verification failed: {0}</value>
+  </data>
+  <data name="Mes_Admin_UserRequired" xml:space="preserve">
+    <value>Enter the shared account.</value>
+  </data>
+  <data name="Mes_Admin_PasswordRequired" xml:space="preserve">
+    <value>A password is required for the first setup or when changing the shared account.</value>
+  </data>
+  <data name="Mes_Admin_ExeNotFound" xml:space="preserve">
+    <value>Cannot find this application's executable, so the administrator settings cannot be opened.</value>
   </data>
 </root>

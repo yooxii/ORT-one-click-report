@@ -5233,16 +5233,16 @@
     <value>正在逐个探测数据源（每个库一次登录，可能要十几秒）…</value>
   </data>
   <data name="Mes_Settings_BusinessUser" xml:space="preserve">
-    <value>作業（共用）賬號</value>
+    <value>共用账号（管理员配置）</value>
   </data>
   <data name="Mes_Settings_BusinessPassword" xml:space="preserve">
-    <value>作業賬號密碼</value>
+    <value>共用账号密码</value>
   </data>
   <data name="Mes_Settings_BusinessHint" xml:space="preserve">
-    <value>個人賬號只用來驗證身份；這裡填 MES 舊程式用的共用賬號（例如 apitech），查表/寫表都用它。密碼留空表示沿用已保存的密碼。</value>
+    <value>共用账号由管理员配置，本机所有 Windows 用户共用。普通用户只需用自己的工号和密码登录；配置或更换请联系管理员。</value>
   </data>
   <data name="Mes_Login_BusinessHint" xml:space="preserve">
-    <value>用你自己的賬號登錄以驗證身份；查表請在「連接設置」裡配置作業（共用）賬號。</value>
+    <value>用自己的工号和密码登录；查表、写表由管理员配置的读写共用账号完成，不需要你自己输入。</value>
   </data>
   <data name="Mes_Settings_ScheduleSource" xml:space="preserve">
     <value>月排程/准备领用数据源</value>
@@ -5263,12 +5263,54 @@
     <value>已经登录：{0}（当前库 {1}）。要换账号或换环境请先「退出登录」。</value>
   </data>
   <data name="SpPrograms_Msg_LoggedFormat" xml:space="preserve">
-    <value>已登录：身份 {0}，作业账号 {1}，当前库 {2}</value>
+    <value>已登录：身份 {0}，共用账号 {1}，当前库 {2}</value>
   </data>
   <data name="SpPrograms_Msg_LoggedOut" xml:space="preserve">
     <value>已退出 MES 登录</value>
   </data>
   <data name="Mes_Settings_BusinessTestFailed" xml:space="preserve">
-    <value>作業賬號验证失败（已保存，但可能用不了）：{0}</value>
+    <value>共用账号验证失败（已保存，但可能用不了）：{0}</value>
+  </data>
+  <data name="Mes_Admin_Title" xml:space="preserve">
+    <value>MES 共用账号（管理员配置）</value>
+  </data>
+  <data name="Mes_Admin_Intro" xml:space="preserve">
+    <value>普通用户用自己的工号和密码验证身份；实际查表、写表统一使用这里配置的读写共用账号。本配置对本机所有 Windows 用户生效，只有管理员可以修改。</value>
+  </data>
+  <data name="Mes_Admin_BusinessUser" xml:space="preserve">
+    <value>共用账号（读写）</value>
+  </data>
+  <data name="Mes_Admin_BusinessPassword" xml:space="preserve">
+    <value>密码</value>
+  </data>
+  <data name="Mes_Admin_Hint" xml:space="preserve">
+    <value>密码用本机密钥加密保存。留空表示沿用已保存的密码；首次配置或更换账号时必须重新输入。</value>
+  </data>
+  <data name="Mes_Admin_Open" xml:space="preserve">
+    <value>管理员配置共用账号…</value>
+  </data>
+  <data name="Mes_Admin_StatusConfiguredFormat" xml:space="preserve">
+    <value>当前共用账号：{0}（上次保存：{1}，操作人：{2}）</value>
+  </data>
+  <data name="Mes_Admin_StatusUnconfigured" xml:space="preserve">
+    <value>管理员尚未配置共用账号，MES 查询和写入暂时不可用。</value>
+  </data>
+  <data name="Mes_Admin_NoAdmin" xml:space="preserve">
+    <value>需要在管理员窗口中配置：请点击「管理员配置共用账号…」，并在 Windows 提示时允许。</value>
+  </data>
+  <data name="Mes_Admin_SavedVerifiedFormat" xml:space="preserve">
+    <value>共用账号已保存并验证通过（{0}）。</value>
+  </data>
+  <data name="Mes_Admin_SavedNotVerifiedFormat" xml:space="preserve">
+    <value>共用账号已保存，但登录验证没通过：{0}</value>
+  </data>
+  <data name="Mes_Admin_UserRequired" xml:space="preserve">
+    <value>请填写共用账号。</value>
+  </data>
+  <data name="Mes_Admin_PasswordRequired" xml:space="preserve">
+    <value>首次配置或更换共用账号时必须输入密码。</value>
+  </data>
+  <data name="Mes_Admin_ExeNotFound" xml:space="preserve">
+    <value>找不到本程序的可执行文件，无法打开管理员配置。</value>
   </data>
 </root>

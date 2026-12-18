@@ -48,17 +48,15 @@
             <TextBlock Grid.Row="4" Grid.Column="1" Text="{lex:Loc Sim44_Settings_BridgeHint}" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,0,0,6"/>
 
-            <!--作業（共用）賬號：個人賬號只驗證身份，真正查表/寫表用它-->
-            <Label Grid.Row="5" Content="{lex:Loc Mes_Settings_BusinessUser}" VerticalContentAlignment="Center"/>
-            <TextBox x:Name="txt_businessUser" Grid.Row="5" Grid.Column="1" Margin="4,3"
-                     VerticalContentAlignment="Center" ToolTip="{lex:Loc Mes_Settings_BusinessHint}"/>
-
-            <Label Grid.Row="6" Content="{lex:Loc Mes_Settings_BusinessPassword}" VerticalContentAlignment="Center"/>
-            <PasswordBox x:Name="txt_businessPassword" Grid.Row="6" Grid.Column="1" Margin="4,3"
-                         VerticalContentAlignment="Center"/>
-
+            <!--读写共用账号：只有管理员能改（存 ProgramData，本机所有用户共用）；普通用户只读状态-->
+            <Label Grid.Row="5" Content="{lex:Loc Mes_Settings_BusinessUser}" VerticalContentAlignment="Top"/>
+            <TextBlock x:Name="txt_sharedStatus" Grid.Row="5" Grid.Column="1" TextWrapping="Wrap" Margin="4,6,0,0"
+                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+            <Button x:Name="btn_adminShared" Grid.Row="6" Grid.Column="1" Margin="4,6,0,0"
+                    HorizontalAlignment="Left" Padding="10,3" Content="{lex:Loc Mes_Admin_Open}"
+                    Click="Btn_AdminShared_Click"/>
             <TextBlock Grid.Row="7" Grid.Column="1" Text="{lex:Loc Mes_Settings_BusinessHint}" TextWrapping="Wrap"
-                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,0,0,0"/>
+                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,6,0,0"/>
 
             <!--月排程/准备领用：IVM540 与 IVM530_MP 在 BMRP2 库，旧程式连的就是 bmrp2 别名-->
             <Label Grid.Row="8" Content="{lex:Loc Mes_Settings_ScheduleSource}" VerticalContentAlignment="Center"/>

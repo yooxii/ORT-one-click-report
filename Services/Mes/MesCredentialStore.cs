@@ -9,7 +9,8 @@ using System.Text;
 namespace ORT一键报告.Services.Mes
 {
     /// <summary>
-    /// MES 数据库账号凭据的读写与加解密（整个 MES 连接共用一份，不只 SIM44 那张表）。
+    /// MES 个人数据库账号凭据的读写与加解密（每人一份，靠 Windows 用户隔离）。
+    /// 查表/写表用的共用账号在 <see cref="MesAdminCredentialStore"/> 里，由管理员配置。
     /// 文件：%LocalAppData%\ORT实验室管理系统\mes.json（与登录 cookie 同一个目录，互不覆盖）；
     /// 改名前的 sim44.json 仍会兜底读取，下次保存时自动写到新文件。
     /// 加密：DPAPI CurrentUser —— 换 Windows 用户、拷到别的电脑都解不开，正是我们要的。
@@ -79,9 +80,6 @@ namespace ORT一键报告.Services.Mes
                         PasswordEnc = string.IsNullOrEmpty(plainPassword) ? existing?.PasswordEnc : Encrypt(plainPassword),
                         LastChangedAt = lastChangedAt ?? existing?.LastChangedAt,
                         LastLoginAt = lastLoginAt ?? existing?.LastLoginAt,
-                        // 作业（共用）账号与个人账号存在同一个文件里，保存个人账号时要原样保留
-                        BusinessUser = existing?.BusinessUser,
-                        BusinessPasswordEnc = existing?.BusinessPasswordEnc,
                     };
                     WriteNoLock(cred);
                 }
@@ -118,31 +116,6 @@ namespace ORT一键报告.Services.Mes
                 cred.LastChangedAt = changedAt;
                 cred.LastLoginAt = DateTime.Now;
                 WriteNoLock(cred);
-            }
-        }
-
-        /// <summary>
-        /// 保存「作業（共用）賬號」：只驗證身份用個人賬號，真正查表用這個賬號（例如 apitech）。
-        /// 與個人賬號一起存在同一個 mes.json 裡，密碼同樣 DPAPI 加密。
-        /// </summary>
-        public static void SaveBusiness(string businessUser, string plainPassword)
-        {
-            lock (Gate)
-            {
-                try
-                {
-                    MesCredential cred = ReadNoLock() ?? new MesCredential();
-                    cred.BusinessUser = (businessUser ?? "").Trim();
-                    if (!string.IsNullOrEmpty(plainPassword))
-                    {
-                        cred.BusinessPasswordEnc = Encrypt(plainPassword);
-                    }
-                    WriteNoLock(cred);
-                }
-                catch (Exception ex)
-                {
-                    Logger.Error(ex, "保存 MES 作業賬號失敗");
-                }
             }
         }
 
