@@ -400,10 +400,10 @@ namespace ORT一键报告.Services.Mes
         /// 并判断工令是否在 ORT 排程内、取下一个序号。口令与原程式一致（见 docs/legacy-sql/C_SIM529.txt）。
         /// 表不可访问时对应字段留空，原因放进 <see cref="OrtLookupResult.Warnings"/>。
         /// </summary>
-        public OrtLookupResult LookupOrt(string barcode, string partNo, string empNo)
+        public OrtLookupResult LookupOrt(string barcode, string partNo, string empNo, string internalSr = null)
         {
             RequireLogin();
-            JObject row = _client.OrtLookup(barcode ?? "", partNo ?? "", empNo ?? "");
+            JObject row = _client.OrtLookup(barcode ?? "", partNo ?? "", empNo ?? "", internalSr ?? "");
             var result = new OrtLookupResult
             {
                 PalletNo = JsonText(row, "palletNo"),
@@ -443,35 +443,69 @@ namespace ORT一键报告.Services.Mes
                 {
                     continue;
                 }
-                list.Add(new OrtReportRecord
-                {
-                    RowId = JsonText(item, "ROWID_STR"),
-                    PalletNo = JsonText(item, "PALLET_NO"),
-                    PartNo = JsonText(item, "PART_NO"),
-                    MoNo = JsonText(item, "MO_NO"),
-                    BarCode = JsonText(item, "BAR_CODE"),
-                    InternalSr = JsonText(item, "INTERNAL_SR"),
-                    Product = JsonText(item, "PRODUCT"),
-                    TestType = JsonText(item, "TEST_TYPE"),
-                    TestProject = JsonText(item, "TEST_PROJECT"),
-                    TestUser = JsonText(item, "TEST_USER"),
-                    Qty = JsonText(item, "QTY"),
-                    StartDate = JsonText(item, "START_DATE"),
-                    DateCode = JsonText(item, "DATE_CODE"),
-                    Dispose = JsonText(item, "DISPOSE"),
-                    Result = JsonText(item, "RESULT"),
-                    FileName = JsonText(item, "FILE_NAME"),
-                    FileVer = JsonText(item, "FILE_VER"),
-                    FilePath = JsonText(item, "FILE_PATH"),
-                    UploadUser = JsonText(item, "UPLOAD_USER"),
-                    EndDate = JsonText(item, "END_DATE"),
-                    Status = JsonText(item, "STATUS"),
-                    PartName = JsonText(item, "PART_NAME"),
-                    CustName = JsonText(item, "CUST_NAME"),
-                    ProdType = JsonText(item, "PROD_TYPE")
-                });
+                list.Add(ToOrtReportRecord(item));
             }
             return list;
+        }
+
+        /// <summary>
+        /// 主窗口（TMASTERFM）的多条件查询：机种 / 工令 / 测试项目 / 测试人员 / 外控 / 内控 / 开始日期区间。
+        /// 行里带 ROWID_STR，可直接用于主窗口修改、删除。
+        /// </summary>
+        public List<OrtReportRecord> QueryElabRecords(string partNo, string moNo, string testProject,
+            string testUser, string barCode, string internalSr, string dateFrom, string dateTo,
+            bool uploadedOnly = false, int limit = 1000)
+        {
+            RequireLogin();
+            JArray rows = _client.ElabQuery(partNo ?? "", moNo ?? "", testProject ?? "", testUser ?? "",
+                barCode ?? "", internalSr ?? "", dateFrom ?? "", dateTo ?? "", uploadedOnly, limit);
+            var list = new List<OrtReportRecord>();
+            foreach (JToken token in rows ?? new JArray())
+            {
+                if (token is JObject item)
+                {
+                    list.Add(ToOrtReportRecord(item));
+                }
+            }
+            return list;
+        }
+
+        private static OrtReportRecord ToOrtReportRecord(JObject item)
+        {
+            return new OrtReportRecord
+            {
+                RowId = JsonText(item, "ROWID_STR"),
+                SeqNo = JsonText(item, "SEQ_NO"),
+                PalletNo = JsonText(item, "PALLET_NO"),
+                FacCode = JsonText(item, "FAC_CODE"),
+                DivisionCode = JsonText(item, "DIVISION_CODE"),
+                PartNo = JsonText(item, "PART_NO"),
+                MoNo = JsonText(item, "MO_NO"),
+                BarCode = JsonText(item, "BAR_CODE"),
+                InternalSr = JsonText(item, "INTERNAL_SR"),
+                PartVer = JsonText(item, "PART_VER"),
+                Product = JsonText(item, "PRODUCT"),
+                TestType = JsonText(item, "TEST_TYPE"),
+                TestProject = JsonText(item, "TEST_PROJECT"),
+                TestUser = JsonText(item, "TEST_USER"),
+                Qty = JsonText(item, "QTY"),
+                StartDate = JsonText(item, "START_DATE"),
+                DateCode = JsonText(item, "DATE_CODE"),
+                Dispose = JsonText(item, "DISPOSE"),
+                Result = JsonText(item, "RESULT"),
+                FileName = JsonText(item, "FILE_NAME"),
+                FileVer = JsonText(item, "FILE_VER"),
+                FilePath = JsonText(item, "FILE_PATH"),
+                UploadUser = JsonText(item, "UPLOAD_USER"),
+                EndDate = JsonText(item, "END_DATE"),
+                Status = JsonText(item, "STATUS"),
+                UpdUser = JsonText(item, "UPD_USER"),
+                UpdDate = JsonText(item, "UPD_DATE"),
+                UpdTime = JsonText(item, "UPD_TIME"),
+                PartName = JsonText(item, "PART_NAME"),
+                CustName = JsonText(item, "CUST_NAME"),
+                ProdType = JsonText(item, "PROD_TYPE")
+            };
         }
 
         /// <summary>新增一笔 SIM621（登记测试记录）；返回影响行数，序号从桥接带回</summary>
@@ -508,6 +542,24 @@ namespace ORT一键报告.Services.Mes
                 ["prodType"] = request.ProdType
             };
             return _client.OrtInsert(row, out seqNo);
+        }
+
+        /// <summary>
+        /// 主窗口「修改」：内控 / 外控 / 处置 / 数量 / 开始日期 / 周期 / 测试人员（按 ROWID 定位）。
+        /// </summary>
+        public int UpdateElabRecord(string rowId, string internalSr, string barCode, string updUser,
+            string dispose, string qty, string startDate, string dateCode, string testUser)
+        {
+            RequireLogin();
+            return _client.ElabUpdate(rowId, internalSr, barCode, updUser, dispose, qty,
+                startDate, dateCode, testUser);
+        }
+
+        /// <summary>主窗口「删除」：按 ROWID 删除整笔 SIM621。</summary>
+        public int DeleteElabRecord(string rowId)
+        {
+            RequireLogin();
+            return _client.ElabDelete(rowId);
         }
 
         /// <summary>按 ROWID 更新报告列（报告名/版本/路径/上传人/完成日期/测试结果）</summary>

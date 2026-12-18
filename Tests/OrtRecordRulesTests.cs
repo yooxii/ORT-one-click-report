@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using ORT一键报告.Models;
+using System;
 
 namespace ORT一键报告.Tests
 {
@@ -117,6 +118,20 @@ namespace ORT一键报告.Tests
             Assert.That(OrtRecordRules.MonthOf("20260301"), Is.EqualTo("202603"));
             Assert.That(OrtRecordRules.MonthOf("2026/3/1"), Is.EqualTo("202603"));
             Assert.That(OrtRecordRules.MonthOf("2026-12-31"), Is.EqualTo("202612"));
+        }
+
+        [Test]
+        public void 周期_按ISO周取YYWW()
+        {
+            Assert.That(OrtRecordRules.WeekCodeOf(new DateTime(2026, 11, 17)), Is.EqualTo("2647"));
+            Assert.That(OrtRecordRules.WeekCodeOf(new DateTime(2026, 12, 18)), Is.EqualTo("2651"));
+        }
+
+        [Test]
+        public void 周期_跨年周取星期四所在年份()
+        {
+            Assert.That(OrtRecordRules.WeekCodeOf(new DateTime(2024, 12, 30)), Is.EqualTo("2501"));
+            Assert.That(OrtRecordRules.WeekCodeOf(new DateTime(2027, 1, 1)), Is.EqualTo("2653"));
         }
 
         [Test]

@@ -89,7 +89,7 @@ namespace ORT一键报告.Services
                 PartVer = requisition?.Rev ?? "",
                 UpdUser = _permission.CurrentUser ?? ""
             };
-            request.DateCode = request.StartDate.Length >= 8 ? request.StartDate.Substring(0, 6) : "";
+            request.DateCode = start.HasValue ? OrtRecordRules.WeekCodeOf(start.Value) : "";
             return request;
         }
 

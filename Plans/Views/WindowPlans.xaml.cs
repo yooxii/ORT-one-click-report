@@ -1537,6 +1537,19 @@ namespace ORT一键报告.Plans.Views
             _ = window.ShowDialog();
         }
 
+        /// <summary>工具菜单「ORT e-Lab 主畫面…」：仿 C_SIM529 的 SIM621 记录管理主窗口。</summary>
+        private void Menu_OrtElab_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_permission.Can("plan.view"))
+            {
+                _ = MessageBoxEx.Show(this, LanguageService.Get("Msg_OrtSettingsNeedRole"),
+                    LanguageService.Get("Cap_NoPermission"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            Services.Mes.MesService mes = App.ServiceProvider.GetRequiredService<Services.Mes.MesService>();
+            WindowOrtElab.ShowSingle(this, mes);
+        }
+
         private void Menu_ReturnRtCheck_Click(object sender, RoutedEventArgs e)
         {
             DatabaseService db = App.ServiceProvider.GetRequiredService<DatabaseService>();

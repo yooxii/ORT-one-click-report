@@ -119,11 +119,15 @@ namespace ORT一键报告.Models
         /// <summary>Oracle ROWID 文本（更新用）</summary>
         public string RowId { get; set; } = string.Empty;
 
+        public string SeqNo { get; set; } = string.Empty;
         public string PalletNo { get; set; } = string.Empty;
+        public string FacCode { get; set; } = string.Empty;
+        public string DivisionCode { get; set; } = string.Empty;
         public string PartNo { get; set; } = string.Empty;
         public string MoNo { get; set; } = string.Empty;
         public string BarCode { get; set; } = string.Empty;
         public string InternalSr { get; set; } = string.Empty;
+        public string PartVer { get; set; } = string.Empty;
         public string Product { get; set; } = string.Empty;
         public string TestType { get; set; } = string.Empty;
         public string TestProject { get; set; } = string.Empty;
@@ -139,6 +143,9 @@ namespace ORT一键报告.Models
         public string UploadUser { get; set; } = string.Empty;
         public string EndDate { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
+        public string UpdUser { get; set; } = string.Empty;
+        public string UpdDate { get; set; } = string.Empty;
+        public string UpdTime { get; set; } = string.Empty;
         public string PartName { get; set; } = string.Empty;
         public string CustName { get; set; } = string.Empty;
         public string ProdType { get; set; } = string.Empty;
@@ -265,6 +272,19 @@ namespace ORT一键报告.Models
         {
             string text = NormalizeDateText(yyyyMMdd);
             return text.Length >= 6 ? text.Substring(0, 6) : string.Empty;
+        }
+
+        /// <summary>
+        /// 日期 → 周期（C_SIM529 的 DATE_CODE，形如 2647 = 2026 年第 47 周）。
+        /// 按 ISO 周算：取该周星期四所在的年份与周次，跨年那一周不会算错。
+        /// </summary>
+        public static string WeekCodeOf(DateTime date)
+        {
+            DateTime day = date.Date;
+            int isoDay = day.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)day.DayOfWeek;
+            DateTime thursday = day.AddDays(4 - isoDay);
+            int week = (thursday.DayOfYear - 1) / 7 + 1;
+            return (thursday.Year % 100).ToString("00") + week.ToString("00");
         }
 
         /// <summary>

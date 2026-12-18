@@ -49,7 +49,8 @@ namespace MesBridge
         /// 周期周别（GET_WEEKS1）不在这里算：主程序自己按日期算，week 留空。
         /// 每一路都能查就查、查不到就跳过；只有 SIM621 之外的可选表才允许「留空 + warning」。
         /// </summary>
-        internal Dictionary<string, object> Lookup(string barcode, string partNo, string empNo)
+        internal Dictionary<string, object> Lookup(string barcode, string partNo, string empNo,
+            string internalSrInput = "")
         {
             List<string> warnings = new List<string>();
             string palletNo = "";
@@ -105,6 +106,12 @@ namespace MesBridge
                 {
                     Warn(warnings, "SIM94 查询失败：" + OraText(ex));
                 }
+            }
+
+            // 旧程式也能直接按内控条码带出：没扫外控（或外控查不到内控）时用手填的内控。
+            if (internalSr.Length == 0 && !string.IsNullOrWhiteSpace(internalSrInput))
+            {
+                internalSr = internalSrInput.Trim();
             }
 
             // 2. 栈板 → 版本（SIM92）
@@ -284,6 +291,46 @@ namespace MesBridge
             }
         }
 
+        /// <summary>
+        /// 主窗口（TMASTERFM）的查询：機種名 / 工令 / 測試項目 / 測試人員 / 外控 / 內控 / 開始日期。
+        /// 全部是 `NVL(列,' ') LIKE %值%`；日期是 yyyyMMdd 字符串区间。
+        /// `uploadedOnly` 对应旧程式 `file_path is not null` 的过滤，可按需要开关。
+        /// </summary>
+        internal List<Dictionary<string, object>> QueryElab(string partNo, string moNo, string testProject,
+            string testUser, string barCode, string internalSr, string dateFrom, string dateTo,
+            bool uploadedOnly, int limit)
+        {
+            string table = _owner.ResolveTable("SIM621");
+            string uploadedClause = uploadedOnly ? " AND a.FILE_PATH IS NOT NULL" : "";
+            string sql = @"SELECT * FROM (
+                SELECT a.*, a.ROWID AS ROWID_STR FROM " + table + @" a
+                 WHERE NVL(a.PART_NO,' ')      LIKE :part_no
+                   AND NVL(a.MO_NO,' ')        LIKE :mo_no
+                   AND NVL(a.TEST_PROJECT,' ') LIKE :test_project
+                   AND NVL(a.TEST_USER,' ')    LIKE :test_user
+                   AND NVL(a.BAR_CODE,' ')     LIKE :bar_code
+                   AND NVL(a.INTERNAL_SR,' ')  LIKE :internal_sr
+                   AND a.START_DATE BETWEEN :d1 AND :d2" + uploadedClause + @"
+                 ORDER BY a.START_DATE DESC, a.PALLET_NO) WHERE ROWNUM <= :lim";
+            using (OracleCommand cmd = _owner.Connection.CreateCommand())
+            {
+                cmd.CommandText = sql;
+                _owner.SetLastSql(sql);
+                cmd.Parameters.Add("part_no", OracleType.VarChar).Value = Like(partNo);
+                cmd.Parameters.Add("mo_no", OracleType.VarChar).Value = Like(moNo);
+                cmd.Parameters.Add("test_project", OracleType.VarChar).Value = Like(testProject);
+                cmd.Parameters.Add("test_user", OracleType.VarChar).Value = Like(testUser);
+                cmd.Parameters.Add("bar_code", OracleType.VarChar).Value = Like(barCode);
+                cmd.Parameters.Add("internal_sr", OracleType.VarChar).Value = Like(internalSr);
+                cmd.Parameters.Add("d1", OracleType.VarChar).Value =
+                    string.IsNullOrWhiteSpace(dateFrom) ? "00000000" : dateFrom.Trim();
+                cmd.Parameters.Add("d2", OracleType.VarChar).Value =
+                    string.IsNullOrWhiteSpace(dateTo) ? "99999999" : dateTo.Trim();
+                cmd.Parameters.Add("lim", OracleType.Int32).Value = Clamp(limit);
+                return Read(cmd);
+            }
+        }
+
         /* ################################  SIM621 新增  ################################ */
 
         /// <summary>
@@ -385,6 +432,75 @@ namespace MesBridge
                     ["seqNo"] = seqNo,
                     ["affected"] = affected,
                 };
+            }
+        }
+
+        /// <summary>
+        /// 主窗口「修改」的写库语句（还原自 C_SIM529 的 UpdateSQL.ModifySQL）：
+        /// 只改内控 / 外控 / 处置 / 数量 / 开始日期 / 周期 / 测试人员，其余列保持原值。
+        /// 更新时间戳与更新人由库端/个人工号写入。
+        /// </summary>
+        internal int UpdateElab(string rowId, string internalSr, string barCode, string updUser,
+            string dispose, string qty, string startDate, string dateCode, string testUser)
+        {
+            if (string.IsNullOrWhiteSpace(rowId))
+            {
+                throw new BridgeException("badarg", "缺少 ROWID，无法定位这笔记录");
+            }
+            string table = _owner.ResolveTable("SIM621");
+            const string sqlTemplate = @"UPDATE {0}
+                   SET INTERNAL_SR=:internal_sr,
+                       BAR_CODE=:bar_code,
+                       UPD_USER=:upd_user,
+                       UPD_DATE=TO_CHAR(SYSDATE,'YYYYMMDD'),
+                       UPD_TIME=TO_CHAR(SYSDATE,'HH24:MI:SS'),
+                       DISPOSE=:dispose,
+                       QTY=:qty,
+                       START_DATE=:start_date,
+                       DATE_CODE=:date_code,
+                       TEST_USER=:test_user
+                 WHERE ROWID = CHARTOROWID(:rid)";
+            using (OracleCommand cmd = _owner.Connection.CreateCommand())
+            {
+                cmd.CommandText = string.Format(sqlTemplate, table);
+                _owner.SetLastSql(cmd.CommandText);
+                cmd.Parameters.Add("internal_sr", OracleType.VarChar).Value = Nullable(internalSr, 30);
+                cmd.Parameters.Add("bar_code", OracleType.VarChar).Value = Nullable(barCode, 40);
+                cmd.Parameters.Add("upd_user", OracleType.VarChar).Value = Nullable(updUser, 20);
+                cmd.Parameters.Add("dispose", OracleType.VarChar).Value = Nullable(dispose, 20);
+                cmd.Parameters.Add("qty", OracleType.VarChar).Value = Nullable(qty, 20);
+                cmd.Parameters.Add("start_date", OracleType.VarChar).Value = Nullable(startDate, 8);
+                cmd.Parameters.Add("date_code", OracleType.VarChar).Value = Nullable(dateCode, 8);
+                cmd.Parameters.Add("test_user", OracleType.VarChar).Value = Nullable(testUser, 20);
+                cmd.Parameters.Add("rid", OracleType.VarChar).Value = rowId.Trim();
+                int affected = cmd.ExecuteNonQuery();
+                if (affected <= 0)
+                {
+                    throw new BridgeException("notfound", "没有找到对应记录（ROWID 可能已变化，请重新查询）");
+                }
+                return affected;
+            }
+        }
+
+        /// <summary>主窗口「删除」：按 ROWID 删除整笔 SIM621（还原自 UpdateSQL.DeleteSQL）。</summary>
+        internal int DeleteElab(string rowId)
+        {
+            if (string.IsNullOrWhiteSpace(rowId))
+            {
+                throw new BridgeException("badarg", "缺少 ROWID，无法定位这笔记录");
+            }
+            string table = _owner.ResolveTable("SIM621");
+            using (OracleCommand cmd = _owner.Connection.CreateCommand())
+            {
+                cmd.CommandText = "DELETE FROM " + table + " WHERE ROWID = CHARTOROWID(:rid)";
+                _owner.SetLastSql(cmd.CommandText);
+                cmd.Parameters.Add("rid", OracleType.VarChar).Value = rowId.Trim();
+                int affected = cmd.ExecuteNonQuery();
+                if (affected <= 0)
+                {
+                    throw new BridgeException("notfound", "没有找到对应记录（ROWID 可能已变化，请重新查询）");
+                }
+                return affected;
             }
         }
 

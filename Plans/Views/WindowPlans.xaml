@@ -122,6 +122,8 @@
                           ToolTip="{lex:Loc OrtCheck_MenuToolTip}"/>
                 <MenuItem Header="{lex:Loc OrtUpload_Menu}" Click="Menu_OrtUpload_Click"
                           ToolTip="{lex:Loc OrtUpload_MenuToolTip}"/>
+                <MenuItem Header="ORT e-Lab 主畫面…" Click="Menu_OrtElab_Click"
+                          ToolTip="仿 C_SIM529 主界面：查詢、新增、修改、刪除 SIM621 測試記錄"/>
                 <Separator/>
                 <MenuItem Header="{lex:Loc Plans_ReturnTransfer}" Click="Btn_ReturnLine_Click"/>
                 <Separator/>

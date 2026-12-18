@@ -321,7 +321,8 @@ namespace MesBridge
                     Dictionary<string, object> payload = new OrtRepository(repo).Lookup(
                         BridgeProtocol.Str(request, "barcode"),
                         BridgeProtocol.Str(request, "partNo"),
-                        BridgeProtocol.Str(request, "empNo"));
+                        BridgeProtocol.Str(request, "empNo"),
+                        BridgeProtocol.Str(request, "internalSr"));
                     Write(new Dictionary<string, object> { ["ok"] = true, ["row"] = payload });
                     return;
                 }
@@ -338,6 +339,21 @@ namespace MesBridge
                     return;
                 }
 
+                case "elabquery":
+                {
+                    RequireLogin(repo);
+                    List<Dictionary<string, object>> rows = new OrtRepository(repo).QueryElab(
+                        BridgeProtocol.Str(request, "partNo"), BridgeProtocol.Str(request, "moNo"),
+                        BridgeProtocol.Str(request, "testProject"), BridgeProtocol.Str(request, "testUser"),
+                        BridgeProtocol.Str(request, "barCode"), BridgeProtocol.Str(request, "internalSr"),
+                        BridgeProtocol.Str(request, "dateFrom"), BridgeProtocol.Str(request, "dateTo"),
+                        string.Equals(BridgeProtocol.Str(request, "uploadedOnly"), "true",
+                            StringComparison.OrdinalIgnoreCase),
+                        BridgeProtocol.Int(request, "limit", 1000));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["rows"] = rows, ["count"] = rows.Count });
+                    return;
+                }
+
                 case "ortinsert":
                 {
                     RequireLogin(repo);
@@ -345,6 +361,28 @@ namespace MesBridge
                     Dictionary<string, object> result = new OrtRepository(repo).Insert(row);
                     result["ok"] = true;
                     Write(result);
+                    return;
+                }
+
+                case "elabupdate":
+                {
+                    RequireLogin(repo);
+                    int affected = new OrtRepository(repo).UpdateElab(
+                        BridgeProtocol.Str(request, "rowId"), BridgeProtocol.Str(request, "internalSr"),
+                        BridgeProtocol.Str(request, "barCode"), BridgeProtocol.Str(request, "updUser"),
+                        BridgeProtocol.Str(request, "dispose"), BridgeProtocol.Str(request, "qty"),
+                        BridgeProtocol.Str(request, "startDate"), BridgeProtocol.Str(request, "dateCode"),
+                        BridgeProtocol.Str(request, "testUser"));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["affected"] = affected });
+                    return;
+                }
+
+                case "elabdelete":
+                {
+                    RequireLogin(repo);
+                    int affected = new OrtRepository(repo).DeleteElab(
+                        BridgeProtocol.Str(request, "rowId"));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["affected"] = affected });
                     return;
                 }
 

@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.17.0</ApplicationVersion>
+    <ApplicationVersion>0.6.18.0</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -294,6 +294,9 @@
     </Compile>
     <Compile Include="Plans\Views\WindowOrtReportCheck.xaml.cs">
       <DependentUpon>WindowOrtReportCheck.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\WindowOrtElab.xaml.cs">
+      <DependentUpon>WindowOrtElab.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowOrtUpload.xaml.cs">
       <DependentUpon>WindowOrtUpload.xaml</DependentUpon>
@@ -624,6 +627,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Plans\Views\WindowOrtReportCheck.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Plans\Views\WindowOrtElab.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

@@ -460,7 +460,8 @@ namespace ORT一键报告.Services.Mes
         /// 客户别 / 产品别 / 工号姓名 / 序号 / 是否 ORT 计划内。
         /// 返回响应里的 row；可选表取不到时 row["warnings"] 里会有提示（不影响其它字段）。
         /// </summary>
-        public JObject OrtLookup(string barcode, string partNo, string empNo, int timeoutMs = 30000)
+        public JObject OrtLookup(string barcode, string partNo, string empNo, string internalSr = null,
+            int timeoutMs = 30000)
         {
             JObject reply = Send(new JObject
             {
@@ -468,6 +469,7 @@ namespace ORT一键报告.Services.Mes
                 ["barcode"] = barcode ?? "",
                 ["partNo"] = partNo ?? "",
                 ["empNo"] = empNo ?? "",
+                ["internalSr"] = internalSr ?? "",
             }, timeoutMs);
             return reply["row"] as JObject ?? new JObject();
         }
@@ -485,6 +487,28 @@ namespace ORT一键报告.Services.Mes
                 ["testUser"] = testUser ?? "",
                 ["dateFrom"] = dateFrom ?? "",
                 ["dateTo"] = dateTo ?? "",
+                ["limit"] = limit,
+            }, timeoutMs);
+            return reply["rows"] as JArray ?? [];
+        }
+
+        /// <summary>主窗口（TMASTERFM）的多条件查询：机种/工令/项目/人员/外控/内控/日期，可只看已上传</summary>
+        public JArray ElabQuery(string partNo, string moNo, string testProject, string testUser,
+            string barCode, string internalSr, string dateFrom, string dateTo, bool uploadedOnly,
+            int limit = 1000, int timeoutMs = 30000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "elabquery",
+                ["partNo"] = partNo ?? "",
+                ["moNo"] = moNo ?? "",
+                ["testProject"] = testProject ?? "",
+                ["testUser"] = testUser ?? "",
+                ["barCode"] = barCode ?? "",
+                ["internalSr"] = internalSr ?? "",
+                ["dateFrom"] = dateFrom ?? "",
+                ["dateTo"] = dateTo ?? "",
+                ["uploadedOnly"] = uploadedOnly,
                 ["limit"] = limit,
             }, timeoutMs);
             return reply["rows"] as JArray ?? [];
@@ -515,6 +539,38 @@ namespace ORT一键报告.Services.Mes
                 ["uploadUser"] = uploadUser ?? "",
                 ["endDate"] = endDate ?? "",
                 ["result"] = result ?? "",
+            }, timeoutMs);
+            return reply.Value<int?>("affected") ?? 0;
+        }
+
+        /// <summary>主窗口修改：内控/外控/处置/数量/开始日期/周期/测试人员，按 ROWID 定位</summary>
+        public int ElabUpdate(string rowId, string internalSr, string barCode, string updUser,
+            string dispose, string qty, string startDate, string dateCode, string testUser,
+            int timeoutMs = 30000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "elabupdate",
+                ["rowId"] = rowId ?? "",
+                ["internalSr"] = internalSr ?? "",
+                ["barCode"] = barCode ?? "",
+                ["updUser"] = updUser ?? "",
+                ["dispose"] = dispose ?? "",
+                ["qty"] = qty ?? "",
+                ["startDate"] = startDate ?? "",
+                ["dateCode"] = dateCode ?? "",
+                ["testUser"] = testUser ?? "",
+            }, timeoutMs);
+            return reply.Value<int?>("affected") ?? 0;
+        }
+
+        /// <summary>主窗口删除：按 ROWID 删除一笔 SIM621</summary>
+        public int ElabDelete(string rowId, int timeoutMs = 30000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "elabdelete",
+                ["rowId"] = rowId ?? "",
             }, timeoutMs);
             return reply.Value<int?>("affected") ?? 0;
         }
