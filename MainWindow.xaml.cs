@@ -663,7 +663,6 @@ namespace ORT一键报告
             string verText = ver == null ? "-" : ver.Build > 0 ? ver.ToString(3) : ver.ToString(2);
             txt_version.Text = string.Format(LanguageService.Get("Main_VersionFormat"), verText);
             btn_report.IsEnabled = _permission.Can("report.use");
-            btn_ortelab.IsEnabled = _permission.Can("plan.view");
             btn_admin.IsEnabled = _permission.Can("admin.manage");
             btn_review.IsEnabled = _permission.Can("review.view");
             btn_review.Content = _permission.Can("review.view")
@@ -890,21 +889,6 @@ namespace ORT一键报告
         }
 
         private void Button_YiJianBaoGao_Click(object sender, RoutedEventArgs e) => OpenReport();
-
-        /// <summary>
-        /// 打开仿 C_SIM529 的 ORT e-Lab 管理系統主窗口（非模态，已打开则聚焦）。
-        /// </summary>
-        private void Button_OrtElab_Click(object sender, RoutedEventArgs e)
-        {
-            if (!_permission.Can("plan.view"))
-            {
-                _ = MessageBoxEx.Show(this, LanguageService.Get("Msg_OrtSettingsNeedRole"),
-                    LanguageService.Get("Cap_NoPermission"), MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            // ORT e-Lab 已收进 SAP和BAP 程式統一介面（SAP 環境分組），直接聚焦並選中它
-            WindowSpPrograms.ShowSingle(this, Models.SpProgramCatalog.OrtElabId);
-        }
 
         /// <summary>
         /// 打开「SP程序集」：把公司 MES 的常用旧程式（回线工令登记、OQC 测试记录查询等）

@@ -48,8 +48,6 @@
                         Width="260" Margin="0,10,48,10">
                 <Button x:Name="btn_report" Content="{lex:Loc MainWindow_Button_Report}" Style="{StaticResource PrimaryButton}" FontSize="26" FontWeight="Bold" Click="Button_YiJianBaoGao_Click"
                         Margin="0,0,0,14" ToolTip="{lex:Loc MainWindow_ToolTip_Report}"/>
-                <Button x:Name="btn_ortelab" Content="ORT e-Lab" Style="{StaticResource PrimaryButton}" FontSize="26" FontWeight="Bold" Click="Button_OrtElab_Click"
-                        Margin="0,0,0,14" ToolTip="ORT e-Lab 管理系統（查詢、新增、修改、刪除 SIM621 測試記錄）"/>
                 <Button x:Name="btn_sp" Content="{lex:Loc MainWindow_Button_SpPrograms}" Style="{StaticResource PrimaryButton}" FontSize="26" FontWeight="Bold" Click="Button_SpPrograms_Click"
                         Margin="0,0,0,14" ToolTip="{lex:Loc MainWindow_ToolTip_SpPrograms}"/>
                 <Button x:Name="btn_plans" Content="{lex:Loc MainWindow_Button_Plans}" Style="{StaticResource PrimaryButton}" FontSize="26" FontWeight="Bold" Click="Button_Plans_Click"
