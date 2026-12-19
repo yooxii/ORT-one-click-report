@@ -123,6 +123,12 @@ namespace ORT一键报告.Models
         /// <summary>登记测试记录时默认的事业部代码（原程式下拉是 H/P/E）</summary>
         public string OrtDivisionCode { get; set; } = "H";
 
+        /// <summary>
+        /// 小工令 / 機種 / 月排程查詢用的事業部代碼（原 C_IVI540_BL 的 DIV 參數，對應 IVM540/IVM05 的 DIVISION_CODE）。
+        /// 默认 H；厂区不同可在 MES 连接设置里改。
+        /// </summary>
+        public string ProductionDivisionCode { get; set; } = "H";
+
         /// <summary>登记测试记录时默认的测试类别（原程式下拉第一项是 Reliability）</summary>
         public string OrtTestType { get; set; } = "Reliability";
 

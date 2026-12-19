@@ -1,0 +1,213 @@
+<UserControl x:Class="ORT一键报告.Plans.Views.OrtElabPage"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
+<Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!--顶部菜单栏 + 时钟（仿 C_SIM529 主窗体）-->
+        <DockPanel Grid.Row="0" LastChildFill="False">
+            <Menu DockPanel.Dock="Left" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}">
+                <MenuItem Header="新增(V)" Click="Menu_Add_Click"/>
+                <MenuItem Header="修改(W)" Click="Menu_Modify_Click"/>
+                <MenuItem Header="刪除(X)" Click="Menu_Delete_Click"/>
+                <MenuItem Header="下載(Y)" Click="Menu_Download_Click"/>
+                <MenuItem Header="Test Report" Click="Menu_TestReport_Click"/>
+                <MenuItem Header="Report Query Download" Click="Menu_ReportQueryDownload_Click"/>
+                <MenuItem x:Name="mi_exit" Header="結束(Z)" Click="Menu_Close_Click"/>
+            </Menu>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
+                <TextBlock x:Name="txt_clockDate" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0"/>
+                <TextBlock x:Name="txt_clockTime" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+        </DockPanel>
+
+        <!--查询条件：機種名 / 工令 / 測試項目 / 測試人員 / 外控條碼 / 內控條碼 / 日期-->
+        <Border Grid.Row="1" Margin="0,6,0,6" Padding="8"
+                Background="{DynamicResource MenuBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="1.2*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="1.1*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="1.15*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="1.1*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Content="機種名" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_qPartNo" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Column="2" Content="工令" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_qMoNo" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Column="4" Content="測試項目" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_qTestProject" Grid.Column="5" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Column="6" Content="測試人員" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_qTestUser" Grid.Column="7" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Button x:Name="btn_query" Grid.Column="8" Grid.RowSpan="2" Content="查詢" Width="86"
+                        Margin="10,3,0,3" VerticalAlignment="Stretch" Click="Btn_Query_Click"/>
+
+                <Label Grid.Row="1" Content="外控條碼" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_qBarCode" Grid.Row="1" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Row="1" Grid.Column="2" Content="內控條碼" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_qInternalSr" Grid.Row="1" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Row="1" Grid.Column="4" Content="日期" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <StackPanel Grid.Row="1" Grid.Column="5" Orientation="Horizontal" Margin="4,3">
+                    <DatePicker x:Name="dp_from" Width="105" VerticalContentAlignment="Center"/>
+                    <TextBlock Text="~" VerticalAlignment="Center" Margin="4,0"/>
+                    <DatePicker x:Name="dp_to" Width="105" VerticalContentAlignment="Center"/>
+                </StackPanel>
+                <CheckBox x:Name="chk_uploadedOnly" Grid.Row="1" Grid.Column="6" Grid.ColumnSpan="2"
+                          Content="只列已上傳報告" VerticalAlignment="Center" Margin="8,3,0,3"/>
+            </Grid>
+        </Border>
+
+        <!--主档编辑区（仿老窗体：查到时只读，新增/修改时才开放）-->
+        <Border Grid.Row="2" Padding="8"
+                Background="{DynamicResource MenuBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Content="產品階段" VerticalContentAlignment="Center"/>
+                <ComboBox x:Name="cb_Product" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Column="2" Content="測試類別" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <ComboBox x:Name="cb_TestType" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Column="4" Content="測試項目" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <ComboBox x:Name="cb_TestProject" Grid.Column="5" Margin="4,3" VerticalContentAlignment="Center" IsEditable="True"/>
+                <Label Grid.Column="6" Content="外控條碼" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_BarCode" Grid.Column="7" Margin="4,3" VerticalContentAlignment="Center"
+                         LostFocus="Txt_BarCode_LostFocus"/>
+
+                <Label Grid.Row="1" Content="內控條碼" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_InternalSr" Grid.Row="1" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"
+                         LostFocus="Txt_InternalSr_LostFocus"/>
+                <Label Grid.Row="1" Grid.Column="2" Content="機種" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_PartNo" Grid.Row="1" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center"
+                         LostFocus="Txt_PartNo_LostFocus"/>
+                <Label Grid.Row="1" Grid.Column="4" Content="工令" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_MoNo" Grid.Row="1" Grid.Column="5" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Row="1" Grid.Column="6" Content="版本" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_PartVer" Grid.Row="1" Grid.Column="7" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Row="2" Content="品名規格" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_PartName" Grid.Row="2" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Row="2" Grid.Column="2" Content="事業部" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <ComboBox x:Name="cb_Division" Grid.Row="2" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Row="2" Grid.Column="4" Content="客戶別" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_CustName" Grid.Row="2" Grid.Column="5" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Row="2" Grid.Column="6" Content="產品別" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_ProdType" Grid.Row="2" Grid.Column="7" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Row="3" Content="處置" VerticalContentAlignment="Center"/>
+                <ComboBox x:Name="cb_Dispose" Grid.Row="3" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Row="3" Grid.Column="2" Content="開始時間" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_StartDate" Grid.Row="3" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center"
+                         ToolTip="yyyyMMdd" LostFocus="Txt_StartDate_LostFocus"/>
+                <Label Grid.Row="3" Grid.Column="4" Content="測試周期" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_DateCode" Grid.Row="3" Grid.Column="5" Margin="4,3" VerticalContentAlignment="Center"
+                         ToolTip="YYWW，例如 2647"/>
+                <Label Grid.Row="3" Grid.Column="6" Content="測試人員" Margin="8,0,0,0" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_TestUser" Grid.Row="3" Grid.Column="7" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                <Label Grid.Row="4" Content="數量" VerticalContentAlignment="Center"/>
+                <TextBox x:Name="txt_Qty" Grid.Row="4" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+                <StackPanel Grid.Row="4" Grid.Column="2" Grid.ColumnSpan="6" Orientation="Horizontal"
+                            HorizontalAlignment="Center" Margin="8,8,0,0">
+                    <Button x:Name="btn_Confirm" Content="確認" Width="92" Padding="0,4" Margin="0,0,10,0"
+                            IsEnabled="False" Click="Btn_Confirm_Click"/>
+                    <Button x:Name="btn_CancelEdit" Content="放棄" Width="92" Padding="0,4"
+                            IsEnabled="False" Click="Btn_CancelEdit_Click"/>
+                    <TextBlock x:Name="txt_editMode" Margin="16,0,0,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!--查询结果（列与原程式 TMASTERFM 的 DFM 对齐，横向滚动看全部）-->
+        <DataGrid x:Name="grid_records" Grid.Row="3" Margin="0,6,0,0"
+                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  SelectionMode="Single" SelectionUnit="FullRow"
+                  SelectionChanged="Grid_Records_SelectionChanged"
+                  MouseDoubleClick="Grid_Records_MouseDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="產品階段" Binding="{Binding Product}" Width="76"/>
+                <DataGridTextColumn Header="測試類別" Binding="{Binding TestType}" Width="92"/>
+                <DataGridTextColumn Header="測試項目" Binding="{Binding TestProject}" Width="190"/>
+                <DataGridTextColumn Header="外控" Binding="{Binding BarCode}" Width="150"/>
+                <DataGridTextColumn Header="內控" Binding="{Binding InternalSr}" Width="145"/>
+                <DataGridTextColumn Header="機種" Binding="{Binding PartNo}" Width="125"/>
+                <DataGridTextColumn Header="工令" Binding="{Binding MoNo}" Width="150"/>
+                <DataGridTextColumn Header="版本" Binding="{Binding PartVer}" Width="62"/>
+                <DataGridTextColumn Header="品名規格" Binding="{Binding PartName}" Width="190"/>
+                <DataGridTextColumn Header="客戶別" Binding="{Binding CustName}" Width="92"/>
+                <DataGridTextColumn Header="產品別" Binding="{Binding ProdType}" Width="82"/>
+                <DataGridTextColumn Header="處置" Binding="{Binding Dispose}" Width="72"/>
+                <DataGridTextColumn Header="開始時間" Binding="{Binding StartDate}" Width="88"/>
+                <DataGridTextColumn Header="周期" Binding="{Binding DateCode}" Width="62"/>
+                <DataGridTextColumn Header="測試人員" Binding="{Binding TestUser}" Width="92"/>
+                <DataGridTextColumn Header="數量" Binding="{Binding Qty}" Width="56"/>
+                <DataGridTextColumn Header="單據狀態" Binding="{Binding Status}" Width="78"/>
+                <DataGridTextColumn Header="報告名稱" Binding="{Binding FileName}" Width="200"/>
+                <DataGridTextColumn Header="報告版本" Binding="{Binding FileVer}" Width="72"/>
+                <DataGridTextColumn Header="文件上傳" Binding="{Binding FilePath}" Width="270"/>
+                <DataGridTextColumn Header="上傳人員" Binding="{Binding UploadUser}" Width="92"/>
+                <DataGridTextColumn Header="完成日期" Binding="{Binding EndDate}" Width="88"/>
+                <DataGridTextColumn Header="棧板" Binding="{Binding PalletNo}" Width="120"/>
+                <DataGridTextColumn Header="序號" Binding="{Binding SeqNo}" Width="55"/>
+                <DataGridTextColumn Header="更新人員" Binding="{Binding UpdUser}" Width="92"/>
+                <DataGridTextColumn Header="更新日期" Binding="{Binding UpdDate}" Width="88"/>
+                <DataGridTextColumn Header="更新時間" Binding="{Binding UpdTime}" Width="82"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!--状态栏：提示 / 个人工号-->
+        <Border Grid.Row="4" Margin="0,6,0,0" Padding="4,3"
+                Background="{DynamicResource MenuBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="txt_status" Text="提示" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                <TextBlock x:Name="txt_user" Grid.Column="1" VerticalAlignment="Center" Margin="12,0,4,0"
+                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

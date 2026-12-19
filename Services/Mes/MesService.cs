@@ -644,6 +644,68 @@ namespace ORT一键报告.Services.Mes
             return RunOnSource(MesSettings.ScheduleDomain, () => ToTable(_client.QuerySchedule(dateFrom, dateTo, pcb, limit)));
         }
 
+        /// <summary>小工令 / 月排程 / 機種 / 工令狀況查詢用的事業部代碼（原 C_IVI540_BL 的 DIV 參數，預設 H）</summary>
+        public static string ProductionDivision()
+        {
+            try
+            {
+                string value = ReadSettings()?.ProductionDivisionCode;
+                return string.IsNullOrWhiteSpace(value) ? "H" : value.Trim();
+            }
+            catch
+            {
+                return "H";
+            }
+        }
+
+        /// <summary>
+        /// 小工令生產計劃查詢（C_IVI540_BL / TForm1）：
+        /// mode = version（BY版本）/ latest（最新版本）/ backup（備份庫）。
+        /// 位置在 BMRP2（BAP），跑完切回原資料源；usedVersion 回傳實際查的版本。
+        /// </summary>
+        public System.Data.DataTable QueryIvm540Plan(string mode, string pcb, string dateFrom, string dateTo,
+            string version, string lineNo, string partNo, string moNo, bool changeLineOnly, out string usedVersion,
+            int limit = 3000)
+        {
+            RequireLogin();
+            string resolved = "";
+            System.Data.DataTable table = RunOnSource(MesSettings.ScheduleDomain, () =>
+            {
+                JObject reply = _client.QueryIvm540Plan(mode, pcb, dateFrom, dateTo, version, lineNo, partNo, moNo,
+                    changeLineOnly, ProductionDivision(), limit);
+                resolved = reply.Value<string>("version") ?? "";
+                return ToTable(reply["rows"] as JArray ?? new JArray());
+            });
+            usedVersion = resolved;
+            return table;
+        }
+
+        /// <summary>工令生產狀況查詢（TFRMQU_MO）；notStarted = 只查未投產工令</summary>
+        public System.Data.DataTable QueryIvm540Status(string moNo, string partNo, string endFrom, string endTo,
+            bool notStarted, int limit = 3000)
+        {
+            RequireLogin();
+            return RunOnSource(MesSettings.ScheduleDomain,
+                () => ToTable(_client.QueryIvm540Status(moNo, partNo, endFrom, endTo, notStarted, ProductionDivision(), limit)));
+        }
+
+        /// <summary>機種查詢（C_IVI540_BL / TForm3）</summary>
+        public System.Data.DataTable QueryIvm540Model(string partNo, string dateFrom, string dateTo, int limit = 3000)
+        {
+            RequireLogin();
+            return RunOnSource(MesSettings.ScheduleDomain,
+                () => ToTable(_client.QueryIvm540Model(partNo, dateFrom, dateTo, ProductionDivision(), limit)));
+        }
+
+        /// <summary>月排程表查詢（C_IVI540_BL / TForm4，唯讀）</summary>
+        public System.Data.DataTable QueryIvm540Schedule(string dateFrom, string dateTo, string lineNo, string partNo,
+            int limit = 3000)
+        {
+            RequireLogin();
+            return RunOnSource(MesSettings.ScheduleDomain,
+                () => ToTable(_client.QueryIvm540Schedule(dateFrom, dateTo, lineNo, partNo, ProductionDivision(), limit)));
+        }
+
         /// <summary>准备领用单（IVM530_MP）查询</summary>
         public System.Data.DataTable QueryPrepareIssue(string dateFrom, string dateTo, string user, string vchnoFrom,
             string vchnoTo, string partFrom, string partTo, int limit = 500)

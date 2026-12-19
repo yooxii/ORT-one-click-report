@@ -40,6 +40,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Data" />
     <Reference Include="System.Xaml" />
     <Reference Include="WindowsBase" />
     <Reference Include="PresentationCore" />
@@ -78,6 +79,7 @@
     <Compile Include="MesCredentialTests.cs" />
     <Compile Include="SnVerificationTests.cs" />
     <Compile Include="StartupManagerTests.cs" />
+    <Compile Include="SapBapCatalogTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ORT一键报告.csproj">

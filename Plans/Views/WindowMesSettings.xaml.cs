@@ -38,6 +38,7 @@ namespace ORT一键报告.Plans.Views
             txt_table.Text = settings.Table ?? "";
             txt_bridge.Text = settings.BridgePath ?? "";
             txt_scheduleSource.Text = settings.ScheduleDataSource ?? "";
+            txt_productionDivision.Text = settings.ProductionDivisionCode ?? "";
             LoadSharedStatus();
             txt_probe.Text = string.IsNullOrEmpty(_service.CurrentUser)
                 ? LanguageService.Get("Sim44_Settings_ProbeHint")
@@ -62,6 +63,7 @@ namespace ORT一键报告.Plans.Views
             string table = (txt_table.Text ?? "").Trim();
             string bridge = (txt_bridge.Text ?? "").Trim();
             string scheduleSource = (txt_scheduleSource.Text ?? "").Trim();
+            string productionDivision = (txt_productionDivision.Text ?? "").Trim();
             if (string.IsNullOrEmpty(dataSource))
             {
                 MessageBoxEx.Show(this, LanguageService.Get("Sim44_Settings_MsgDataSourceRequired"),
@@ -83,6 +85,7 @@ namespace ORT一键报告.Plans.Views
                     s.Table = table;
                     s.BridgePath = string.IsNullOrEmpty(bridge) ? null : bridge;
                     s.ScheduleDataSource = string.IsNullOrEmpty(scheduleSource) ? null : scheduleSource;
+                    s.ProductionDivisionCode = string.IsNullOrEmpty(productionDivision) ? "H" : productionDivision;
                 });
                 _logger.Info($"MES 连接设置已保存：数据源={dataSource}，表名={table}"
                              + (string.IsNullOrEmpty(bridge) ? "" : "，桥接=" + bridge));

@@ -4576,7 +4576,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>SAP &amp; BAP programs</value>
   </data>
   <data name="SpPrograms_Hint" xml:space="preserve">
-    <value>Select a row and click Open, or just double-click. Programs marked “To do” are not wired up yet.</value>
+    <value>Click a program in the tree on the left to open it here. Use the menu above to log in to SAP / BAP or change connection settings.</value>
   </data>
   <data name="SpPrograms_Col_Name" xml:space="preserve">
     <value>Program</value>
@@ -4624,10 +4624,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Query MES finished-goods stock natively (pallets in stock, overdue flag) by part and received date</value>
   </data>
   <data name="SpPrograms_MoWorkOrder_Name" xml:space="preserve">
-    <value>Work order lookup (monthly schedule source)</value>
+    <value>Production plan query (C_IVI540_BL)</value>
   </data>
   <data name="SpPrograms_MoWorkOrder_Desc" xml:space="preserve">
-    <value>Query the MES monthly schedule natively (IVM540) by date range / PCB; the pre-issue schedule comes from here</value>
+    <value>Mirrors C_IVI540_BL: filter by PCB/date/version/line/part/MO with BY version, backup DB and latest version modes; includes MO status, model query, monthly schedule and export.</value>
   </data>
   <data name="SpPrograms_PreIssue_Name" xml:space="preserve">
     <value>Prepare issue (pre-issue import source)</value>
@@ -5310,5 +5310,35 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   </data>
   <data name="Mes_Admin_ExeNotFound" xml:space="preserve">
     <value>Cannot find this application's executable, so the administrator settings cannot be opened.</value>
+  </data>
+  <data name="SpPrograms_Group_Sap" xml:space="preserve">
+    <value>SAP environment (BSFC)</value>
+  </data>
+  <data name="SpPrograms_Group_Bap" xml:space="preserve">
+    <value>BAP environment (BMRP2)</value>
+  </data>
+  <data name="SpPrograms_Group_SapDesc" xml:space="preserve">
+    <value>SAP programs on BSFC: SIM44 rework registration, OQC query, finished-goods stock, ORT e-Lab.</value>
+  </data>
+  <data name="SpPrograms_Group_BapDesc" xml:space="preserve">
+    <value>BAP programs on BMRP2: production plan (small MO) query and prepare-issue query.</value>
+  </data>
+  <data name="SpPrograms_TreeTitle" xml:space="preserve">
+    <value>Programs</value>
+  </data>
+  <data name="SpPrograms_PickHint" xml:space="preserve">
+    <value>Pick a program from the tree on the left to open it here.</value>
+  </data>
+  <data name="SpPrograms_OrtElab_Name" xml:space="preserve">
+    <value>ORT e-Lab system</value>
+  </data>
+  <data name="SpPrograms_OrtElab_Desc" xml:space="preserve">
+    <value>SIM621 records: query, add, modify, delete, open Test Report and download reports (mirrors C_SIM529).</value>
+  </data>
+  <data name="Mes_Settings_ProductionDivision" xml:space="preserve">
+    <value>Production division code</value>
+  </data>
+  <data name="Mes_Settings_ProductionDivisionHint" xml:space="preserve">
+    <value>DIVISION_CODE for production plan / model / monthly schedule queries (the old DIV parameter), default H</value>
   </data>
 </root>

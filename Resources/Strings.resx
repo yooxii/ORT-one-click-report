@@ -4578,7 +4578,7 @@
     <value>SAP和BAP程序</value>
   </data>
   <data name="SpPrograms_Hint" xml:space="preserve">
-    <value>选中一行点「打开」，或直接双击。状态为「待接入」的程式还没做进来。</value>
+    <value>點左側樹上的程式，右側直接打開它的介面；上方選單可登入 SAP / BAP 環境或開啟連線設定。</value>
   </data>
   <data name="SpPrograms_Col_Name" xml:space="preserve">
     <value>程式</value>
@@ -4626,10 +4626,10 @@
     <value>原生查询 MES 成品库存（在库栈板 + 逾期判定），按料号与入库日期过滤</value>
   </data>
   <data name="SpPrograms_MoWorkOrder_Name" xml:space="preserve">
-    <value>小工令查询（月排程来源）</value>
+    <value>小工令生產計劃查詢（C_IVI540_BL）</value>
   </data>
   <data name="SpPrograms_MoWorkOrder_Desc" xml:space="preserve">
-    <value>原生查询 MES 月排程（IVM540），按生产日期区间/PCB 过滤；预领的月排程来自这里</value>
+    <value>仿原小工令生產計劃查詢：制程/日期/版本/線別/機種/工令過濾，支援 BY版本、備份庫、最新版本；含工令生產狀況、機種查詢、月排程與下載</value>
   </data>
   <data name="SpPrograms_PreIssue_Name" xml:space="preserve">
     <value>准备领用（预领导入来源）</value>
@@ -5312,5 +5312,35 @@
   </data>
   <data name="Mes_Admin_ExeNotFound" xml:space="preserve">
     <value>找不到本程序的可执行文件，无法打开管理员配置。</value>
+  </data>
+  <data name="SpPrograms_Group_Sap" xml:space="preserve">
+    <value>SAP 環境（BSFC）</value>
+  </data>
+  <data name="SpPrograms_Group_Bap" xml:space="preserve">
+    <value>BAP 環境（BMRP2）</value>
+  </data>
+  <data name="SpPrograms_Group_SapDesc" xml:space="preserve">
+    <value>SAP 環境的程式（BSFC 庫）：回線工令登記、OQC 測試記錄查詢、成品庫存查詢、ORT e-Lab 管理系統。</value>
+  </data>
+  <data name="SpPrograms_Group_BapDesc" xml:space="preserve">
+    <value>BAP 環境的程式（BMRP2 庫）：小工令生產計劃查詢、準備領用單查詢。</value>
+  </data>
+  <data name="SpPrograms_TreeTitle" xml:space="preserve">
+    <value>程式選單</value>
+  </data>
+  <data name="SpPrograms_PickHint" xml:space="preserve">
+    <value>請從左側樹上點選一個程式，右側就會打開它的介面。</value>
+  </data>
+  <data name="SpPrograms_OrtElab_Name" xml:space="preserve">
+    <value>ORT e-Lab 管理系統</value>
+  </data>
+  <data name="SpPrograms_OrtElab_Desc" xml:space="preserve">
+    <value>仿 C_SIM529：查詢 SIM621，新增/修改/刪除測試記錄，開啟 Test Report 與下載報告</value>
+  </data>
+  <data name="Mes_Settings_ProductionDivision" xml:space="preserve">
+    <value>小工令事業部代碼</value>
+  </data>
+  <data name="Mes_Settings_ProductionDivisionHint" xml:space="preserve">
+    <value>小工令 / 機種 / 月排程查詢用的 DIVISION_CODE（原 C_IVI540_BL 的 DIV 參數），預設 H</value>
   </data>
 </root>

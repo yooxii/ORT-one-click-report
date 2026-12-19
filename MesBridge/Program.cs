@@ -301,6 +301,76 @@ namespace MesBridge
                     return;
                 }
 
+                // ---- 小工令生產計劃查詢：還原自 C_IVI540_BL（IVM540 / 備份庫 @BMRP2BK_DB），全部唯讀 ----
+                case "ivm540plan":
+                {
+                    RequireLogin(repo);
+                    ProductionRepository.Ivm540Result result = new ProductionRepository(repo).Ivm540Plan(
+                        BridgeProtocol.Str(request, "mode"),
+                        BridgeProtocol.Str(request, "pcb"),
+                        BridgeProtocol.Str(request, "dateFrom"),
+                        BridgeProtocol.Str(request, "dateTo"),
+                        BridgeProtocol.Str(request, "version"),
+                        BridgeProtocol.Str(request, "lineNo"),
+                        BridgeProtocol.Str(request, "partNo"),
+                        BridgeProtocol.Str(request, "moNo"),
+                        string.Equals(BridgeProtocol.Str(request, "changeLineOnly"), "true",
+                            StringComparison.OrdinalIgnoreCase),
+                        BridgeProtocol.Str(request, "division"),
+                        BridgeProtocol.Int(request, "limit", 3000));
+                    Write(new Dictionary<string, object>
+                    {
+                        ["ok"] = true,
+                        ["rows"] = result.Rows,
+                        ["count"] = result.Rows.Count,
+                        ["version"] = result.Version,
+                    });
+                    return;
+                }
+
+                case "ivm540status":
+                {
+                    RequireLogin(repo);
+                    List<Dictionary<string, object>> rows = new ProductionRepository(repo).Ivm540Status(
+                        BridgeProtocol.Str(request, "moNo"),
+                        BridgeProtocol.Str(request, "partNo"),
+                        BridgeProtocol.Str(request, "endFrom"),
+                        BridgeProtocol.Str(request, "endTo"),
+                        string.Equals(BridgeProtocol.Str(request, "notStarted"), "true",
+                            StringComparison.OrdinalIgnoreCase),
+                        BridgeProtocol.Str(request, "division"),
+                        BridgeProtocol.Int(request, "limit", 3000));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["rows"] = rows, ["count"] = rows.Count });
+                    return;
+                }
+
+                case "ivm540model":
+                {
+                    RequireLogin(repo);
+                    List<Dictionary<string, object>> rows = new ProductionRepository(repo).Ivm540Model(
+                        BridgeProtocol.Str(request, "partNo"),
+                        BridgeProtocol.Str(request, "dateFrom"),
+                        BridgeProtocol.Str(request, "dateTo"),
+                        BridgeProtocol.Str(request, "division"),
+                        BridgeProtocol.Int(request, "limit", 3000));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["rows"] = rows, ["count"] = rows.Count });
+                    return;
+                }
+
+                case "ivm540schedule":
+                {
+                    RequireLogin(repo);
+                    List<Dictionary<string, object>> rows = new ProductionRepository(repo).Ivm540Month(
+                        BridgeProtocol.Str(request, "dateFrom"),
+                        BridgeProtocol.Str(request, "dateTo"),
+                        BridgeProtocol.Str(request, "lineNo"),
+                        BridgeProtocol.Str(request, "partNo"),
+                        BridgeProtocol.Str(request, "division"),
+                        BridgeProtocol.Int(request, "limit", 3000));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["rows"] = rows, ["count"] = rows.Count });
+                    return;
+                }
+
                 case "stockquery":
                 {
                     RequireLogin(repo);

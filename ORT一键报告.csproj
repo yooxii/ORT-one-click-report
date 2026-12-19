@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.18.0</ApplicationVersion>
+    <ApplicationVersion>0.6.19.0</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -385,6 +385,35 @@
     <Compile Include="Utils\AteReportData.cs" />
     <Compile Include="Utils\Report.cs" />
     <Compile Include="Utils\ExcelNpoi.cs" />
+    <Compile Include="Utils\GridExport.cs" />
+    <!-- SAP和BAP統一介面的內嵌頁面（UserControl） -->
+    <Compile Include="Plans\Views\Pages\OqcQueryPage.xaml.cs">
+      <DependentUpon>OqcQueryPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\Pages\Sim44ReturnPage.xaml.cs">
+      <DependentUpon>Sim44ReturnPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\Pages\OrtElabPage.xaml.cs">
+      <DependentUpon>OrtElabPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\Pages\ProductionPlanPage.xaml.cs">
+      <DependentUpon>ProductionPlanPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\Pages\ProductionWorkOrderView.xaml.cs">
+      <DependentUpon>ProductionWorkOrderView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\Pages\ProductionModelView.xaml.cs">
+      <DependentUpon>ProductionModelView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\Pages\ProductionScheduleView.xaml.cs">
+      <DependentUpon>ProductionScheduleView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\Pages\PreIssuePage.xaml.cs">
+      <DependentUpon>PreIssuePage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\Pages\StockPage.xaml.cs">
+      <DependentUpon>StockPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Utils\XlsxCleaner.cs" />
     <Compile Include="Utils\ExcelOleEmbedder.cs" />
     <Compile Include="Utils\ExcelOleWriter.cs" />
@@ -559,6 +588,42 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Main\Views\WindowSpPrograms.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Plans\Views\Pages\OqcQueryPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Plans\Views\Pages\Sim44ReturnPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Plans\Views\Pages\OrtElabPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Plans\Views\Pages\ProductionPlanPage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Plans\Views\Pages\ProductionWorkOrderView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Plans\Views\Pages\ProductionModelView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Plans\Views\Pages\ProductionScheduleView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Plans\Views\Pages\PreIssuePage.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Plans\Views\Pages\StockPage.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

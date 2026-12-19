@@ -902,8 +902,8 @@ namespace ORT一键报告
                     LanguageService.Get("Cap_NoPermission"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            Services.Mes.MesService mes = App.ServiceProvider.GetRequiredService<Services.Mes.MesService>();
-            WindowOrtElab.ShowSingle(this, mes);
+            // ORT e-Lab 已收进 SAP和BAP 程式統一介面（SAP 環境分組），直接聚焦並選中它
+            WindowSpPrograms.ShowSingle(this, Models.SpProgramCatalog.OrtElabId);
         }
 
         /// <summary>

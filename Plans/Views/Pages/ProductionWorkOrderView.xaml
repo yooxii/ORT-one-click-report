@@ -1,0 +1,49 @@
+<UserControl x:Class="ORT一键报告.Plans.Views.ProductionWorkOrderView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
+    <!-- 還原自 C_IVI540_BL 的 TfrmQu_mo「工令生產狀況查詢」 -->
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Menu Grid.Row="0" Background="Transparent" Foreground="{DynamicResource TextPrimaryBrush}">
+            <MenuItem Header="刷新(&amp;R)" Click="Menu_Refresh_Click"/>
+            <MenuItem Header="下載(&amp;D)" Click="Menu_Download_Click"/>
+            <MenuItem Header="離開(&amp;Q)" Click="Menu_Close_Click"/>
+        </Menu>
+
+        <Border Grid.Row="1" Margin="0,6,0,6" Padding="8"
+                Background="{DynamicResource MenuBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4">
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Label Content="MO_NO:" VerticalAlignment="Center"/>
+                <TextBox x:Name="txt_mo" Width="150" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Content="PART_NO:" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                <TextBox x:Name="txt_part" Width="150" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Content="END_DATE:" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                <DatePicker x:Name="dp_from" Width="138" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Content="TO" VerticalAlignment="Center"/>
+                <DatePicker x:Name="dp_to" Width="138" Margin="4,3" VerticalContentAlignment="Center"/>
+                <CheckBox x:Name="chk_not_started" Content="未投產工令" VerticalAlignment="Center" Margin="10,0,10,0"/>
+                <Button x:Name="btn_query" Content="查詢" Width="86" Padding="0,3" Margin="4,3"
+                        Click="Btn_Query_Click" IsDefault="True"/>
+            </WrapPanel>
+        </Border>
+
+        <DataGrid x:Name="grid" Grid.Row="2" AutoGenerateColumns="True" IsReadOnly="True"
+                  CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  SelectionMode="Single" SelectionUnit="FullRow"
+                  AutoGeneratingColumn="Grid_AutoGeneratingColumn"/>
+
+        <TextBlock x:Name="txt_hint" Grid.Row="3" Margin="0,8,0,0" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+    </Grid>
+</UserControl>

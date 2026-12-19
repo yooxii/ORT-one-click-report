@@ -11,28 +11,25 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 
 namespace ORT一键报告.Main.Views
 {
     /// <summary>
-    /// SAP和BAP程序：把公司 MES 的常用旧程式集中到一个窗口里，点一下就能打开；
-    /// 并把 MES 数据库的「SAP 环境登录（BSFC）」「BAP 环境登录（BMRP2）」和「连接设置」放到了本窗口的菜单里，
-    /// 不再只藏在回线工令窗口。
-    /// 三类条目：
-    /// 1) 本程序自己的窗口（回线工令登记、OQC 测试记录查询）—— 直接开 WPF 窗口；
-    /// 2) 外部程式（还没接进来的旧程式）—— 启动它自己的 exe；
-    /// 3) 占位条目 —— 只显示「待接入」。
-    /// 窗口是**非模态**的：主窗口随时可以点回来（抢焦点），不会被这个窗口挡住；
-    /// 已经开着的旧程式，再点一次会把它的窗口调到最前面，而不是再开一份。
+    /// SAP和BAP程序：統一介面。左側是樹狀程式選單（SAP 環境 / BAP 環境 兩個分組，
+    /// 分組下的程式由 <see cref="SpProgramCatalog"/> 自動生成），右側直接顯示選中程式的介面（內嵌 UserControl 頁面）。
+    /// 以後屬於 SAP / BAP 的程式只要在清單裡登記，就會自動出現在樹上。
+    /// 視窗是**非模態**的：主視窗隨時可以點回來；已經開著的統一介面再點一次會聚焦，並可指定要選中的程式。
+    /// 外部程式（還沒接進來的舊 exe）在右側顯示說明與「打開」按鈕，啟動後不關閉本視窗。
     /// </summary>
     public partial class WindowSpPrograms : Window
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
 
-        /// <summary>单例：主窗口反复点「SP程序集」不会开出一堆窗口</summary>
+        /// <summary>單例：主視窗反覆點「SAP和BAP程序」不會開出一堆視窗</summary>
         private static WindowSpPrograms _instance;
 
-        /// <summary>已启动的外部程式（条目 id → 进程）</summary>
+        /// <summary>已啟動的外部程式（條目 id → 進程）</summary>
         private static readonly Dictionary<string, Process> Running = new(StringComparer.OrdinalIgnoreCase);
 
         [DllImport("user32.dll")]
@@ -43,27 +40,55 @@ namespace ORT一键报告.Main.Views
 
         private const int SwRestore = 9;
 
-        /// <summary>界面行：把静态清单翻译成当前语言 + 解析出实际路径与状态</summary>
+        /// <summary>樹上一個程式節點</summary>
         private sealed class ProgramRow
         {
             public SpProgramInfo Info { get; set; }
             public string Name { get; set; }
             public string Description { get; set; }
-            public string StateText { get; set; }
             public string Path { get; set; }
-            public bool IsAvailable { get; set; }
             public bool IsRunning { get; set; }
+        }
+
+        /// <summary>樹上一個環境分組節點（SAP / BAP）</summary>
+        private sealed class ZoneRow
+        {
+            public SpProgramZone Zone { get; set; }
+            public string Title { get; set; }
+            public string Description { get; set; }
         }
 
         private readonly List<ProgramRow> _rows = [];
 
+        /// <summary>已建立的內嵌頁面（條目 id → 頁面），切來切去保留查詢狀態</summary>
+        private readonly Dictionary<string, UserControl> _pages = new(StringComparer.OrdinalIgnoreCase);
+
+        private string _pendingSelectId;
+        private readonly DispatcherTimer _loginTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+
         public WindowSpPrograms()
         {
             InitializeComponent();
-            Loaded += (_, _) => LoadPrograms();
-            Activated += (_, _) => RefreshRunningState();
+            _loginTimer.Tick += (_, _) => UpdateLoginState();
+            Loaded += (_, _) =>
+            {
+                if (tree_programs.Items.Count == 0)
+                {
+                    BuildTree();
+                }
+                UpdateLoginState();
+                _loginTimer.Start();
+                if (!string.IsNullOrEmpty(_pendingSelectId))
+                {
+                    string id = _pendingSelectId;
+                    _pendingSelectId = null;
+                    SelectProgram(id);
+                }
+            };
+            Activated += (_, _) => UpdateLoginState();
             Closed += (_, _) =>
             {
+                _loginTimer.Stop();
                 if (ReferenceEquals(_instance, this))
                 {
                     _instance = null;
@@ -71,8 +96,8 @@ namespace ORT一键报告.Main.Views
             };
         }
 
-        /// <summary>打开（或聚焦）唯一的 SP程序集 窗口，不阻塞主窗口</summary>
-        public static void ShowSingle(Window owner)
+        /// <summary>打開（或聚焦）唯一的 SAP和BAP程序 統一介面，不阻塞主視窗；可同時指定要選中的程式 id</summary>
+        public static void ShowSingle(Window owner, string programId = null)
         {
             if (_instance != null)
             {
@@ -82,43 +107,105 @@ namespace ORT一键报告.Main.Views
                 }
                 _instance.Activate();
                 SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(_instance).Handle);
+            }
+            else
+            {
+                _instance = new WindowSpPrograms { Owner = owner };
+                _instance.Show();
+            }
+            if (!string.IsNullOrWhiteSpace(programId))
+            {
+                _instance.SelectProgram(programId);
+            }
+        }
+
+        /// <summary>在左樹選中指定 id 的程式（找不到就先記著，等樹建好再選）</summary>
+        public void SelectProgram(string id)
+        {
+            if (tree_programs.Items.Count == 0)
+            {
+                _pendingSelectId = id;
                 return;
             }
-            _instance = new WindowSpPrograms { Owner = owner };
-            _instance.Show();
-        }
-
-        private void LoadPrograms()
-        {
-            int selected = dg_programs.SelectedIndex;
-            _rows.Clear();
-            foreach (SpProgramInfo info in SpProgramCatalog.All)
+            foreach (object group in tree_programs.Items)
             {
-                string path = ResolvePath(info);
-                bool available = info.Kind != SpProgramKind.Placeholder;
-                bool running = IsRunning(info.Id);
-                _rows.Add(new ProgramRow
+                if (group is not TreeViewItem zoneItem)
                 {
-                    Info = info,
-                    Name = LanguageService.Get(info.NameKey),
-                    Description = LanguageService.Get(info.DescriptionKey),
-                    StateText = !available
-                        ? LanguageService.Get("SpPrograms_State_Todo")
-                        : running
-                            ? LanguageService.Get("SpPrograms_State_Running")
-                            : LanguageService.Get("SpPrograms_State_Available"),
-                    Path = path,
-                    IsAvailable = available,
-                    IsRunning = running,
-                });
+                    continue;
+                }
+                foreach (object child in zoneItem.Items)
+                {
+                    if (child is TreeViewItem item && item.Tag is ProgramRow row
+                        && string.Equals(row.Info.Id, id, StringComparison.OrdinalIgnoreCase))
+                    {
+                        zoneItem.IsExpanded = true;
+                        item.IsSelected = true;
+                        item.BringIntoView();
+                        return;
+                    }
+                }
             }
-            dg_programs.ItemsSource = null;
-            dg_programs.ItemsSource = _rows;
-            dg_programs.SelectedIndex = selected >= 0 && selected < _rows.Count ? selected : 0;
-            UpdateState();
         }
 
-        /// <summary>外部程式的进程如果已经退出，把记账清掉（窗口激活时刷新一次）</summary>
+        /* ###############################  左樹建構  ################################ */
+
+        private void BuildTree()
+        {
+            tree_programs.Items.Clear();
+            _rows.Clear();
+            foreach (SpProgramZone zone in new[] { SpProgramZone.Sap, SpProgramZone.Bap })
+            {
+                bool isSap = zone == SpProgramZone.Sap;
+                ZoneRow zoneRow = new()
+                {
+                    Zone = zone,
+                    Title = LanguageService.Get(isSap ? "SpPrograms_Group_Sap" : "SpPrograms_Group_Bap"),
+                    Description = LanguageService.Get(isSap ? "SpPrograms_Group_SapDesc" : "SpPrograms_Group_BapDesc"),
+                };
+                TreeViewItem zoneItem = new()
+                {
+                    Header = zoneRow.Title,
+                    Tag = zoneRow,
+                    IsExpanded = true,
+                    FontWeight = FontWeights.SemiBold,
+                };
+                foreach (SpProgramInfo info in SpProgramCatalog.All)
+                {
+                    if (info.Zone != zone)
+                    {
+                        continue;
+                    }
+                    ProgramRow row = new()
+                    {
+                        Info = info,
+                        Name = LanguageService.Get(info.NameKey),
+                        Description = LanguageService.Get(info.DescriptionKey),
+                        Path = ResolvePath(info),
+                        IsRunning = info.Kind == SpProgramKind.External && IsRunning(info.Id),
+                    };
+                    _rows.Add(row);
+                    TreeViewItem item = new()
+                    {
+                        Header = new TextBlock
+                        {
+                            Text = row.Name,
+                            TextWrapping = TextWrapping.Wrap,
+                        },
+                        Tag = row,
+                        ToolTip = row.Description,
+                    };
+                    zoneItem.Items.Add(item);
+                }
+                tree_programs.Items.Add(zoneItem);
+            }
+            // 預設選中第一個程式，右側直接打開它
+            if (_rows.Count > 0)
+            {
+                SelectProgram(_rows[0].Info.Id);
+            }
+        }
+
+        /// <summary>外部程式的進程如果已經退出，把記錄清掉</summary>
         private static bool IsRunning(string id)
         {
             if (!Running.TryGetValue(id, out Process process))
@@ -134,37 +221,13 @@ namespace ORT一键报告.Main.Views
             }
             catch
             {
-                // 进程对象失效，按已退出处理
+                // 進程對象失效，按已退出處理
             }
             Running.Remove(id);
             return false;
         }
 
-        private void RefreshRunningState()
-        {
-            bool changed = false;
-            foreach (ProgramRow row in _rows)
-            {
-                bool running = row.Info.Kind == SpProgramKind.External && IsRunning(row.Info.Id);
-                if (running != row.IsRunning)
-                {
-                    row.IsRunning = running;
-                    row.StateText = !row.IsAvailable
-                        ? LanguageService.Get("SpPrograms_State_Todo")
-                        : running
-                            ? LanguageService.Get("SpPrograms_State_Running")
-                            : LanguageService.Get("SpPrograms_State_Available");
-                    changed = true;
-                }
-            }
-            if (changed)
-            {
-                dg_programs.ItemsSource = null;
-                dg_programs.ItemsSource = _rows;
-            }
-        }
-
-        /// <summary>取实际路径：本机设置里的覆盖优先，否则用默认值</summary>
+        /// <summary>取實際路徑：本機設置裡的覆蓋優先，否則用默認值</summary>
         private static string ResolvePath(SpProgramInfo info)
         {
             try
@@ -178,111 +241,150 @@ namespace ORT一键报告.Main.Views
             }
             catch
             {
-                // 设置读不到就用默认路径
+                // 設置讀不到就用默認路徑
             }
-            return info.DefaultPath;
+            return info.DefaultPath ?? "";
         }
 
-        private void UpdateState()
+        /* ###############################  左樹選中 → 右側切換  ################################ */
+
+        private void Tree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
         {
-            if (dg_programs.SelectedItem is ProgramRow row)
+            if (e.NewValue is not TreeViewItem item)
             {
-                txt_state.Text = !row.IsAvailable
-                    ? string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name)
-                    : row.Path;
+                return;
+            }
+            if (item.Tag is ProgramRow row)
+            {
+                ShowProgram(row);
+            }
+            else if (item.Tag is ZoneRow zone)
+            {
+                ShowZone(zone);
+            }
+        }
+
+        private void ShowZone(ZoneRow zone)
+        {
+            txt_programTitle.Text = zone.Title;
+            txt_programDesc.Text = zone.Description;
+            page_host.Content = null;
+            launch_panel.Visibility = Visibility.Visible;
+            txt_launch_title.Text = zone.Title;
+            txt_launch_desc.Text = zone.Description + "\n" + LanguageService.Get("SpPrograms_PickHint");
+            txt_launch_path.Text = "";
+            btn_launch.Visibility = Visibility.Collapsed;
+            btn_launch.Tag = null;
+            txt_zone.Text = zone.Zone == SpProgramZone.Sap ? "SAP · BSFC" : "BAP · BMRP2";
+            SetState("");
+        }
+
+        private void ShowProgram(ProgramRow row)
+        {
+            txt_programTitle.Text = row.Name;
+            txt_programDesc.Text = row.Description;
+            txt_zone.Text = row.Info.Zone == SpProgramZone.Sap ? "SAP · BSFC" : "BAP · BMRP2";
+
+            if (row.Info.Kind == SpProgramKind.Internal)
+            {
+                UserControl page = GetOrCreatePage(row.Info.Id);
+                if (page != null)
+                {
+                    page_host.Content = page;
+                    page_host.Visibility = Visibility.Visible;
+                    launch_panel.Visibility = Visibility.Collapsed;
+                    SetState("");
+                    return;
+                }
+            }
+
+            page_host.Content = null;
+            launch_panel.Visibility = Visibility.Visible;
+            txt_launch_title.Text = row.Name;
+            txt_launch_desc.Text = row.Description;
+            if (row.Info.Kind == SpProgramKind.External)
+            {
+                txt_launch_path.Text = row.Path;
+                btn_launch.Content = LanguageService.Get("SpPrograms_Open");
+                btn_launch.Visibility = Visibility.Visible;
+                btn_launch.Tag = row;
+                SetState(row.Path);
             }
             else
             {
-                txt_state.Text = "";
+                txt_launch_path.Text = "";
+                txt_launch_desc.Text = string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name);
+                btn_launch.Visibility = Visibility.Collapsed;
+                btn_launch.Tag = null;
+                SetState(string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name));
             }
-            btn_open.IsEnabled = dg_programs.SelectedItem != null;
         }
 
-        private void Dg_Programs_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateState();
-
-        /// <summary>状态栏写一句话（登录/切库等操作后的反馈）</summary>
-        private void SetState(string text) => txt_state.Text = text ?? "";
-
-        private void Dg_Programs_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        /// <summary>按條目 id 建立（或取回已建好的）內嵌頁面；沒有對應頁面返回 null</summary>
+        private UserControl GetOrCreatePage(string id)
         {
-            if (dg_programs.SelectedItem is ProgramRow row)
+            if (_pages.TryGetValue(id, out UserControl existing))
             {
-                Open(row);
+                return existing;
             }
+            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            UserControl page;
+            switch (id)
+            {
+                case SpProgramCatalog.Sim44Id:
+                    page = new Sim44ReturnPage(service) { ShowCloseButton = false };
+                    break;
+                case SpProgramCatalog.OqcId:
+                    page = new OqcQueryPage { ShowCloseButton = false };
+                    break;
+                case SpProgramCatalog.InventoryId:
+                    page = new StockPage();
+                    break;
+                case SpProgramCatalog.MoWorkOrderId:
+                    page = new ProductionPlanPage { HideExitMenu = true };
+                    break;
+                case SpProgramCatalog.PreIssueId:
+                    page = new PreIssuePage();
+                    break;
+                case SpProgramCatalog.OrtElabId:
+                    page = new OrtElabPage(service) { IsEmbedded = true };
+                    break;
+                default:
+                    return null;
+            }
+            _pages[id] = page;
+            return page;
         }
+
+        /* ###############################  外部程式 / 占位  ################################ */
 
         private void Btn_Open_Click(object sender, RoutedEventArgs e)
         {
-            if (dg_programs.SelectedItem is ProgramRow row)
+            if (btn_launch.Tag is not ProgramRow row)
             {
-                Open(row);
-            }
-        }
-
-        private void Open(ProgramRow row)
-        {
-            switch (row.Info.Kind)
-            {
-                case SpProgramKind.Internal:
-                    OpenInternal(row);
-                    return;
-                case SpProgramKind.External:
-                    OpenExternal(row);
-                    return;
-                default:
-                    MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name),
-                        LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Information);
-                    return;
-            }
-        }
-
-        private void OpenInternal(ProgramRow row)
-        {
-            if (row.Info.Id == SpProgramCatalog.Sim44Id)
-            {
-                MesService service = App.ServiceProvider.GetRequiredService<MesService>();
-                WindowSim44Return window = new(service) { Owner = this };
-                window.ShowDialog();
                 return;
             }
-            if (row.Info.Id == SpProgramCatalog.OqcId)
+            if (row.Info.Kind == SpProgramKind.External)
             {
-                WindowOqcQuery window = new() { Owner = this };
-                window.ShowDialog();
-                return;
+                OpenExternal(row);
             }
-            if (row.Info.Id == SpProgramCatalog.MoWorkOrderId)
+            else
             {
-                WindowMesProductionQuery window = new(0) { Owner = this };
-                window.ShowDialog();
-                return;
+                MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name),
+                    LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Information);
             }
-            if (row.Info.Id == SpProgramCatalog.PreIssueId)
-            {
-                WindowMesProductionQuery window = new(1) { Owner = this };
-                window.ShowDialog();
-                return;
-            }
-            if (row.Info.Id == SpProgramCatalog.InventoryId)
-            {
-                WindowMesProductionQuery window = new(2) { Owner = this };
-                window.ShowDialog();
-                return;
-            }
-            MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_TodoFormat"), row.Name),
-                LanguageService.Get("Cap_Info"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
         /// <summary>
-        /// 启动外部程式（它自己的窗口会弹出来）。
-        /// 已经开着的就把那个窗口调到最前面；启动后**不关闭本窗口**，方便继续开别的或切回主窗口。
+        /// 啟動外部程式（它自己的視窗會彈出來）。已經開著的就調到最前面；
+        /// 啟動後**不關閉本視窗**，方便繼續開別的或切回主視窗。
         /// </summary>
         private void OpenExternal(ProgramRow row)
         {
             if (IsRunning(row.Info.Id) && Running.TryGetValue(row.Info.Id, out Process running))
             {
                 BringToFront(running);
-                _logger.Info($"SP程序集：切换到已打开的 {row.Name}");
+                _logger.Info($"SAP和BAP程序：切換到已打開的 {row.Name}");
                 return;
             }
             string path = row.Path;
@@ -305,9 +407,8 @@ namespace ORT一键报告.Main.Views
                 {
                     Running[row.Info.Id] = process;
                 }
-                _logger.Info($"SP程序集：已启动 {row.Name}（{path}）");
-                RefreshRunningState();
-                // 把焦点交回刚启动的程式（它自己的窗口可能被本程序挡在后面）
+                _logger.Info($"SAP和BAP程序：已啟動 {row.Name}（{path}）");
+                SetState(path);
                 if (process != null)
                 {
                     _ = process.WaitForInputIdle(3000);
@@ -316,15 +417,13 @@ namespace ORT一键报告.Main.Views
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, $"SP程序集：启动 {path} 失败");
+                _logger.Error(ex, $"SAP和BAP程序：啟動 {path} 失敗");
                 MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_LaunchFailedFormat"), ex.Message),
                     LanguageService.Get("Cap_Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
-        /// <summary>
-        /// 把某个已打开的旧程式窗口调到最前（主窗口/本窗口随时可以把焦点抢回来，也随时能把它叫上来）。
-        /// </summary>
+        /// <summary>把某個已打開的舊程式視窗調到最前</summary>
         private static void BringToFront(Process process)
         {
             try
@@ -340,18 +439,16 @@ namespace ORT一键报告.Main.Views
             }
             catch
             {
-                // 旧程式窗口拿不到句柄时忽略（比如它还在启动中）
+                // 舊程式視窗拿不到句柄時忽略（比如它還在啟動中）
             }
         }
 
-        private void Btn_Close_Click(object sender, RoutedEventArgs e) => Close();
+        /* ###############################  MES 登入入口（SAP / BAP）  ################################ */
 
-        /* ###############################  MES 登录入口（SAP / BAP）  ################################ */
-
-        /// <summary>SAP 环境（actelap 那批：SIM44 / SIM621 所在的 BSFC 库）登录</summary>
+        /// <summary>SAP 環境（actelap 那批：SIM44 / SIM621 / OQC / 庫存所在的 BSFC 庫）登入</summary>
         private void Menu_LoginSap_Click(object sender, RoutedEventArgs e) => LoginTo(MesSettings.DefaultSapSource);
 
-        /// <summary>BAP 环境（acbelap 那批：月排程 / 准备领用所在的 BMRP2 库）登录</summary>
+        /// <summary>BAP 環境（acbelap 那批：小工令 / 月排程 / 準備領用所在的 BMRP2 庫）登入</summary>
         private void Menu_LoginBap_Click(object sender, RoutedEventArgs e) => LoginTo(MesSettings.DefaultBapSource);
 
         private void LoginTo(string dataSource)
@@ -359,8 +456,8 @@ namespace ORT一键报告.Main.Views
             MesService service = App.ServiceProvider.GetRequiredService<MesService>();
             if (service.IsLoggedIn)
             {
-                // 已经登录就别重复弹框：提示当前身份/库，需要换账号请先「退出登录」
-                MessageBoxEx.Show(string.Format(LanguageService.Get("SpPrograms_Msg_AlreadyLogged"),
+                // 已經登入就別重複彈框：提示當前身份/庫，需要換賬號請先「退出登錄」
+                MessageBoxEx.Show(this, string.Format(LanguageService.Get("SpPrograms_Msg_AlreadyLogged"),
                         string.IsNullOrEmpty(service.IdentityUser) ? service.CurrentUser : service.IdentityUser,
                         service.CurrentSource),
                     LanguageService.Get("Cap_Info"));
@@ -371,18 +468,20 @@ namespace ORT一键报告.Main.Views
             {
                 SetState(string.Format(LanguageService.Get("SpPrograms_Msg_LoggedFormat"),
                     service.IdentityUser, service.CurrentUser, service.CurrentSource));
+                UpdateLoginState();
             }
         }
 
-        /// <summary>退出 MES 登录（换账号/换环境前先点这个）</summary>
+        /// <summary>退出 MES 登入（換賬號/換環境前先點這個）</summary>
         private void Menu_Logout_Click(object sender, RoutedEventArgs e)
         {
             MesService service = App.ServiceProvider.GetRequiredService<MesService>();
             service.Logout();
             SetState(LanguageService.Get("SpPrograms_Msg_LoggedOut"));
+            UpdateLoginState();
         }
 
-        /// <summary>连接设置：数据源、表名、桥接路径、管理员配置的读写共用账号、月排程数据源</summary>
+        /// <summary>連接設定：數據源、表名、橋接路徑、管理員配置的讀寫共用賬號、月排程數據源、小工令事業部代碼</summary>
         private void Menu_Settings_Click(object sender, RoutedEventArgs e)
         {
             WindowMesSettings settings = new() { Owner = this };
@@ -390,5 +489,21 @@ namespace ORT一键报告.Main.Views
             SetState(LanguageService.Get("Sim44_Settings_ReloginHint"));
         }
 
+        private void UpdateLoginState()
+        {
+            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            if (service.IsLoggedIn)
+            {
+                string identity = string.IsNullOrEmpty(service.IdentityUser) ? service.CurrentUser : service.IdentityUser;
+                txt_loginState.Text = service.CurrentSource + " · " + identity;
+            }
+            else
+            {
+                txt_loginState.Text = LanguageService.Get("Sim44_Status_NotLoggedIn");
+            }
+        }
+
+        /// <summary>右下角狀態欄寫一句話（登入/切庫/啟動等操作後的反饋）</summary>
+        private void SetState(string text) => txt_state.Text = text ?? "";
     }
 }

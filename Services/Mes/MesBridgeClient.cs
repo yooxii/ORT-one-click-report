@@ -419,6 +419,80 @@ namespace ORT一键报告.Services.Mes
             return reply["rows"] as JArray ?? [];
         }
 
+        /// <summary>
+        /// 小工令生產計劃查詢（還原自 C_IVI540_BL）：mode = version（BY版本）/ latest（最新版本）/ backup（備份庫）。
+        /// 回傳整個回應（rows + version）。
+        /// </summary>
+        public JObject QueryIvm540Plan(string mode, string pcb, string dateFrom, string dateTo, string version,
+            string lineNo, string partNo, string moNo, bool changeLineOnly, string division, int limit = 3000)
+        {
+            return Send(new JObject
+            {
+                ["op"] = "ivm540plan",
+                ["mode"] = mode ?? "version",
+                ["pcb"] = pcb ?? "",
+                ["dateFrom"] = dateFrom ?? "",
+                ["dateTo"] = dateTo ?? "",
+                ["version"] = version ?? "",
+                ["lineNo"] = lineNo ?? "",
+                ["partNo"] = partNo ?? "",
+                ["moNo"] = moNo ?? "",
+                ["changeLineOnly"] = changeLineOnly ? "true" : "false",
+                ["division"] = division ?? "",
+                ["limit"] = limit,
+            }, 90000);
+        }
+
+        /// <summary>工令生產狀況查詢（TFRMQU_MO）；notStarted = 未投產工令</summary>
+        public JArray QueryIvm540Status(string moNo, string partNo, string endFrom, string endTo, bool notStarted,
+            string division, int limit = 3000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "ivm540status",
+                ["moNo"] = moNo ?? "",
+                ["partNo"] = partNo ?? "",
+                ["endFrom"] = endFrom ?? "",
+                ["endTo"] = endTo ?? "",
+                ["notStarted"] = notStarted ? "true" : "false",
+                ["division"] = division ?? "",
+                ["limit"] = limit,
+            }, 90000);
+            return reply["rows"] as JArray ?? [];
+        }
+
+        /// <summary>機種查詢（TForm3）</summary>
+        public JArray QueryIvm540Model(string partNo, string dateFrom, string dateTo, string division, int limit = 3000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "ivm540model",
+                ["partNo"] = partNo ?? "",
+                ["dateFrom"] = dateFrom ?? "",
+                ["dateTo"] = dateTo ?? "",
+                ["division"] = division ?? "",
+                ["limit"] = limit,
+            }, 90000);
+            return reply["rows"] as JArray ?? [];
+        }
+
+        /// <summary>月排程表查詢（TForm4）</summary>
+        public JArray QueryIvm540Schedule(string dateFrom, string dateTo, string lineNo, string partNo, string division,
+            int limit = 3000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "ivm540schedule",
+                ["dateFrom"] = dateFrom ?? "",
+                ["dateTo"] = dateTo ?? "",
+                ["lineNo"] = lineNo ?? "",
+                ["partNo"] = partNo ?? "",
+                ["division"] = division ?? "",
+                ["limit"] = limit,
+            }, 90000);
+            return reply["rows"] as JArray ?? [];
+        }
+
         /// <summary>准备领用单（IVM530_MP）：按单据日期区间 / 单据号区间 / 料号区间 / 制单人查</summary>
         public JArray QueryPrepareIssue(string dateFrom, string dateTo, string user, string vchnoFrom, string vchnoTo,
             string partFrom, string partTo, int limit = 500)
