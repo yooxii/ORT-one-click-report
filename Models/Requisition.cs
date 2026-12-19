@@ -198,18 +198,18 @@ namespace ORT一键报告.Models
         [Column(IsNullable = true)]
         public System.DateTime? UpdatedAt { get => _updatedAt; set => SetProperty(ref _updatedAt, value); }
 
-        /* ------------------ MES 测试记录（SIM621） ------------------ */
+        /* ------------------ SAP和BAP 测试记录（SIM621） ------------------ */
 
         private string _ortNo;
         /// <summary>
-        /// 登记成功后记下的 MES ORT_NO（就是 SIM621 的 PALLET_NO / 栈板号）；
+        /// 登记成功后记下的 SAP和BAP ORT_NO（就是 SIM621 的 PALLET_NO / 栈板号）；
         /// 报告上传时按它定位那条记录。
         /// </summary>
         [Column(StringLength = 32, IsNullable = true)]
         public string OrtNo { get => _ortNo; set => SetProperty(ref _ortNo, value); }
 
         private System.DateTime? _ortRegisteredAt;
-        /// <summary>MES 测试记录的登记时间（为空表示还没登记过）</summary>
+        /// <summary>SAP和BAP 测试记录的登记时间（为空表示还没登记过）</summary>
         [Column(IsNullable = true)]
         public System.DateTime? OrtRegisteredAt
         {
@@ -219,7 +219,7 @@ namespace ORT一键报告.Models
 
         private bool _registerOrtOnSave;
         /// <summary>
-        /// 「同时登记 MES 测试记录（ORT）」的勾选状态：只在内存里传，不落库
+        /// 「同时登记 SAP和BAP 测试记录（ORT）」的勾选状态：只在内存里传，不落库
         /// （真正登记发生在提交保存之后，见 OrtRegistrationService）
         /// </summary>
         [Column(IsIgnore = true)]

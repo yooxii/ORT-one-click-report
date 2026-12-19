@@ -21,7 +21,7 @@ namespace ORT一键报告.Plans.Views
     /// Report 齐全且 F6 不早于 Waterfall）→ 打 zip → 出上传清单。这里把它搬进本程序，
     /// 让「检查完就能接着做上传」在同一个地方完成。
     ///
-    /// 本窗口只做检查与打包（纯本地文件 + Excel），不碰数据库；上传由后续的 MES 通道负责。
+    /// 本窗口只做检查与打包（纯本地文件 + Excel），不碰数据库；上传由后续的 SAP和BAP 通道负责。
     /// </summary>
     public partial class WindowOrtReportCheck : Window
     {

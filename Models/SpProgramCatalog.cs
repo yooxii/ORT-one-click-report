@@ -15,7 +15,7 @@ namespace ORT一键报告.Models
         Placeholder,
     }
 
-    /// <summary>条目所属的 MES 环境（左树分组用）</summary>
+    /// <summary>条目所属的 SAP和BAP 环境（左树分组用）</summary>
     public enum SpProgramZone
     {
         /// <summary>SAP 环境（BSFC：actelap 那批程式，SIM44 / OQC / 库存 / ORT e-Lab）</summary>
@@ -52,7 +52,7 @@ namespace ORT一键报告.Models
     }
 
     /// <summary>
-    /// SAP和BAP程式集清单。这里集中登记公司 MES 的常用程式（SAP 环境与 BAP 环境），
+    /// SAP和BAP程式集清单。这里集中登记公司 SAP和BAP 的常用程式（SAP 环境与 BAP 环境），
     /// 统一界面左侧就是按这里自动生成的树状菜单。
     /// 以后新接入的程式加一条即可（内部页面填 Internal；外部程式填 exe 路径）。
     /// </summary>

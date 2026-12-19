@@ -3,7 +3,7 @@ using System;
 namespace ORT一键报告.Models
 {
     /// <summary>
-    /// MES 个人数据库凭据：只用来验证「你是谁」，密码由本人保管。
+    /// SAP和BAP 个人数据库凭据：只用来验证「你是谁」，密码由本人保管。
     /// 密码用 DPAPI（当前 Windows 用户）加密后存在用户目录，只有同一台电脑的同一个 Windows 用户能解；
     /// <see cref="LastChangedAt"/> 用来算「公司要求 90 天变更一次」的到期日。
     /// 查表/写表用的共用账号不存这里，见 <see cref="MesAdminCredential"/>（管理员配置）。
@@ -25,7 +25,7 @@ namespace ORT一键报告.Models
     }
 
     /// <summary>
-    /// 管理员在本机配置的 MES 读写共用账号：普通用户只验证自己的身份，
+    /// 管理员在本机配置的 SAP和BAP 读写共用账号：普通用户只验证自己的身份，
     /// 真正查表/写表统一使用这个共用账号。文件放在 ProgramData、只有管理员能改；
     /// 密码用 DPAPI LocalMachine 加密，本机所有用户都能通过程序使用，但不需要各自知道密码。
     /// </summary>

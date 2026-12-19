@@ -9,7 +9,7 @@ namespace MesBridge
     /// </summary>
     internal static class BridgeProtocol
     {
-        /// <summary>SIM44 一行数据（字段语义与 MES「重工工令輸入」画面一致）</summary>
+        /// <summary>SIM44 一行数据（字段语义与 SAP和BAP「重工工令輸入」画面一致）</summary>
         internal sealed class Sim44Row
         {
             public string MoNo = "";

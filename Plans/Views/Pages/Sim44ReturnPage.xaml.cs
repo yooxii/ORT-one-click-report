@@ -11,7 +11,7 @@ using System.Windows.Controls;
 namespace ORT一键报告.Plans.Views
 {
     /// <summary>
-    /// MES 回线工令（SIM44）维护窗口：把原来要在 C_SIM19「重工工令輸入」里手工敲的
+    /// SAP和BAP 回线工令（SIM44）维护窗口：把原来要在 C_SIM19「重工工令輸入」里手工敲的
     /// 工令 / 机种（料号）/ 线别 / 日期 / 数量，直接在 ORT 回线界面里查询、新增、修改。
     /// 走 32 位桥接进程连 Oracle（见 MesService），首次操作时按需提示登录。
     /// </summary>
@@ -51,7 +51,7 @@ namespace ORT一键报告.Plans.Views
                 }
                 if (!string.IsNullOrWhiteSpace(modelHint) && string.IsNullOrWhiteSpace(txt_part.Text))
                 {
-                    // 机种名只作为「查料号」的提示，不自动写进料号栏（避免把机种名当料号写进 MES）
+                    // 机种名只作为「查料号」的提示，不自动写进料号栏（避免把机种名当料号写进 SAP和BAP）
                     SetStatus(string.Format(LanguageService.Get("Sim44_ModelHintFormat"), modelHint));
                 }
                 if (_service.IsLoggedIn)

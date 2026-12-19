@@ -9,7 +9,7 @@ using System.Text;
 namespace ORT一键报告.Services.Mes
 {
     /// <summary>
-    /// MES 个人数据库账号凭据的读写与加解密（每人一份，靠 Windows 用户隔离）。
+    /// SAP和BAP 个人数据库账号凭据的读写与加解密（每人一份，靠 Windows 用户隔离）。
     /// 查表/写表用的共用账号在 <see cref="MesAdminCredentialStore"/> 里，由管理员配置。
     /// 文件：%LocalAppData%\ORT实验室管理系统\mes.json（与登录 cookie 同一个目录，互不覆盖）；
     /// 改名前的 sim44.json 仍会兜底读取，下次保存时自动写到新文件。
@@ -60,7 +60,7 @@ namespace ORT一键报告.Services.Mes
                 }
                 catch (Exception ex)
                 {
-                    Logger.Warn($"读取 MES 凭据失败（按无凭据处理）：{ex.Message}");
+                    Logger.Warn($"读取 SAP和BAP 凭据失败（按无凭据处理）：{ex.Message}");
                     return null;
                 }
             }
@@ -85,7 +85,7 @@ namespace ORT一键报告.Services.Mes
                 }
                 catch (Exception ex)
                 {
-                    Logger.Error(ex, "保存 MES 凭据失败");
+                    Logger.Error(ex, "保存 SAP和BAP 凭据失败");
                 }
             }
         }
@@ -133,7 +133,7 @@ namespace ORT一键报告.Services.Mes
                 }
                 catch (Exception ex)
                 {
-                    Logger.Warn($"删除 MES 凭据失败：{ex.Message}");
+                    Logger.Warn($"删除 SAP和BAP 凭据失败：{ex.Message}");
                 }
             }
         }
@@ -153,7 +153,7 @@ namespace ORT一键报告.Services.Mes
             }
             catch (Exception ex)
             {
-                Logger.Warn($"解密 MES 密码失败（可能换了 Windows 用户或电脑）：{ex.Message}");
+                Logger.Warn($"解密 SAP和BAP 密码失败（可能换了 Windows 用户或电脑）：{ex.Message}");
                 return null;
             }
         }

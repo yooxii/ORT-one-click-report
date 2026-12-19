@@ -102,7 +102,7 @@ namespace ORT一键报告.Plans.Views
                 : "未登入";
             txt_user.ToolTip = _mes.IsLoggedIn
                 ? $"個人身份：{_mes.IdentityUser}\n連線帳號：{_mes.CurrentUser}\n資料源：{_mes.CurrentSource}"
-                : "尚未登入 MES";
+                : "尚未登入 SAP和BAP";
         }
 
         private bool EnsureLogin()
@@ -265,7 +265,7 @@ namespace ORT一键报告.Plans.Views
         {
             if (!EnsureLogin())
             {
-                SetStatus("尚未登入 MES，查詢取消。");
+                SetStatus("尚未登入 SAP和BAP，查詢取消。");
                 return;
             }
             try
@@ -333,7 +333,7 @@ namespace ORT一键报告.Plans.Views
             }
             if (!EnsureLogin())
             {
-                SetStatus("尚未登入 MES，無法新增。");
+                SetStatus("尚未登入 SAP和BAP，無法新增。");
                 return;
             }
 
@@ -370,7 +370,7 @@ namespace ORT一键报告.Plans.Views
             }
             if (!EnsureLogin())
             {
-                SetStatus("尚未登入 MES，無法修改。");
+                SetStatus("尚未登入 SAP和BAP，無法修改。");
                 return;
             }
             FillForm(_selectedRecord);
@@ -394,7 +394,7 @@ namespace ORT一键报告.Plans.Views
             }
             if (!EnsureLogin())
             {
-                SetStatus("尚未登入 MES，無法刪除。");
+                SetStatus("尚未登入 SAP和BAP，無法刪除。");
                 return;
             }
             string message = "確定要刪除這筆 SIM621 記錄嗎？此動作無法復原。\n\n"
@@ -481,7 +481,7 @@ namespace ORT一键报告.Plans.Views
         {
             if (!EnsureLogin())
             {
-                SetStatus("尚未登入 MES，無法新增。");
+                SetStatus("尚未登入 SAP和BAP，無法新增。");
                 return;
             }
             if (!TryNormalizeStartDate(out DateTime start))
@@ -507,7 +507,7 @@ namespace ORT一键报告.Plans.Views
                 int affected = _mes.InsertOrtRecord(request, out int seqNo);
                 if (affected <= 0)
                 {
-                    _ = MessageBoxEx.Show(Window.GetWindow(this), "MES 沒有寫入任何資料，請核對欄位後再試。",
+                    _ = MessageBoxEx.Show(Window.GetWindow(this), "SAP和BAP 沒有寫入任何資料，請核對欄位後再試。",
                         "新增失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -538,7 +538,7 @@ namespace ORT一键报告.Plans.Views
             }
             if (!EnsureLogin())
             {
-                SetStatus("尚未登入 MES，無法修改。");
+                SetStatus("尚未登入 SAP和BAP，無法修改。");
                 return;
             }
             if (!TryNormalizeStartDate(out DateTime start))
@@ -559,7 +559,7 @@ namespace ORT一键报告.Plans.Views
                     start.ToString("yyyyMMdd"), dateCode, txt_TestUser.Text.Trim());
                 if (affected <= 0)
                 {
-                    _ = MessageBoxEx.Show(Window.GetWindow(this), "MES 沒有更新任何資料（ROWID 可能已變化，請重新查詢）。",
+                    _ = MessageBoxEx.Show(Window.GetWindow(this), "SAP和BAP 沒有更新任何資料（ROWID 可能已變化，請重新查詢）。",
                         "修改失敗", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
@@ -661,7 +661,7 @@ namespace ORT一键报告.Plans.Views
                 }
                 else
                 {
-                    SetStatus("已從 MES 帶出資料。");
+                    SetStatus("已從 SAP和BAP 帶出資料。");
                 }
             }
             catch (Exception ex)

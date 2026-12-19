@@ -65,7 +65,7 @@ namespace ORT一键报告.Plans.ViewModels
         private readonly ReportScanService _reportScan;
         private readonly HighCostTaskCoordinator _coordinator;
 
-        /// <summary>MES 测试记录登记（提交保存成功后按勾选项自动登记 SIM621）</summary>
+        /// <summary>SAP和BAP 测试记录登记（提交保存成功后按勾选项自动登记 SIM621）</summary>
         private readonly OrtRegistrationService _ortRegistrar;
 
         /// <summary>
@@ -1822,7 +1822,7 @@ namespace ORT一键报告.Plans.ViewModels
                 string op = _permission.CurrentUser;
                 int added = 0, modified = 0, deleted = 0;
 
-                // 勾了「同时登记 MES 测试记录」的记录：先记下快照，等写库成功后再去 MES 登记
+                // 勾了「同时登记 SAP和BAP 测试记录」的记录：先记下快照，等写库成功后再去 SAP和BAP 登记
                 List<Plan> ortPendingPlans = _pendingPlanAdded
                     .Where(p => p != null && p.RegisterOrtOnSave).ToList();
                 List<Requisition> ortPendingReqs = _pendingReqAdded
@@ -1905,7 +1905,7 @@ namespace ORT一键报告.Plans.ViewModels
                 Refresh();
                 StatusMessage = $"保存成功: 新增{added} 修改{modified} 删除{deleted}";
 
-                // 「同时登记 MES 测试记录」：写库成功之后再登记（失败不影响已保存的主记录，单独提示）
+                // 「同时登记 SAP和BAP 测试记录」：写库成功之后再登记（失败不影响已保存的主记录，单独提示）
                 StartOrtRegistration(ortPendingReqs, ortPendingPlans);
             }
             catch (Exception ex)
@@ -1916,10 +1916,10 @@ namespace ORT一键报告.Plans.ViewModels
             }
         }
 
-        /* ###############################  MES 测试记录登记（SIM621）  ################################ */
+        /* ###############################  SAP和BAP 测试记录登记（SIM621）  ################################ */
 
         /// <summary>
-        /// 把这一批「勾了同时登记」的领用/计划配对，然后在后台逐条去 MES 登记（SIM621）。
+        /// 把这一批「勾了同时登记」的领用/计划配对，然后在后台逐条去 SAP和BAP 登记（SIM621）。
         /// 界面先回「已保存」，登记结果再用状态栏 + 汇总提示告知；失败不影响主记录。
         /// </summary>
         private async void StartOrtRegistration(List<Requisition> requisitions, List<Plan> plans)
@@ -1935,7 +1935,7 @@ namespace ORT一键报告.Plans.ViewModels
                 if (!_ortRegistrar.EnsureLogin(Application.Current?.MainWindow))
                 {
                     StatusMessage = LanguageService.Get("Ort_Msg_LoginSkipped");
-                    _logger.Info("跳过了 MES 测试记录登记：未登录 MES 数据库");
+                    _logger.Info("跳过了 SAP和BAP 测试记录登记：未登录 SAP和BAP 数据库");
                     return;
                 }
 
@@ -1978,7 +1978,7 @@ namespace ORT一键报告.Plans.ViewModels
                 StatusMessage = string.Format(LanguageService.Get("Ort_Msg_RegisterSummary"), ok, failures.Count);
                 if (failures.Count > 0)
                 {
-                    _logger.Warn($"MES 测试记录登记失败 {failures.Count} 条：{string.Join("；", failures)}");
+                    _logger.Warn($"SAP和BAP 测试记录登记失败 {failures.Count} 条：{string.Join("；", failures)}");
                     _ = MessageBoxEx.Show(
                         string.Format(LanguageService.Get("Ort_Msg_RegisterFailedFormat"),
                             string.Join("\n", failures.Take(8))),
@@ -1987,7 +1987,7 @@ namespace ORT一键报告.Plans.ViewModels
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "MES 测试记录登记异常（主记录已保存）");
+                _logger.Error(ex, "SAP和BAP 测试记录登记异常（主记录已保存）");
                 StatusMessage = LanguageService.Get("Ort_Msg_RegisterError");
                 _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Ort_Msg_RegisterFailedFormat"), ex.Message),
                     LanguageService.Get("Cap_Info"));

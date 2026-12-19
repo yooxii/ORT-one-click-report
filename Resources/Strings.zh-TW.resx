@@ -3904,10 +3904,10 @@
     <value>拖動頁籤可改變順序，拖出頁籤條放手即可浮出成獨立視窗（雙擊也能浮出）</value>
   </data>
   <data name="Sim44_Title" xml:space="preserve">
-    <value>MES 回線工令（SIM44）</value>
+    <value>SAP和BAP 回線工令（SIM44）</value>
   </data>
   <data name="Sim44_Status_Db" xml:space="preserve">
-    <value>MES 資料庫：</value>
+    <value>SAP和BAP 資料庫：</value>
   </data>
   <data name="Sim44_Status_NotLoggedIn" xml:space="preserve">
     <value>未登入</value>
@@ -3967,7 +3967,7 @@
     <value>查料號</value>
   </data>
   <data name="Sim44_LookupPartHint" xml:space="preserve">
-    <value>選擇要從 MES 帶入的料號</value>
+    <value>選擇要從 SAP和BAP 帶入的料號</value>
   </data>
   <data name="Sim44_Field_LineNoHint" xml:space="preserve">
     <value>線別代號（如 A01）</value>
@@ -4072,10 +4072,10 @@
     <value>環境異常</value>
   </data>
   <data name="Sim44_Login_Title" xml:space="preserve">
-    <value>MES 資料庫登入</value>
+    <value>SAP和BAP 資料庫登入</value>
   </data>
   <data name="Sim44_Login_Hint" xml:space="preserve">
-    <value>回線登記要寫 MES 的工令表（SIM44），需要你的資料庫帳號。密碼加密儲存在本機，不會外傳。</value>
+    <value>回線登記要寫 SAP和BAP 的工令表（SIM44），需要你的資料庫帳號。密碼加密儲存在本機，不會外傳。</value>
   </data>
   <data name="Sim44_Login_User" xml:space="preserve">
     <value>帳號</value>
@@ -4102,7 +4102,7 @@
     <value>連不上資料庫伺服器，請確認在公司內網。</value>
   </data>
   <data name="Sim44_Msg_Environment" xml:space="preserve">
-    <value>MES 執行環境異常（缺少橋接程式或 Oracle 用戶端）。</value>
+    <value>SAP和BAP 執行環境異常（缺少橋接程式或 Oracle 用戶端）。</value>
   </data>
   <data name="Sim44_Status_LoggingIn" xml:space="preserve">
     <value>登入中…</value>
@@ -4114,7 +4114,7 @@
     <value>修改密碼</value>
   </data>
   <data name="UserCenter_DbPasswordSection" xml:space="preserve">
-    <value>MES 資料庫密碼（回線工令登記）</value>
+    <value>SAP和BAP 資料庫密碼（回線工令登記）</value>
   </data>
   <data name="UserCenter_DbPasswordExpiry" xml:space="preserve">
     <value>密碼到期</value>
@@ -4135,7 +4135,7 @@
     <value>新舊密碼不能相同</value>
   </data>
   <data name="UserCenter_ConfirmChangeDbPassword" xml:space="preserve">
-    <value>確定把 MES 資料庫密碼改成：{0} ？改完立即生效。</value>
+    <value>確定把 SAP和BAP 資料庫密碼改成：{0} ？改完立即生效。</value>
   </data>
   <data name="UserCenter_DbPasswordChanged" xml:space="preserve">
     <value>資料庫密碼已修改</value>
@@ -4162,19 +4162,19 @@
     <value>尚未設定（第一次登記回線工令時會提示登入）</value>
   </data>
   <data name="UserCenter_DbPasswordStateFormat" xml:space="preserve">
-    <value>MES 資料庫密碼：{0}</value>
+    <value>SAP和BAP 資料庫密碼：{0}</value>
   </data>
   <data name="ReqReturn_MesHint" xml:space="preserve">
-    <value>還需要把這條回線登記到 MES（工令表 SIM44）。</value>
+    <value>還需要把這條回線登記到 SAP和BAP（工令表 SIM44）。</value>
   </data>
   <data name="ReqReturn_MesOpen" xml:space="preserve">
-    <value>登記 MES 工令</value>
+    <value>登記 SAP和BAP 工令</value>
   </data>
   <data name="ReqReturn_MesNeedRtOrder" xml:space="preserve">
-    <value>沒有回線RT工令，無法登記 MES 工令</value>
+    <value>沒有回線RT工令，無法登記 SAP和BAP 工令</value>
   </data>
   <data name="ReqReturn_MesSaved" xml:space="preserve">
-    <value>已在 MES 登記/更新該工令</value>
+    <value>已在 SAP和BAP 登記/更新該工令</value>
   </data>
   <data name="Common_Query" xml:space="preserve">
     <value>查詢</value>
@@ -4183,7 +4183,7 @@
     <value>SAP和BAP程式</value>
   </data>
   <data name="MainWindow_ToolTip_SpPrograms" xml:space="preserve">
-    <value>公司 MES 常用舊程式的集合：回線工令登記、OQC 測試記錄查詢等，點一下直接開啟</value>
+    <value>公司 SAP和BAP 常用舊程式的集合：回線工令登記、OQC 測試記錄查詢等，點一下直接開啟</value>
   </data>
   <data name="SpPrograms_Title" xml:space="preserve">
     <value>SAP和BAP程式</value>
@@ -4219,22 +4219,22 @@
     <value>啟動失敗：{0}</value>
   </data>
   <data name="SpPrograms_Sim44_Name" xml:space="preserve">
-    <value>回線工令登記（MES SIM44）</value>
+    <value>回線工令登記（SAP和BAP SIM44）</value>
   </data>
   <data name="SpPrograms_Sim44_Desc" xml:space="preserve">
-    <value>回線時把工令、料號/機種、線別、日期、數量登記進 MES；可查詢與修改</value>
+    <value>回線時把工令、料號/機種、線別、日期、數量登記進 SAP和BAP；可查詢與修改</value>
   </data>
   <data name="SpPrograms_Oqc_Name" xml:space="preserve">
     <value>OQC 測試記錄查詢</value>
   </data>
   <data name="SpPrograms_Oqc_Desc" xml:space="preserve">
-    <value>原生查詢 MES 的 OQC 檢驗記錄（SIM92/SIM96/SIM94），依料號/日期/棧板/工令/條碼過濾</value>
+    <value>原生查詢 SAP和BAP 的 OQC 檢驗記錄（SIM92/SIM96/SIM94），依料號/日期/棧板/工令/條碼過濾</value>
   </data>
   <data name="SpPrograms_Inventory_Name" xml:space="preserve">
     <value>成品庫存查詢</value>
   </data>
   <data name="SpPrograms_Inventory_Desc" xml:space="preserve">
-    <value>原生查詢 MES 成品庫存（在庫棧板 + 逾期判定），依料號與入庫日期過濾</value>
+    <value>原生查詢 SAP和BAP 成品庫存（在庫棧板 + 逾期判定），依料號與入庫日期過濾</value>
   </data>
   <data name="SpPrograms_MoWorkOrder_Name" xml:space="preserve">
     <value>小工令生產計劃查詢（C_IVI540_BL）</value>
@@ -4246,19 +4246,19 @@
     <value>準備領用（預領匯入來源）</value>
   </data>
   <data name="SpPrograms_PreIssue_Desc" xml:space="preserve">
-    <value>原生查詢 MES 準備領用單（IVM530_MP），依單據日期/單據號/料號過濾；預領匯入來自這裡</value>
+    <value>原生查詢 SAP和BAP 準備領用單（IVM530_MP），依單據日期/單據號/料號過濾；預領匯入來自這裡</value>
   </data>
   <data name="Plans_Batch_MesToolTip" xml:space="preserve">
-    <value>把清單裡選取的那筆（沒選就用第一筆）帶到 MES 工令登記視窗，工令/線別/日期/數量已預填</value>
+    <value>把清單裡選取的那筆（沒選就用第一筆）帶到 SAP和BAP 工令登記視窗，工令/線別/日期/數量已預填</value>
   </data>
   <data name="Sim44_Msg_NoTable" xml:space="preserve">
-    <value>登入成功，但這個帳號讀不到 MES 的工令表（缺授權或同義字），請讓 DBA 授權後再試。</value>
+    <value>登入成功，但這個帳號讀不到 SAP和BAP 的工令表（缺授權或同義字），請讓 DBA 授權後再試。</value>
   </data>
   <data name="Sim44_Msg_NeedDba" xml:space="preserve">
     <value>如果只是讀取要權限，請把下面這句發給 DBA：GRANT SELECT, INSERT, UPDATE ON APITECH.SIM44 TO 你的帳號;</value>
   </data>
   <data name="Sim44_Settings_Title" xml:space="preserve">
-    <value>MES 連線設定</value>
+    <value>SAP和BAP 連線設定</value>
   </data>
   <data name="Sim44_Settings_Intro" xml:space="preserve">
     <value>登入成功卻提示「表不存在」時，通常換個表名寫法就能通：先試 SIM44，不行再試 庫名.SIM44（例如 APITECH.SIM44）。改完重新登入生效。</value>
@@ -4345,10 +4345,10 @@
     <value>開啟原程式</value>
   </data>
   <data name="Oqc_SourceHint" xml:space="preserve">
-    <value>資料來自 MES 的 SIM92 / SIM96 / SIM94（SQL 還原自原 OQC 查詢程式）</value>
+    <value>資料來自 SAP和BAP 的 SIM92 / SIM96 / SIM94（SQL 還原自原 OQC 查詢程式）</value>
   </data>
   <data name="Oqc_Msg_NeedLogin" xml:space="preserve">
-    <value>請先登入 MES 資料庫。</value>
+    <value>請先登入 SAP和BAP 資料庫。</value>
   </data>
   <data name="Oqc_Msg_ReadyFormat" xml:space="preserve">
     <value>已登入：{0}。填條件後點「查詢」。</value>
@@ -4375,7 +4375,7 @@
     <value>已開啟</value>
   </data>
   <data name="ProdQuery_Title" xml:space="preserve">
-    <value>MES 生產查詢（月排程 / 準備領用）</value>
+    <value>SAP和BAP 生產查詢（月排程 / 準備領用）</value>
   </data>
   <data name="ProdQuery_TabSchedule" xml:space="preserve">
     <value>月排程 / 小工令</value>
@@ -4396,7 +4396,7 @@
     <value>料號</value>
   </data>
   <data name="ProdQuery_Msg_NeedLogin" xml:space="preserve">
-    <value>請先登入 MES 資料庫。</value>
+    <value>請先登入 SAP和BAP 資料庫。</value>
   </data>
   <data name="ProdQuery_Msg_CountFormat" xml:space="preserve">
     <value>共 {0} 筆</value>
@@ -4420,7 +4420,7 @@
     <value>入庫日期</value>
   </data>
   <data name="ProdQuery_StockPartHint" xml:space="preserve">
-    <value>料號要與 MES 完全一致（原程式也是精確比對）</value>
+    <value>料號要與 SAP和BAP 完全一致（原程式也是精確比對）</value>
   </data>
   <data name="ProdQuery_StockHint" xml:space="preserve">
     <value>只列未報廢、未領用核銷的在庫棧板；超過 180 天標「逾期」</value>
@@ -4459,10 +4459,10 @@
     <value>登記 e-lab 測試記錄</value>
   </data>
   <data name="Ort_RegisterOnSaveHint" xml:space="preserve">
-    <value>勾選後，提交保存成功會按這一行自動在 e-lab（MES 的 SIM621）建一條測試記錄；失敗不影響已保存的記錄。</value>
+    <value>勾選後，提交保存成功會按這一行自動在 e-lab（SAP和BAP 的 SIM621）建一條測試記錄；失敗不影響已保存的記錄。</value>
   </data>
   <data name="Ort_Msg_LoginSkipped" xml:space="preserve">
-    <value>已保存；e-lab 測試記錄未登記（未登入 MES 資料庫）</value>
+    <value>已保存；e-lab 測試記錄未登記（未登入 SAP和BAP 資料庫）</value>
   </data>
   <data name="Ort_Msg_RegisterSummary" xml:space="preserve">
     <value>e-lab 測試記錄：成功 {0} 條，失敗 {1} 條</value>
@@ -4481,7 +4481,7 @@
     <value>ORT 報告上傳…</value>
   </data>
   <data name="OrtUpload_MenuToolTip" xml:space="preserve">
-    <value>查 MES 裡的 ORT 測試記錄，把報告壓縮檔上傳到共享目錄並呈核（相當於 C_SIM529 的 Test Report）</value>
+    <value>查 SAP和BAP 裡的 ORT 測試記錄，把報告壓縮檔上傳到共享目錄並呈核（相當於 C_SIM529 的 Test Report）</value>
   </data>
   <data name="OrtUpload_QuerySection" xml:space="preserve">
     <value>查詢測試記錄</value>
@@ -4574,7 +4574,7 @@
     <value>先按「查詢」查出測試記錄，再選一條上傳報告。</value>
   </data>
   <data name="OrtUpload_Msg_NeedLogin" xml:space="preserve">
-    <value>還沒登入 MES 資料庫，先登入再查詢。</value>
+    <value>還沒登入 SAP和BAP 資料庫，先登入再查詢。</value>
   </data>
   <data name="OrtUpload_Msg_QueryDone" xml:space="preserve">
     <value>查到 {0} 條，其中 {1} 條還沒上傳。</value>
@@ -4640,7 +4640,7 @@
     <value>IVM540 / IVM530_MP 在 BMRP2 庫：舊程式連的就是 bmrp2 別名（AIX_BMRP2.world）。留空表示與上面的資料源相同。</value>
   </data>
   <data name="SpPrograms_Menu_Login" xml:space="preserve">
-    <value>MES 登入</value>
+    <value>SAP和BAP 登入</value>
   </data>
   <data name="SpPrograms_Menu_LoginSap" xml:space="preserve">
     <value>登入 SAP 環境（BSFC）</value>
@@ -4655,13 +4655,13 @@
     <value>已登入：身份 {0}，共用帳號 {1}，目前庫 {2}</value>
   </data>
   <data name="SpPrograms_Msg_LoggedOut" xml:space="preserve">
-    <value>已登出 MES</value>
+    <value>已登出 SAP和BAP</value>
   </data>
   <data name="Mes_Settings_BusinessTestFailed" xml:space="preserve">
     <value>共用帳號驗證失敗（已保存，但可能用不了）：{0}</value>
   </data>
   <data name="Mes_Admin_Title" xml:space="preserve">
-    <value>MES 共用帳號（管理員配置）</value>
+    <value>SAP和BAP 共用帳號（管理員配置）</value>
   </data>
   <data name="Mes_Admin_Intro" xml:space="preserve">
     <value>一般使用者用自己的工號和密碼驗證身份；實際查表、寫表統一使用這裡配置的讀寫共用帳號。本配置對本機所有 Windows 使用者生效，只有管理員可以修改。</value>
@@ -4682,7 +4682,7 @@
     <value>目前共用帳號：{0}（上次儲存：{1}，操作人：{2}）</value>
   </data>
   <data name="Mes_Admin_StatusUnconfigured" xml:space="preserve">
-    <value>管理員尚未配置共用帳號，MES 查詢和寫入暫時不可用。</value>
+    <value>管理員尚未配置共用帳號，SAP和BAP 查詢和寫入暫時不可用。</value>
   </data>
   <data name="Mes_Admin_NoAdmin" xml:space="preserve">
     <value>需要在管理員視窗中配置：請點擊「管理員配置共用帳號…」，並在 Windows 提示時允許。</value>

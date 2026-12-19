@@ -411,7 +411,7 @@ order by ym,line_no,dt,part_no";
             return limit > 20000 ? 20000 : limit;
         }
 
-        /// <summary>日期統一成 MES 用的 yyyyMMdd（去掉使用者輸入的 / 或 -）</summary>
+        /// <summary>日期統一成 SAP和BAP 用的 yyyyMMdd（去掉使用者輸入的 / 或 -）</summary>
         private static string Date8(string text)
         {
             string s = (text ?? "").Trim().Replace("/", "").Replace("-", "");
@@ -492,7 +492,7 @@ order by ym,line_no,dt,part_no";
             }
             catch
             {
-                // 查不到就按字符串处理（MES 里日期大多是 yyyyMMdd 字符串）
+                // 查不到就按字符串处理（SAP和BAP 里日期大多是 yyyyMMdd 字符串）
             }
             return _prodDateType == "DATE";
         }

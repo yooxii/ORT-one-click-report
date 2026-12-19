@@ -64,7 +64,7 @@ namespace ORT一键报告.Main.Views
                 : string.Format(LanguageService.Get("UserCenter_CookieExpiryFormat"), expiry.Value.ToString("yyyy/M/d HH:mm"));
         }
 
-        /// <summary>密码入口的一句话状态：本程序密码有没有设 + MES 数据库密码还剩几天</summary>
+        /// <summary>密码入口的一句话状态：本程序密码有没有设 + SAP和BAP 数据库密码还剩几天</summary>
         private void UpdatePasswordState(User user)
         {
             bool hasPassword = AuthService.HasPassword(user);

@@ -299,7 +299,7 @@ namespace ORT一键报告
             }
         }
 
-        /// <summary>以管理员身份运行时只打开「MES 共用账号」配置窗口，保存/关闭后直接退出。</summary>
+        /// <summary>以管理员身份运行时只打开「SAP和BAP 共用账号」配置窗口，保存/关闭后直接退出。</summary>
         private void RunMesAdminSettings()
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -317,7 +317,7 @@ namespace ORT一键报告
             }
             catch (Exception ex)
             {
-                logger.Error(ex, "打开 MES 管理员配置窗口失败");
+                logger.Error(ex, "打开 SAP和BAP 管理员配置窗口失败");
                 _ = MessageBoxEx.Show("打开管理员配置窗口失败：" + ex.Message, "ORT实验室管理系统",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }

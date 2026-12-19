@@ -13,7 +13,7 @@ namespace ORT一键报告.Plans.Views
 {
     /// <summary>
     /// 月排程表查詢（原 C_IVI540_BL 的 TForm4）：按日期區間/線別/機種，查各線別每天的 MP 類排程數量與合計。
-    /// 唯讀：原程式還能直接改 IVT540 的格子，本程式只提供查詢與下載，不改寫 MES。
+    /// 唯讀：原程式還能直接改 IVT540 的格子，本程式只提供查詢與下載，不改寫 SAP和BAP。
     /// </summary>
     public partial class ProductionScheduleView : UserControl
     {
@@ -68,7 +68,7 @@ namespace ORT一键报告.Plans.Views
             }
             if (!await EnsureLoginAsync())
             {
-                txt_hint.Text = "尚未登入 MES，查詢取消。";
+                txt_hint.Text = "尚未登入 SAP和BAP，查詢取消。";
                 return;
             }
             if (dp_from.SelectedDate == null || dp_to.SelectedDate == null)

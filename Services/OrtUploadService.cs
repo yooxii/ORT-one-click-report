@@ -159,7 +159,7 @@ namespace ORT一键报告.Services
                     (uploadUser ?? "").Trim(), endDate ?? "", finalResult);
                 if (affected <= 0)
                 {
-                    return (false, "MES 没有更新任何记录（ROWID 可能已变化，请重新查询）", "", false);
+                    return (false, "SAP和BAP 没有更新任何记录（ROWID 可能已变化，请重新查询）", "", false);
                 }
 
                 _logger.Info($"ORT 报告上传成功：ORT_NO={record.PalletNo} 报告={fileName} 版本={fileVer} "

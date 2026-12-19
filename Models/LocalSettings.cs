@@ -52,7 +52,7 @@ namespace ORT一键报告.Models
         /// <summary>预领的更新提醒设置（每周排程提醒 / 每天看板提醒，本机保存）</summary>
         public PreIssueReminderSettings PreIssueReminders { get; set; } = new PreIssueReminderSettings();
 
-        /// <summary>MES（SIM44 回线工令）连接设置（本机保存：不同厂区/测试库可能用不同别名）</summary>
+        /// <summary>SAP和BAP（SIM44 回线工令）连接设置（本机保存：不同厂区/测试库可能用不同别名）</summary>
         public MesSettings Sim44 { get; set; } = new MesSettings();
 
         /// <summary>
@@ -63,7 +63,7 @@ namespace ORT一键报告.Models
     }
 
     /// <summary>
-    /// MES 回线工令（SIM44 表）的连接设置，存本机：
+    /// SAP和BAP 回线工令（SIM44 表）的连接设置，存本机：
     /// 数据库别名走 Oracle 的 tnsnames（默认与 BDE 别名 BSFC 指向同一个库），
     /// 表名允许带 schema 前缀（例如 APITECH.SIM44），桥接程序路径用于非常规安装位置。
     /// </summary>
@@ -125,7 +125,7 @@ namespace ORT一键报告.Models
 
         /// <summary>
         /// 小工令 / 機種 / 月排程查詢用的事業部代碼（原 C_IVI540_BL 的 DIV 參數，對應 IVM540/IVM05 的 DIVISION_CODE）。
-        /// 默认 H；厂区不同可在 MES 连接设置里改。
+        /// 默认 H；厂区不同可在 SAP和BAP 连接设置里改。
         /// </summary>
         public string ProductionDivisionCode { get; set; } = "H";
 
@@ -138,7 +138,7 @@ namespace ORT一键报告.Models
         /// </summary>
         public string OrtTesterMap { get; set; } = "Gang_Li=20302362;Lucas Li=22400616;Nora=22400617";
 
-        /// <summary>新增领用/计划时，「同时登记 MES 测试记录」默认勾选</summary>
+        /// <summary>新增领用/计划时，「同时登记 SAP和BAP 测试记录」默认勾选</summary>
         public bool OrtRegisterByDefault { get; set; }
     }
 

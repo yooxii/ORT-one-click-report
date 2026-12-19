@@ -49,7 +49,7 @@
         <TextBlock Grid.Row="5" Grid.ColumnSpan="2" Margin="0,6,0,0" TextWrapping="Wrap"
                    Foreground="{DynamicResource TextSecondaryBrush}" Text="{lex:Loc ReqReturn_Hint}"/>
 
-        <!--MES 回线工令（SIM44）：原来要手工到 C_SIM19「重工工令輸入」里敲，这里可以一键登记/修改-->
+        <!--SAP和BAP 回线工令（SIM44）：原来要手工到 C_SIM19「重工工令輸入」里敲，这里可以一键登记/修改-->
         <Border Grid.Row="6" Grid.ColumnSpan="2" BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,8,0,0">
             <Grid>

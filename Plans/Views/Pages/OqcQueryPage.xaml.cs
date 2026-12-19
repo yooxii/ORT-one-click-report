@@ -18,7 +18,7 @@ namespace ORT一键报告.Plans.Views
     /// OQC 测试记录查询（原生实现，不依赖 C_SII51.EXE）。
     /// SQL 从原程式里还原：主表是 SIM92（托盘主档）+ SIM96（检验结果）+ SIM94（条码明细）的联接，
     /// 按料号/日期区间/托盘号/工令/条码/结果/状态过滤；下方明细按托盘号查 SIM94 的条码级数据。
-    /// 需要先登录 MES 数据库（与回线工令共用同一套连接与账号）。
+    /// 需要先登录 SAP和BAP 数据库（与回线工令共用同一套连接与账号）。
     /// </summary>
     public partial class OqcQueryPage : UserControl
     {
@@ -77,7 +77,7 @@ namespace ORT一键报告.Plans.Views
             btn_clear.IsEnabled = !_busy;
         }
 
-        /// <summary>确保已登录：没登录先试本机凭据，再不行弹 MES 登录框</summary>
+        /// <summary>确保已登录：没登录先试本机凭据，再不行弹 SAP和BAP 登录框</summary>
         private async Task<bool> EnsureLoginAsync()
         {
             if (_service.IsLoggedIn)

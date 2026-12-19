@@ -5,7 +5,7 @@ using System;
 namespace ORT一键报告.Tests
 {
     /// <summary>
-    /// 登记 MES 测试记录 / 报告上传的取值规则（纯函数，不连库）：
+    /// 登记 SAP和BAP 测试记录 / 报告上传的取值规则（纯函数，不连库）：
     /// 处置结果繁体映射、产品阶段归一、报告版本递增、月份归属、登记前必填检查。
     /// </summary>
     [TestFixture]
@@ -42,7 +42,7 @@ namespace ORT一键报告.Tests
         [Test]
         public void 处置结果_落库值必须是繁体原文()
         {
-            // 老程式是 Big5 环境、库里存的是这两个字面量，写简体 MES 报表会对不上
+            // 老程式是 Big5 环境、库里存的是这两个字面量，写简体 SAP和BAP 报表会对不上
             Assert.That(OrtRecordRules.DisposeReturn, Is.EqualTo("回線"));
             Assert.That(OrtRecordRules.DisposeScrap, Is.EqualTo("報廢"));
             Assert.That(OrtRecordRules.Disposes, Does.Contain("NA"));

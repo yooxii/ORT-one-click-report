@@ -9,10 +9,10 @@ using System.Web.Script.Serialization;
 namespace MesBridge
 {
     /// <summary>
-    /// MES 桥接进程（32 位）。主程序用 CreateProcess 拉起它，通过 stdin/stdout 一行一条 JSON 通信。
+    /// SAP和BAP 桥接进程（32 位）。主程序用 CreateProcess 拉起它，通过 stdin/stdout 一行一条 JSON 通信。
     /// 用法： MesBridge.exe sim44            持续会话，逐行收请求
     ///        MesBridge.exe sim44 --selftest 离线检查 32 位 Oracle 客户端
-    /// 模块（第一个参数）决定走哪套实现：目前只有 sim44（MES 回线工令 SIM44）；
+    /// 模块（第一个参数）决定走哪套实现：目前只有 sim44（SAP和BAP 回线工令 SIM44）；
     /// 以后 OQC 测试记录、成品库存等程式要直连老库时，在同一进程里加模块即可。
     /// 请求示例：
     ///   {"op":"ping"}、{"op":"login","user":..,"pass":..,"dataSource":..}、{"op":"query",...}、
@@ -28,7 +28,7 @@ namespace MesBridge
             Console.OutputEncoding = new UTF8Encoding(false);
             Console.InputEncoding = Encoding.UTF8;
 
-            // 第一个非开关参数是「桥接模块」：sim44 = MES 回线工令（后续 OQC、库存等模块往这里加）
+            // 第一个非开关参数是「桥接模块」：sim44 = SAP和BAP 回线工令（后续 OQC、库存等模块往这里加）
             string module = "sim44";
             bool selftest = false;
             foreach (string raw in args)
@@ -635,7 +635,7 @@ namespace MesBridge
             }
         }
 
-        /// <summary>日期统一成 MES 认的 yyyy/MM/dd（START_DATE 是字符串列，不是 DATE）</summary>
+        /// <summary>日期统一成 SAP和BAP 认的 yyyy/MM/dd（START_DATE 是字符串列，不是 DATE）</summary>
         private static string NormalizeDate(string text)
         {
             if (string.IsNullOrWhiteSpace(text))

@@ -9,7 +9,7 @@ using System.Windows;
 namespace ORT一键报告.Services
 {
     /// <summary>
-    /// 「登记 MES 测试记录」（SIM621）的编排层：把领用/计划字段拼成请求 → 用条码查 MES 带出栈板/内控/版本…
+    /// 「登记 SAP和BAP 测试记录」（SIM621）的编排层：把领用/计划字段拼成请求 → 用条码查 SAP和BAP 带出栈板/内控/版本…
     /// → 校验 → 写库 → 把 ORT_NO 与登记时间回填到领用/计划行。
     ///
     /// 对应老程式 C_SIM529 的「新增」流程（选类别/项目 → 外控条码回车带出 → 选处置结果 → 开始时间 →
@@ -94,7 +94,7 @@ namespace ORT一键报告.Services
         }
 
         /// <summary>
-        /// 用条码把 MES 里的栈板/内控/工令/版本/品名规格/客户/产品别补齐（查不到就保留原值）。
+        /// 用条码把 SAP和BAP 里的栈板/内控/工令/版本/品名规格/客户/产品别补齐（查不到就保留原值）。
         /// </summary>
         public (bool ok, string message) FillFromMes(OrtRecordRequest request)
         {
@@ -143,14 +143,14 @@ namespace ORT一键报告.Services
                 }
                 if (!lookup.OrtPlanned)
                 {
-                    return (true, "MES 的 ORT 排程里没有查到这条工令（SIM94_YN='Y'），若确认要登记可继续。");
+                    return (true, "SAP和BAP 的 ORT 排程里没有查到这条工令（SIM94_YN='Y'），若确认要登记可继续。");
                 }
                 return (true, "");
             }
             catch (MesException ex)
             {
-                _logger.Warn($"查 MES 带出信息失败：{ex.Message}");
-                return (false, "查 MES 带出信息失败：" + ex.Message);
+                _logger.Warn($"查 SAP和BAP 带出信息失败：{ex.Message}");
+                return (false, "查 SAP和BAP 带出信息失败：" + ex.Message);
             }
         }
 
@@ -186,24 +186,24 @@ namespace ORT一键报告.Services
                 int affected = _mes.InsertOrtRecord(request, out int seqNo);
                 if (affected <= 0)
                 {
-                    return (false, "MES 没有写入任何数据，请核对字段后再试。");
+                    return (false, "SAP和BAP 没有写入任何数据，请核对字段后再试。");
                 }
                 if (seqNo > 0)
                 {
                     request.SeqNo = seqNo.ToString();
                 }
-                _logger.Info($"MES 测试记录登记成功：{request.BarCode} / 工令 {request.MoNo} / ORT_NO {request.PalletNo}"
+                _logger.Info($"SAP和BAP 测试记录登记成功：{request.BarCode} / 工令 {request.MoNo} / ORT_NO {request.PalletNo}"
                              + $" / 项目 {request.TestProject} / 处置 {request.Dispose}");
                 return (true, fillMessage);
             }
             catch (MesException ex)
             {
-                _logger.Error($"登记 MES 测试记录失败：{ex.Message}");
+                _logger.Error($"登记 SAP和BAP 测试记录失败：{ex.Message}");
                 return (false, ex.Message);
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "登记 MES 测试记录失败");
+                _logger.Error(ex, "登记 SAP和BAP 测试记录失败");
                 return (false, ex.Message);
             }
         }
@@ -223,7 +223,7 @@ namespace ORT一键报告.Services
             }
             catch (Exception ex)
             {
-                // 查重失败不拦路：宁可多一条，也不让用户登记不了（真正的重复由 MES 那边报）
+                // 查重失败不拦路：宁可多一条，也不让用户登记不了（真正的重复由 SAP和BAP 那边报）
                 _logger.Warn($"登记前查重失败，继续登记：{ex.Message}");
                 return false;
             }

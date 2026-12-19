@@ -1520,7 +1520,7 @@ namespace ORT一键报告.Plans.Views
         }
 
         /// <summary>
-        /// 工具菜单「ORT 报告上传…」：查 MES 的 ORT 测试记录 → 选 zip → 上传到共享并写回 SIM621 → 呈核。
+        /// 工具菜单「ORT 报告上传…」：查 SAP和BAP 的 ORT 测试记录 → 选 zip → 上传到共享并写回 SIM621 → 呈核。
         /// 相当于老程式 C_SIM529 的 Test Report 窗口。
         /// </summary>
         private void Menu_OrtUpload_Click(object sender, RoutedEventArgs e)

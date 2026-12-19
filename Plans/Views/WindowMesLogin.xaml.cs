@@ -8,7 +8,7 @@ using System.Windows;
 namespace ORT一键报告.Plans.Views
 {
     /// <summary>
-    /// MES 数据库登录框：用户没在本机存过密码（或存的不对）时弹出。
+    /// SAP和BAP 数据库登录框：用户没在本机存过密码（或存的不对）时弹出。
     /// 勾「记住密码」会用 DPAPI 加密保存到当前 Windows 用户目录，下次自动登录。
     /// </summary>
     public partial class WindowMesLogin : Window
@@ -80,7 +80,7 @@ namespace ORT一键报告.Plans.Views
                 switch (outcome)
                 {
                     case MesService.LoginOutcome.Success:
-                        _logger.Info($"MES 数据库登录成功：{actualUser}"
+                        _logger.Info($"SAP和BAP 数据库登录成功：{actualUser}"
                                      + (string.IsNullOrWhiteSpace(message) ? "" : "｜警告：" + message));
                         DialogResult = true;
                         return;

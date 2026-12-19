@@ -7,7 +7,7 @@ using System.Collections.Generic;
 namespace ORT一键报告.Services.Mes
 {
     /// <summary>
-    /// SIM44（MES 回线工令）服务：统一管理「登录态 + 连接设置 + 凭据」，
+    /// SIM44（SAP和BAP 回线工令）服务：统一管理「登录态 + 连接设置 + 凭据」，
     /// 界面只跟这一层打交道，不直接碰桥接进程。
     /// 登录态是进程级的（程序开着就一直有效），密码按用户意愿加密存本机。
     /// </summary>
@@ -55,7 +55,7 @@ namespace ORT一键报告.Services.Mes
             string businessUser = admin?.BusinessUser;
             if (string.IsNullOrWhiteSpace(businessUser))
             {
-                return (false, "管理员尚未配置 MES 读写共用账号。");
+                return (false, "管理员尚未配置 SAP和BAP 读写共用账号。");
             }
             string businessPassword = MesAdminCredentialStore.DecryptPassword(admin.BusinessPasswordEnc);
             if (string.IsNullOrEmpty(businessPassword))
@@ -106,7 +106,7 @@ namespace ORT一键报告.Services.Mes
             string businessUser = admin?.BusinessUser?.Trim();
             if (string.IsNullOrWhiteSpace(businessUser))
             {
-                return (false, "管理员尚未配置 MES 读写共用账号，请联系管理员在「连接设置 → 管理员配置共用账号」中设置。");
+                return (false, "管理员尚未配置 SAP和BAP 读写共用账号，请联系管理员在「连接设置 → 管理员配置共用账号」中设置。");
             }
             string businessPassword = MesAdminCredentialStore.DecryptPassword(admin.BusinessPasswordEnc);
             if (string.IsNullOrEmpty(businessPassword))
@@ -171,7 +171,7 @@ namespace ORT一键报告.Services.Mes
             Success,
             /// <summary>账号或密码不对</summary>
             BadCredential,
-            /// <summary>密码已过期，必须先在 MES/数据库那边改</summary>
+            /// <summary>密码已过期，必须先在 SAP和BAP/数据库那边改</summary>
             PasswordExpired,
             /// <summary>连不上数据库（不在内网 / 服务未开）</summary>
             Network,
@@ -226,8 +226,8 @@ namespace ORT一键报告.Services.Mes
                     MesAdminCredential admin = MesAdminCredentialStore.Read();
                     if (admin == null || string.IsNullOrWhiteSpace(admin.BusinessUser))
                     {
-                        string missing = "管理员尚未配置 MES 读写共用账号，请联系管理员在「连接设置 → 管理员配置共用账号」中设置。";
-                        _logger.Warn($"MES 个人身份验证成功（{actual}），但{missing}");
+                        string missing = "管理员尚未配置 SAP和BAP 读写共用账号，请联系管理员在「连接设置 → 管理员配置共用账号」中设置。";
+                        _logger.Warn($"SAP和BAP 个人身份验证成功（{actual}），但{missing}");
                         _client.Logout();
                         IdentityUser = "";
                         return (LoginOutcome.SharedAccountMissing, actual, missing);
@@ -235,13 +235,13 @@ namespace ORT一键报告.Services.Mes
                     (bool sharedOk, string sharedMessage) = SwitchToSharedAccount(admin, settings, dataSource);
                     if (!sharedOk)
                     {
-                        _logger.Warn($"MES 个人身份验证成功（{actual}），但共用账号切换失败：{sharedMessage}");
+                        _logger.Warn($"SAP和BAP 个人身份验证成功（{actual}），但共用账号切换失败：{sharedMessage}");
                         _client.Logout();
                         IdentityUser = "";
                         return (LoginOutcome.SharedAccountFailed, actual, sharedMessage);
                     }
                     LastLoginWarning = _client.LastLoginWarning ?? "";
-                    _logger.Info($"MES 登录成功：身份 {actual} @ {dataSource}"
+                    _logger.Info($"SAP和BAP 登录成功：身份 {actual} @ {dataSource}"
                                  + $"／共用账号 {_client.CurrentUser}"
                                  + (string.IsNullOrWhiteSpace(_client.LastLoginDiagnostics)
                                      ? ""
@@ -785,7 +785,7 @@ namespace ORT一键报告.Services.Mes
             MesCredential credential = MesCredentialStore.Read();
             if (credential == null || string.IsNullOrWhiteSpace(credential.Username))
             {
-                throw new MesException("nocred", "本机还没有保存 MES 账号密码，请先在登录框登录一次并勾选「记住密码」");
+                throw new MesException("nocred", "本机还没有保存 SAP和BAP 账号密码，请先在登录框登录一次并勾选「记住密码」");
             }
             string password = MesCredentialStore.DecryptPassword(credential.PasswordEnc);
             if (string.IsNullOrEmpty(password))
@@ -852,17 +852,17 @@ namespace ORT一键报告.Services.Mes
                 _ = personal.Login(identityUser, oldPassword, dataSource, settings.Table);
                 personal.ChangePassword(oldPassword, newPassword);
                 MesCredentialStore.MarkPasswordChanged(identityUser, newPassword, DateTime.Now);
-                _logger.Info($"MES 个人账号 {identityUser} 已修改数据库密码（{dataSource}）");
+                _logger.Info($"SAP和BAP 个人账号 {identityUser} 已修改数据库密码（{dataSource}）");
                 return (true, "");
             }
             catch (MesException ex)
             {
-                _logger.Warn($"MES 个人账号 {identityUser} 改密失败（{ex.Code}）：{ex.Message}");
+                _logger.Warn($"SAP和BAP 个人账号 {identityUser} 改密失败（{ex.Code}）：{ex.Message}");
                 return (false, ex.Message);
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, $"MES 个人账号 {identityUser} 改密异常");
+                _logger.Error(ex, $"SAP和BAP 个人账号 {identityUser} 改密异常");
                 return (false, ex.Message);
             }
         }
@@ -968,7 +968,7 @@ namespace ORT一键报告.Services.Mes
         /// <summary>登录成功且 SIM621 可见</summary>
         public bool CanSeeOrt { get; set; }
 
-        /// <summary>结论说明（失败原因或 MES 原话）</summary>
+        /// <summary>结论说明（失败原因或 SAP和BAP 原话）</summary>
         public string Message { get; set; } = "";
 
         /// <summary>一行显示文本</summary>

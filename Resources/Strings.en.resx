@@ -4291,10 +4291,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="Cap_BackupFailed" xml:space="preserve">
     <value>Backup failed</value>
   </data>  <data name="Sim44_Title" xml:space="preserve">
-    <value>MES Return Work Order (SIM44)</value>
+    <value>SAP和BAP Return Work Order (SIM44)</value>
   </data>
   <data name="Sim44_Status_Db" xml:space="preserve">
-    <value>MES database: </value>
+    <value>SAP和BAP database: </value>
   </data>
   <data name="Sim44_Status_NotLoggedIn" xml:space="preserve">
     <value>Not signed in</value>
@@ -4354,7 +4354,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Look up part</value>
   </data>
   <data name="Sim44_LookupPartHint" xml:space="preserve">
-    <value>Pick the part number from MES</value>
+    <value>Pick the part number from SAP和BAP</value>
   </data>
   <data name="Sim44_Field_LineNoHint" xml:space="preserve">
     <value>Line code (e.g. A01)</value>
@@ -4459,10 +4459,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Environment problem</value>
   </data>
   <data name="Sim44_Login_Title" xml:space="preserve">
-    <value>MES database sign-in</value>
+    <value>SAP和BAP database sign-in</value>
   </data>
   <data name="Sim44_Login_Hint" xml:space="preserve">
-    <value>Registering return work orders writes to MES (SIM44) and needs your database account. The password is encrypted on this PC and never leaves it.</value>
+    <value>Registering return work orders writes to SAP和BAP (SIM44) and needs your database account. The password is encrypted on this PC and never leaves it.</value>
   </data>
   <data name="Sim44_Login_User" xml:space="preserve">
     <value>User</value>
@@ -4489,7 +4489,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Cannot reach the database server; check the plant network.</value>
   </data>
   <data name="Sim44_Msg_Environment" xml:space="preserve">
-    <value>MES runtime problem (missing bridge program or Oracle client).</value>
+    <value>SAP和BAP runtime problem (missing bridge program or Oracle client).</value>
   </data>
   <data name="Sim44_Status_LoggingIn" xml:space="preserve">
     <value>Signing in…</value>
@@ -4501,7 +4501,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Change password</value>
   </data>
   <data name="UserCenter_DbPasswordSection" xml:space="preserve">
-    <value>MES database password (return work orders)</value>
+    <value>SAP和BAP database password (return work orders)</value>
   </data>
   <data name="UserCenter_DbPasswordExpiry" xml:space="preserve">
     <value>Password expiry</value>
@@ -4522,7 +4522,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>The new password must differ from the old one</value>
   </data>
   <data name="UserCenter_ConfirmChangeDbPassword" xml:space="preserve">
-    <value>Change the MES database password to: {0}? It takes effect immediately.</value>
+    <value>Change the SAP和BAP database password to: {0}? It takes effect immediately.</value>
   </data>
   <data name="UserCenter_DbPasswordChanged" xml:space="preserve">
     <value>Database password changed</value>
@@ -4549,19 +4549,19 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Not configured yet (you will be asked to sign in on first use)</value>
   </data>
   <data name="UserCenter_DbPasswordStateFormat" xml:space="preserve">
-    <value>MES database password: {0}</value>
+    <value>SAP和BAP database password: {0}</value>
   </data>
   <data name="ReqReturn_MesHint" xml:space="preserve">
-    <value>This return still has to be registered in MES (SIM44).</value>
+    <value>This return still has to be registered in SAP和BAP (SIM44).</value>
   </data>
   <data name="ReqReturn_MesOpen" xml:space="preserve">
-    <value>Register MES work order</value>
+    <value>Register SAP和BAP work order</value>
   </data>
   <data name="ReqReturn_MesNeedRtOrder" xml:space="preserve">
-    <value>No return RT work order — cannot register in MES</value>
+    <value>No return RT work order — cannot register in SAP和BAP</value>
   </data>
   <data name="ReqReturn_MesSaved" xml:space="preserve">
-    <value>Registered / updated in MES</value>
+    <value>Registered / updated in SAP和BAP</value>
   </data>
   <data name="Common_Query" xml:space="preserve">
     <value>Query</value>
@@ -4570,7 +4570,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>SAP &amp; BAP programs</value>
   </data>
   <data name="MainWindow_ToolTip_SpPrograms" xml:space="preserve">
-    <value>Collection of frequently used MES programs: return work order entry, OQC query, and more</value>
+    <value>Collection of frequently used SAP和BAP programs: return work order entry, OQC query, and more</value>
   </data>
   <data name="SpPrograms_Title" xml:space="preserve">
     <value>SAP &amp; BAP programs</value>
@@ -4606,22 +4606,22 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Failed to start: {0}</value>
   </data>
   <data name="SpPrograms_Sim44_Name" xml:space="preserve">
-    <value>Return work order entry (MES SIM44)</value>
+    <value>Return work order entry (SAP和BAP SIM44)</value>
   </data>
   <data name="SpPrograms_Sim44_Desc" xml:space="preserve">
-    <value>Register work order / part / line / date / qty into MES when returning units; supports query and modify</value>
+    <value>Register work order / part / line / date / qty into SAP和BAP when returning units; supports query and modify</value>
   </data>
   <data name="SpPrograms_Oqc_Name" xml:space="preserve">
     <value>OQC test records</value>
   </data>
   <data name="SpPrograms_Oqc_Desc" xml:space="preserve">
-    <value>Query MES OQC inspection records natively (SIM92/SIM96/SIM94) by part / date / pallet / MO / barcode</value>
+    <value>Query SAP和BAP OQC inspection records natively (SIM92/SIM96/SIM94) by part / date / pallet / MO / barcode</value>
   </data>
   <data name="SpPrograms_Inventory_Name" xml:space="preserve">
     <value>Finished goods inventory</value>
   </data>
   <data name="SpPrograms_Inventory_Desc" xml:space="preserve">
-    <value>Query MES finished-goods stock natively (pallets in stock, overdue flag) by part and received date</value>
+    <value>Query SAP和BAP finished-goods stock natively (pallets in stock, overdue flag) by part and received date</value>
   </data>
   <data name="SpPrograms_MoWorkOrder_Name" xml:space="preserve">
     <value>Production plan query (C_IVI540_BL)</value>
@@ -4633,19 +4633,19 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Prepare issue (pre-issue import source)</value>
   </data>
   <data name="SpPrograms_PreIssue_Desc" xml:space="preserve">
-    <value>Query MES prepare-issue vouchers natively (IVM530_MP) by date / voucher / part; the pre-issue import comes from here</value>
+    <value>Query SAP和BAP prepare-issue vouchers natively (IVM530_MP) by date / voucher / part; the pre-issue import comes from here</value>
   </data>
   <data name="Plans_Batch_MesToolTip" xml:space="preserve">
-    <value>Open the MES work order entry for the selected row (or the first one) with values pre-filled</value>
+    <value>Open the SAP和BAP work order entry for the selected row (or the first one) with values pre-filled</value>
   </data>
   <data name="Sim44_Msg_NoTable" xml:space="preserve">
-    <value>Signed in, but this account cannot read the MES work order table (no grant or synonym). Ask the DBA for access.</value>
+    <value>Signed in, but this account cannot read the SAP和BAP work order table (no grant or synonym). Ask the DBA for access.</value>
   </data>
   <data name="Sim44_Msg_NeedDba" xml:space="preserve">
     <value>If only privileges are missing, send this to the DBA: GRANT SELECT, INSERT, UPDATE ON APITECH.SIM44 TO &lt;your account&gt;;</value>
   </data>
   <data name="Sim44_Settings_Title" xml:space="preserve">
-    <value>MES connection settings</value>
+    <value>SAP和BAP connection settings</value>
   </data>
   <data name="Sim44_Settings_Intro" xml:space="preserve">
     <value>If sign-in works but the table is reported missing, try a different table name: SIM44 first, then schema.SIM44 (e.g. APITECH.SIM44). Sign in again after changing.</value>
@@ -4732,10 +4732,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Open original program</value>
   </data>
   <data name="Oqc_SourceHint" xml:space="preserve">
-    <value>Data from MES SIM92 / SIM96 / SIM94 (SQL restored from the original OQC program)</value>
+    <value>Data from SAP和BAP SIM92 / SIM96 / SIM94 (SQL restored from the original OQC program)</value>
   </data>
   <data name="Oqc_Msg_NeedLogin" xml:space="preserve">
-    <value>Sign in to the MES database first.</value>
+    <value>Sign in to the SAP和BAP database first.</value>
   </data>
   <data name="Oqc_Msg_ReadyFormat" xml:space="preserve">
     <value>Signed in as {0}; fill in the filters and click Query.</value>
@@ -4762,7 +4762,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Running</value>
   </data>
   <data name="ProdQuery_Title" xml:space="preserve">
-    <value>MES production query (schedule / prepare issue)</value>
+    <value>SAP和BAP production query (schedule / prepare issue)</value>
   </data>
   <data name="ProdQuery_TabSchedule" xml:space="preserve">
     <value>Monthly schedule</value>
@@ -4783,7 +4783,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Part no.</value>
   </data>
   <data name="ProdQuery_Msg_NeedLogin" xml:space="preserve">
-    <value>Sign in to the MES database first.</value>
+    <value>Sign in to the SAP和BAP database first.</value>
   </data>
   <data name="ProdQuery_Msg_CountFormat" xml:space="preserve">
     <value>{0} row(s)</value>
@@ -4807,7 +4807,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Received date</value>
   </data>
   <data name="ProdQuery_StockPartHint" xml:space="preserve">
-    <value>The part number must match MES exactly (the original program does an exact match too)</value>
+    <value>The part number must match SAP和BAP exactly (the original program does an exact match too)</value>
   </data>
   <data name="ProdQuery_StockHint" xml:space="preserve">
     <value>Lists only pallets still in stock (not scrapped / not issued); older than 180 days is marked overdue</value>
@@ -5068,10 +5068,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Create e-lab test record</value>
   </data>
   <data name="Ort_RegisterOnSaveHint" xml:space="preserve">
-    <value>When checked, saving also creates a test record in e-lab (MES SIM621); a failure does not affect the saved record.</value>
+    <value>When checked, saving also creates a test record in e-lab (SAP和BAP SIM621); a failure does not affect the saved record.</value>
   </data>
   <data name="Ort_Msg_LoginSkipped" xml:space="preserve">
-    <value>Saved. The e-lab test record was not created (not signed in to MES).</value>
+    <value>Saved. The e-lab test record was not created (not signed in to SAP和BAP).</value>
   </data>
   <data name="Ort_Msg_RegisterSummary" xml:space="preserve">
     <value>e-lab test records: {0} created, {1} failed</value>
@@ -5090,7 +5090,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>ORT report upload…</value>
   </data>
   <data name="OrtUpload_MenuToolTip" xml:space="preserve">
-    <value>Look up ORT test records in MES, upload the report zip to the share and sign it off (the old Test Report window)</value>
+    <value>Look up ORT test records in SAP和BAP, upload the report zip to the share and sign it off (the old Test Report window)</value>
   </data>
   <data name="OrtUpload_QuerySection" xml:space="preserve">
     <value>Find test records</value>
@@ -5183,7 +5183,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Click Find to load test records, then pick one to upload.</value>
   </data>
   <data name="OrtUpload_Msg_NeedLogin" xml:space="preserve">
-    <value>Not signed in to MES yet; sign in before querying.</value>
+    <value>Not signed in to SAP和BAP yet; sign in before querying.</value>
   </data>
   <data name="OrtUpload_Msg_QueryDone" xml:space="preserve">
     <value>{0} record(s) found, {1} not uploaded yet.</value>
@@ -5249,7 +5249,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>IVM540 / IVM530_MP live in the BMRP2 database — the legacy programs connect via the bmrp2 alias (AIX_BMRP2.world). Leave blank to use the data source above.</value>
   </data>
   <data name="SpPrograms_Menu_Login" xml:space="preserve">
-    <value>MES sign-in</value>
+    <value>SAP和BAP sign-in</value>
   </data>
   <data name="SpPrograms_Menu_LoginSap" xml:space="preserve">
     <value>Sign in to SAP (BSFC)</value>
@@ -5264,13 +5264,13 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Signed in: identity {0}, shared account {1}, database {2}</value>
   </data>
   <data name="SpPrograms_Msg_LoggedOut" xml:space="preserve">
-    <value>Signed out of MES</value>
+    <value>Signed out of SAP和BAP</value>
   </data>
   <data name="Mes_Settings_BusinessTestFailed" xml:space="preserve">
     <value>The shared account check failed (saved, but it may not work): {0}</value>
   </data>
   <data name="Mes_Admin_Title" xml:space="preserve">
-    <value>MES shared account (administrator)</value>
+    <value>SAP和BAP shared account (administrator)</value>
   </data>
   <data name="Mes_Admin_Intro" xml:space="preserve">
     <value>Normal users verify their identity with their own employee ID and password; table reads and writes use the read/write shared account configured here. This machine-wide setting applies to all Windows users and can only be changed by an administrator.</value>
@@ -5291,7 +5291,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Current shared account: {0} (saved {1} by {2})</value>
   </data>
   <data name="Mes_Admin_StatusUnconfigured" xml:space="preserve">
-    <value>The administrator has not configured the shared account; MES queries and writes are unavailable.</value>
+    <value>The administrator has not configured the shared account; SAP和BAP queries and writes are unavailable.</value>
   </data>
   <data name="Mes_Admin_NoAdmin" xml:space="preserve">
     <value>This must be configured from an elevated administrator window. Click “Configure shared account as administrator…” and allow the Windows prompt.</value>

@@ -72,7 +72,7 @@ namespace ORT一键报告.Plans.Views
             }
             if (!await EnsureLoginAsync())
             {
-                txt_hint.Text = "尚未登入 MES，查詢取消。";
+                txt_hint.Text = "尚未登入 SAP和BAP，查詢取消。";
                 return;
             }
             bool notStarted = chk_not_started.IsChecked == true;

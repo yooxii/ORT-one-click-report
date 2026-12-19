@@ -14,7 +14,7 @@ using System.Windows;
 namespace ORT一键报告.Plans.Views
 {
     /// <summary>
-    /// MES 连接设置：数据源别名、工令表名、桥接程序路径。
+    /// SAP和BAP 连接设置：数据源别名、工令表名、桥接程序路径。
     /// 之所以有这个窗口——登录成功却报「表不存在」时，需要能改表名（例如 SIM44 改 APITECH.SIM44），
     /// 以前只能手改 local_settings.json，用户根本找不到。
     /// 设置存本机（local_settings.json 的 sim44 段），保存后重新登录生效。
@@ -87,14 +87,14 @@ namespace ORT一键报告.Plans.Views
                     s.ScheduleDataSource = string.IsNullOrEmpty(scheduleSource) ? null : scheduleSource;
                     s.ProductionDivisionCode = string.IsNullOrEmpty(productionDivision) ? "H" : productionDivision;
                 });
-                _logger.Info($"MES 连接设置已保存：数据源={dataSource}，表名={table}"
+                _logger.Info($"SAP和BAP 连接设置已保存：数据源={dataSource}，表名={table}"
                              + (string.IsNullOrEmpty(bridge) ? "" : "，桥接=" + bridge));
                 ToastService.Show(LanguageService.Get("Sim44_Settings_Saved"), ToastType.Info);
                 Close();
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "保存 MES 连接设置失败");
+                _logger.Error(ex, "保存 SAP和BAP 连接设置失败");
                 MessageBoxEx.Show(this, ex.Message, LanguageService.Get("Cap_SaveFailed"));
             }
         }

@@ -157,7 +157,7 @@ namespace ORT一键报告.Plans.Views
 
             // 「保存并继续」只在新增时有意义（编辑模式保存后表单没有下一条可录）
             btn_saveAndContinue.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
-            // 「同时登记 MES 测试记录」只在新增时给（编辑既有记录时不该顺手再建一条 MES 记录）
+            // 「同时登记 SAP和BAP 测试记录」只在新增时给（编辑既有记录时不该顺手再建一条 SAP和BAP 记录）
             chk_registerOrt.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
             chk_registerOrt.IsChecked = editTarget == null && Services.Mes.MesService.ReadSettings().OrtRegisterByDefault;
 
@@ -1058,7 +1058,7 @@ namespace ORT一键报告.Plans.Views
 
             RequisitionResult = req;
 
-            // 「同时登记 MES 测试记录」：勾选状态跟着这一行走，真正登记在「提交保存」写库成功之后
+            // 「同时登记 SAP和BAP 测试记录」：勾选状态跟着这一行走，真正登记在「提交保存」写库成功之后
             // （由 PlansViewModel 调 OrtRegistrationService 统一做，失败不影响主记录）
             bool registerOrt = chk_registerOrt.Visibility == Visibility.Visible && chk_registerOrt.IsChecked == true;
             req.RegisterOrtOnSave = registerOrt;

@@ -10,7 +10,7 @@ using System.Windows;
 namespace ORT一键报告.Plans.Views
 {
     /// <summary>
-    /// MES 读写共用账号的管理员配置窗口。只能在以管理员身份运行（已提升权限）的进程里使用；
+    /// SAP和BAP 读写共用账号的管理员配置窗口。只能在以管理员身份运行（已提升权限）的进程里使用；
     /// 普通用户从「连接设置」点按钮时由系统弹出 UAC，通过后以独立进程打开本窗口。
     /// </summary>
     public partial class WindowMesAdminSettings : Window

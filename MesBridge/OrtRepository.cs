@@ -364,7 +364,7 @@ namespace MesBridge
             string custName = Get(row, "custName");
             string prodType = Get(row, "prodType");
 
-            // 主程序没给更新人员时用当前登录账号（MES 一贯口径，避免 UPD_USER 空着）
+            // 主程序没给更新人员时用当前登录账号（SAP和BAP 一贯口径，避免 UPD_USER 空着）
             if (updUser.Length == 0)
             {
                 updUser = _owner.CurrentUser ?? "";
@@ -759,7 +759,7 @@ namespace MesBridge
             return string.IsNullOrEmpty(value) ? (object)DBNull.Value : value;
         }
 
-        /// <summary>空串 → DBNull，超长按 MES 字段宽度截断（避免 ORA-12899）</summary>
+        /// <summary>空串 → DBNull，超长按 SAP和BAP 字段宽度截断（避免 ORA-12899）</summary>
         private static object Nullable(string value, int maxLength)
         {
             if (string.IsNullOrEmpty(value))

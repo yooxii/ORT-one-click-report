@@ -33,7 +33,7 @@ C_SIM529 自己不弹标准 BDE 登录框，它读登录器写下的单点登录
   [Caption]           登录窗口标题
   Division_Code       → 事业部代码，后续所有写库都带这个值
   Division_Name
-  USER NAME           Oracle 账号（= MES 使用者代码）
+  USER NAME           Oracle 账号（= SAP和BAP 使用者代码）
   PASSWORD            Oracle 密码
 
 读不到文件时的原话：「CSLoginM.ini 不存在」；文件在但读不出键也会拦下来。
@@ -73,7 +73,7 @@ SAPLOGIN.EXE 的职责（23 KB 的 TLoginFM + ListBox1，属于公司统一登�
   C:\actelap 下那两个 BSFCMENU_MGM01_P.DB / BSFCMENU_MGM03_P.DB 是菜单用的
   Paradox 本地缓存，说明权限校验在客户端也留了一份。
 
-  ⇒ 对我们项目有意义的一点：**MES 各程式用的是同一组 Oracle 账号**
+  ⇒ 对我们项目有意义的一点：**SAP和BAP 各程式用的是同一组 Oracle 账号**
     （CSLoginM.ini 里的 USER NAME / PASSWORD，别名 DBE_DBNAME 通常就是 BSFC）。
     上一轮 SIM44 卡在「账号没有 SIM44 表的权限」，如果那台机器已经用 SAPLOGIN
     登录过，本程序完全可以读 CSLoginM.ini 免密复用同一组凭据，而不是让用户
@@ -280,7 +280,7 @@ ROWID          主键定位（原程式一律按 ROWID 更新/删除）
        （查 ALL_SOURCE 里该过程体即可，需要 Oracle 侧权限）；
     b 共享根目录这一常量在各事业部的实际值；
     c) DIVISION_CODE / FAC_CODE 的取值来源（CSLoginM.ini 的 Division_Code +
-       BDE 别名对应的厂别），原生写入时必须带对，否则 MES 报表口径会串。
+       BDE 别名对应的厂别），原生写入时必须带对，否则 SAP和BAP 报表口径会串。
 
 
 七、本轮取数方法（可复现）

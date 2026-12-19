@@ -85,7 +85,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <!--同时登记 MES 测试记录（SIM621）：只在新增时出现，真正登记在「提交保存」写库成功之后-->
+            <!--同时登记 SAP和BAP 测试记录（SIM621）：只在新增时出现，真正登记在「提交保存」写库成功之后-->
             <CheckBox x:Name="chk_registerOrt" Grid.Row="0" Content="{lex:Loc Ort_RegisterOnSave}"
                       ToolTip="{lex:Loc Ort_RegisterOnSaveHint}" Visibility="Collapsed"
                       HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,0,6"/>

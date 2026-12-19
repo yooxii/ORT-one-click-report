@@ -443,7 +443,7 @@ namespace ORT一键报告.Main.Views
             }
         }
 
-        /* ###############################  MES 登入入口（SAP / BAP）  ################################ */
+        /* ###############################  SAP和BAP 登入入口（SAP / BAP）  ################################ */
 
         /// <summary>SAP 環境（actelap 那批：SIM44 / SIM621 / OQC / 庫存所在的 BSFC 庫）登入</summary>
         private void Menu_LoginSap_Click(object sender, RoutedEventArgs e) => LoginTo(MesSettings.DefaultSapSource);
@@ -472,7 +472,7 @@ namespace ORT一键报告.Main.Views
             }
         }
 
-        /// <summary>退出 MES 登入（換賬號/換環境前先點這個）</summary>
+        /// <summary>退出 SAP和BAP 登入（換賬號/換環境前先點這個）</summary>
         private void Menu_Logout_Click(object sender, RoutedEventArgs e)
         {
             MesService service = App.ServiceProvider.GetRequiredService<MesService>();

@@ -9,7 +9,7 @@ using System.Text;
 namespace MesBridge
 {
     /// <summary>
-    /// SIM44（MES「重工工令」表）访问层。只在 32 位进程里跑：
+    /// SIM44（SAP和BAP「重工工令」表）访问层。只在 32 位进程里跑：
     /// Oracle 8.1.7 客户端（C:\oracle\ora81）是 32 位的，64 位进程根本加载不了。
     /// </summary>
     internal sealed class Sim44Repository : IDisposable
@@ -277,7 +277,7 @@ namespace MesBridge
             return "登录成功，但账号（" + _user + "）访问不到 " + logical + " 表（试过：" + tried + "）。"
                  + "请让 DBA 给这个账号 SELECT/INSERT/UPDATE 权限或建同名同义词；"
                  + "也可以点登录框里的「连接设置」把表名改成实际写法；"
-                 + "或改用 MES 原程式（C_SIM19）所用的共用账号登录（BDE 别名 BSFC 的 USER NAME，一般是 APIMIS）。";
+                 + "或改用 SAP和BAP 原程式（C_SIM19）所用的共用账号登录（BDE 别名 BSFC 的 USER NAME，一般是 APIMIS）。";
         }
 
         /// <summary>按条件查询 SIM44</summary>
@@ -355,7 +355,7 @@ namespace MesBridge
             return Query(new BridgeProtocol.Sim44Filter { MoNo = moNo, Limit = 50 });
         }
 
-        /// <summary>新增一笔；工令已存在时直接报错（与原 MES 画面口径一致）</summary>
+        /// <summary>新增一笔；工令已存在时直接报错（与原 SAP和BAP 画面口径一致）</summary>
         internal int Insert(BridgeProtocol.Sim44Row row)
         {
             EnsureOpen();
@@ -418,7 +418,7 @@ namespace MesBridge
             }
         }
 
-        /// <summary>机种名/料号查 BMM04（MES 的料号主档，PART_TYPE='MP' 才有下拉）</summary>
+        /// <summary>机种名/料号查 BMM04（SAP和BAP 的料号主档，PART_TYPE='MP' 才有下拉）</summary>
         internal List<Dictionary<string, object>> LookupPart(string text, int limit)
         {
             EnsureOpen();

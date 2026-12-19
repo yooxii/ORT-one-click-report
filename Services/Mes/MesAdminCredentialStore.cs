@@ -11,7 +11,7 @@ using System.Text;
 namespace ORT一键报告.Services.Mes
 {
     /// <summary>
-    /// MES「读写共用账号」的唯一存储：本机所有 Windows 用户共用，只有管理员能改。
+    /// SAP和BAP「读写共用账号」的唯一存储：本机所有 Windows 用户共用，只有管理员能改。
     ///
     /// 位置：%ProgramData%\ORT实验室管理系统\mes-admin.json
     /// 目录/文件 ACL：Administrators、SYSTEM 完全控制；Users 只读。
@@ -134,7 +134,7 @@ namespace ORT一键报告.Services.Mes
                     SavedBy = Environment.UserName,
                 };
                 WriteNoLock(cred);
-                Logger.Info($"MES 管理员共用账号已保存：{user}（{cred.SavedAt:yyyy-MM-dd HH:mm:ss}）");
+                Logger.Info($"SAP和BAP 管理员共用账号已保存：{user}（{cred.SavedAt:yyyy-MM-dd HH:mm:ss}）");
             }
         }
 

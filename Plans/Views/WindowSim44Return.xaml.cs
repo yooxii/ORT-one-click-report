@@ -5,7 +5,7 @@ using System.Windows;
 namespace ORT一键报告.Plans.Views
 {
     /// <summary>
-    /// MES 回线工令（SIM44）维护的独立窗口入口（薄包装）：内容已经搬到 <see cref="Sim44ReturnPage"/>，
+    /// SAP和BAP 回线工令（SIM44）维护的独立窗口入口（薄包装）：内容已经搬到 <see cref="Sim44ReturnPage"/>，
     /// 与 SAP 和 BAP 统一界面里内嵌的是同一份页面。
     /// </summary>
     public partial class WindowSim44Return : Window

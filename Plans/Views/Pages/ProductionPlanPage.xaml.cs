@@ -16,7 +16,7 @@ namespace ORT一键报告.Plans.Views
     /// 小工令生產計劃查詢（還原自 C_IVI540_BL「小工令生產計劃查詢作業」主畫面 TForm1）：
     /// 條件：制程 / PROD_DATE 區間 / VERSION / 線別 / PART_NO / MO_NO / 工令換線否 / 版本模式（BY版本、備份庫、最新版本）。
     /// 選單：下載、工令生產狀況查詢、機種查詢、月排程（子查詢在同一個右側區域切換）、離開。
-    /// 只讀查詢，不修改 MES。
+    /// 只讀查詢，不修改 SAP和BAP。
     /// </summary>
     public partial class ProductionPlanPage : UserControl
     {
@@ -139,7 +139,7 @@ namespace ORT一键报告.Plans.Views
             }
             if (!await EnsureLoginAsync())
             {
-                txt_hint.Text = "尚未登入 MES，查詢取消。";
+                txt_hint.Text = "尚未登入 SAP和BAP，查詢取消。";
                 return;
             }
             string mode = rb_latest.IsChecked == true ? "latest" : rb_backup.IsChecked == true ? "backup" : "version";

@@ -12,7 +12,7 @@ namespace ORT一键报告.Services.Mes
 {
     /// <summary>
     /// SIM44 桥接进程客户端。
-    /// 为什么要多一个进程：MES 的 Oracle 8.1.7 客户端（C:\oracle\ora81）只有 32 位，
+    /// 为什么要多一个进程：SAP和BAP 的 Oracle 8.1.7 客户端（C:\oracle\ora81）只有 32 位，
     /// 而本程序是 AnyCPU（64 位 Windows 上跑 64 位），进程内根本加载不了 32 位 OCI。
     /// 所以把「连 Oracle」这件事交给随程序发布的 MesBridge.exe（x86，模块 sim44），
     /// 双方用 stdin/stdout 一行一条 JSON 通信。
@@ -29,7 +29,7 @@ namespace ORT一键报告.Services.Mes
         /// <summary>桥接程序文件名（随主程序发布在 MesBridge 子目录）</summary>
         public const string BridgeFileName = "MesBridge.exe";
 
-        /// <summary>桥接模块名：sim44 = MES 回线工令（同一支 exe 里以后还会加别的模块）</summary>
+        /// <summary>桥接模块名：sim44 = SAP和BAP 回线工令（同一支 exe 里以后还会加别的模块）</summary>
         public const string BridgeArguments = "sim44";
 
         /// <summary>当前登录的数据库账号（未登录为空）</summary>
@@ -127,7 +127,7 @@ namespace ORT一键报告.Services.Mes
             if (!File.Exists(path))
             {
                 throw new MesException("nobridge",
-                    "找不到 MES 桥接程序（MesBridge.exe）。请确认安装包完整，或重新解压发布包。路径：" + path);
+                    "找不到 SAP和BAP 桥接程序（MesBridge.exe）。请确认安装包完整，或重新解压发布包。路径：" + path);
             }
             ProcessStartInfo psi = new()
             {

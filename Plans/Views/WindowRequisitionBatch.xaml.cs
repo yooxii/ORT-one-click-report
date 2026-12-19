@@ -170,15 +170,15 @@ namespace ORT一键报告.Plans.Views
             Title = string.Format(LanguageService.Get(TitleKey(_mode)), _rows.Count);
             btn_confirm.IsEnabled = Targets.Count > 0;
             btn_remove.IsEnabled = dg_items.SelectedItems.Count > 0;
-            // MES 工令登记只在批量回线时出现（批量删除不写 MES）
+            // SAP和BAP 工令登记只在批量回线时出现（批量删除不写 SAP和BAP）
             btn_mes.Visibility = _mode == RequisitionBatchMode.Return ? Visibility.Visible : Visibility.Collapsed;
             btn_mes.IsEnabled = _mode == RequisitionBatchMode.Return && _rows.Count > 0;
         }
 
-        /* ###############################  MES 工令登记入口  ################################ */
+        /* ###############################  SAP和BAP 工令登记入口  ################################ */
 
         /// <summary>
-        /// 打开 MES 工令登记（SIM44）：把清单里选中的那条（没选就用第一条）带过去，
+        /// 打开 SAP和BAP 工令登记（SIM44）：把清单里选中的那条（没选就用第一条）带过去，
         /// 工令=回线RT工令、线别、回线日期（用上面填的）、数量按记录预填。
         /// 目前是逐条登记入口；真正的「一键把整张清单都登记上去」下一步再做。
         /// </summary>
@@ -209,7 +209,7 @@ namespace ORT一键报告.Plans.Views
             window.ShowDialog();
             if (window.AnyChangeSaved)
             {
-                _logger.Info($"批量回线：已为 {req.RequisitionNo} 登记 MES 工令 {prefill.MoNo}");
+                _logger.Info($"批量回线：已为 {req.RequisitionNo} 登记 SAP和BAP 工令 {prefill.MoNo}");
             }
         }
 

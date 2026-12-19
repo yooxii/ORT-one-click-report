@@ -5,7 +5,7 @@ using System.Linq;
 namespace ORT一键报告.Models
 {
     /// <summary>
-    /// 「登记 MES 测试记录」要用的一行 SIM621 数据（字段与原程式 C_SIM529 新增画面的列一一对应）。
+    /// 「登记 SAP和BAP 测试记录」要用的一行 SIM621 数据（字段与原程式 C_SIM529 新增画面的列一一对应）。
     /// 由 <see cref="OrtRecordRules"/> 从领用/计划字段拼出来，再交给桥接写库。
     /// </summary>
     public sealed class OrtRecordRequest
@@ -161,7 +161,7 @@ namespace ORT一键报告.Models
     }
 
     /// <summary>
-    /// 登记 MES 测试记录 / 报告上传的取值规则：纯函数，方便单测。
+    /// 登记 SAP和BAP 测试记录 / 报告上传的取值规则：纯函数，方便单测。
     /// 取值域全部来自 C_SIM529 的 DFM（写死在下拉里的原文），注意落库是繁体原文。
     /// </summary>
     public static class OrtRecordRules

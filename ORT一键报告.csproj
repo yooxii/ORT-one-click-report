@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.19.1</ApplicationVersion>
+    <ApplicationVersion>0.6.19.2</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -980,7 +980,7 @@
   <ItemGroup />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!--
-    MES 桥接程序（模块 sim44 = MES 回线工令）：主程序是 AnyCPU，而 Oracle 8.1.7 客户端只有 32 位，
+    SAP和BAP 桥接程序（模块 sim44 = SAP和BAP 回线工令）：主程序是 AnyCPU，而 Oracle 8.1.7 客户端只有 32 位，
     64 位进程加载不了 32 位 OCI，所以单独编一个 x86 控制台程序，构建后复制到输出目录的 MesBridge 子目录。
     以后 OQC 测试记录、成品库存等程式要直连老库时，在 MesBridge 里加模块即可，不用再建工程。
   -->

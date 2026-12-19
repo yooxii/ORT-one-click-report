@@ -66,7 +66,7 @@ namespace ORT一键报告.Plans.Views
             Title = editTarget == null ? "计划表新增（非领用）" : "计划表编辑";
             // 「转为领用」只在新增时有意义（编辑时已有记录，改走领用要走领退表编辑）
             btn_convertToRequisition.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
-            // 「同时登记 MES 测试记录」同样只在新增时给（编辑不该顺手再建一条 MES 记录）
+            // 「同时登记 SAP和BAP 测试记录」同样只在新增时给（编辑不该顺手再建一条 SAP和BAP 记录）
             chk_registerOrt.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
             chk_registerOrt.IsChecked = editTarget == null && Services.Mes.MesService.ReadSettings().OrtRegisterByDefault;
 
@@ -263,7 +263,7 @@ namespace ORT一键报告.Plans.Views
             }
 
             PlanResult = BuildPlanFromInputs(jobNo);
-            // 「同时登记 MES 测试记录」：勾选状态跟着这一行走，真正登记在「提交保存」写库成功之后
+            // 「同时登记 SAP和BAP 测试记录」：勾选状态跟着这一行走，真正登记在「提交保存」写库成功之后
             PlanResult.RegisterOrtOnSave = chk_registerOrt.Visibility == Visibility.Visible
                                            && chk_registerOrt.IsChecked == true;
 

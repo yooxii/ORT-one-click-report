@@ -891,7 +891,7 @@ namespace ORT一键报告
         private void Button_YiJianBaoGao_Click(object sender, RoutedEventArgs e) => OpenReport();
 
         /// <summary>
-        /// 打开「SP程序集」：把公司 MES 的常用旧程式（回线工令登记、OQC 测试记录查询等）
+        /// 打开「SP程序集」：把公司 SAP和BAP 的常用旧程式（回线工令登记、OQC 测试记录查询等）
         /// 集中到一个窗口里，点一下直接打开对应程式。
         /// </summary>
         private void Button_SpPrograms_Click(object sender, RoutedEventArgs e)

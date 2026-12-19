@@ -13,7 +13,7 @@ namespace ORT一键报告.Main.Views
     /// <summary>
     /// 用户中心 →「修改密码」二级窗口：
     /// 1) 本程序账号密码（未设置过密码时这里是「设置密码」）；
-    /// 2) MES 数据库账号密码（回线登记要写 SIM44 的那个账号，公司要求每 90 天变更一次）。
+    /// 2) SAP和BAP 数据库账号密码（回线登记要写 SIM44 的那个账号，公司要求每 90 天变更一次）。
     /// </summary>
     public partial class WindowChangePassword : Window
     {
@@ -102,7 +102,7 @@ namespace ORT一键报告.Main.Views
             LoadAppPasswordSection();
         }
 
-        /* ###############################  MES 数据库密码  ################################ */
+        /* ###############################  SAP和BAP 数据库密码  ################################ */
 
         private void LoadDbPasswordSection()
         {
@@ -196,7 +196,7 @@ namespace ORT一键报告.Main.Views
                 (bool ok, string message) = await Task.Run(() => _mes.ChangePassword(oldPassword, newPassword));
                 if (ok)
                 {
-                    _logger.Info("用户中心：已修改 MES 数据库密码");
+                    _logger.Info("用户中心：已修改 SAP和BAP 数据库密码");
                     ToastService.Show(LanguageService.Get("UserCenter_DbPasswordChanged"), ToastType.Info);
                     LoadDbPasswordSection();
                 }
