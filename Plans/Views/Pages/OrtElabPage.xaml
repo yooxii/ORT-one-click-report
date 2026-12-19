@@ -23,6 +23,8 @@
                 <MenuItem Header="下載(Y)" Click="Menu_Download_Click"/>
                 <MenuItem Header="Test Report" Click="Menu_TestReport_Click"/>
                 <MenuItem Header="Report Query Download" Click="Menu_ReportQueryDownload_Click"/>
+                <MenuItem Header="自動上傳報告" Click="Menu_AutoUpload_Click"/>
+                <MenuItem Header="上傳設定" Click="Menu_UploadSettings_Click"/>
                 <MenuItem x:Name="mi_exit" Header="結束(Z)" Click="Menu_Close_Click"/>
             </Menu>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
@@ -210,4 +212,4 @@
             </Grid>
         </Border>
     </Grid>
-</UserControl>
+</UserControl>

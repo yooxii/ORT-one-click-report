@@ -109,11 +109,6 @@
                           ToolTip="{lex:Loc Plans_ToolTip_ReportTemplate}"/>
                 <MenuItem Header="{lex:Loc Plans_RefreshReports}" Click="Menu_RefreshReportLinks_Click"
                           ToolTip="{lex:Loc Plans_ToolTip_RefreshReports}"/>
-                <!--更新报告状态（快速）：勾上就只查第一层（TestStatus 数量），不逐个读 Report 里的报告文件，
-                    快很多但漏掉第二层的问题（缺报告 / F6 早于 Waterfall）；缓存签名带模式，切换后自动重算-->
-                <MenuItem x:Name="menu_reportScanFast" Header="{lex:Loc Plans_Menu_ReportScanFast}"
-                          IsCheckable="True" Click="Menu_ReportScanFast_Click"
-                          ToolTip="{lex:Loc Plans_ToolTip_ReportScanFast}"/>
                 <MenuItem Header="{lex:Loc Plans_Menu_PlanIndex}" Click="Menu_PlanIndex_Click"
                           ToolTip="{lex:Loc PlanIndex_ToolTip_Build}"/>
                 <!--ORT 报告检查与打包：两层校验（TestStatus 数量、Report 齐全且 F6 不早于 Waterfall）→ 打 zip → 出上传清单，
@@ -297,6 +292,7 @@
                             <!--转到计划表：按 回线RT工令/WorkOrder/机种+日期 匹配后切 Tab 定位-->
                             <MenuItem Header="{lex:Loc Plans_Menu_GoToPlan}" Click="Menu_GoToPlan_Click"
                                       ToolTip="{lex:Loc Plans_ToolTip_GoToPlan}"/>
+                            <MenuItem Header="自动上传报告" Click="Menu_AutoUploadRequisition_Click"/>
                             <Separator/>
                             <MenuItem Header="{lex:Loc Common_CopyRow}" Click="Menu_CopyReqRow_Click"/>
                             <MenuItem Header="{lex:Loc Common_CopyCell}" Click="Menu_CopyReqCell_Click"/>
@@ -462,6 +458,7 @@
                             <!--转到领退表：按 回线RT工令/WorkOrder/机种+日期 匹配后切 Tab 定位-->
                             <MenuItem Header="{lex:Loc Plans_Menu_GoToReq}" Click="Menu_GoToReq_Click"
                                       ToolTip="{lex:Loc Plans_ToolTip_GoToReq}"/>
+                            <MenuItem Header="自动上传报告" Click="Menu_AutoUploadPlan_Click"/>
                             <Separator/>
                             <MenuItem Header="{lex:Loc Common_CopyRow}" Click="Menu_CopyPlanRow_Click"/>
                             <MenuItem Header="{lex:Loc Common_CopyCell}" Click="Menu_CopyPlanCell_Click"/>

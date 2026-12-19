@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ORT一键报告.Models
+{
+    /// <summary>计划表与领退表配对的纯规则（计划表页签与自动上传共用）。</summary>
+    public static class OrtPlanPairRules
+    {
+        public static string Clean(string value) => (value ?? string.Empty).Trim();
+
+        public static string FirstLine(string text)
+        {
+            return (text ?? string.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(item => item.Trim())
+                .FirstOrDefault(item => item.Length > 0) ?? string.Empty;
+        }
+
+        public static List<string> Lines(string text)
+        {
+            return (text ?? string.Empty).Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(item => item.Trim())
+                .Where(item => item.Length > 0)
+                .ToList();
+        }
+
+        public static bool SameText(string left, string right)
+        {
+            return string.Equals(Clean(left), Clean(right), StringComparison.OrdinalIgnoreCase);
+        }
+
+        public static string DateKey(DateTime? date) => date.HasValue ? date.Value.ToString("yyyyMMdd") : string.Empty;
+
+        /// <summary>
+        /// 计划 → 领退候选。优先备注里包含回线 RT 工令或 WorkOrder；没有任何强匹配才退回
+        /// 「机种相同且领用日期 = 计划开始日期」。返回全部候选，由调用方判断是否唯一。
+        /// </summary>
+        public static List<Requisition> RequisitionsForPlan(Plan plan, IEnumerable<Requisition> requisitions)
+        {
+            List<Requisition> all = (requisitions ?? Enumerable.Empty<Requisition>())
+                .Where(r => r != null).ToList();
+            if (plan == null)
+            {
+                return new List<Requisition>();
+            }
+            string remark = plan.Remark ?? string.Empty;
+            List<Requisition> strong = all.Where(r =>
+                    (!string.IsNullOrWhiteSpace(r.ReturnRtOrder) && remark.IndexOf(r.ReturnRtOrder, StringComparison.OrdinalIgnoreCase) >= 0)
+                    || (!string.IsNullOrWhiteSpace(r.WorkOrder) && remark.IndexOf(r.WorkOrder, StringComparison.OrdinalIgnoreCase) >= 0))
+                .ToList();
+            if (strong.Count > 0)
+            {
+                return strong;
+            }
+            string model = Clean(plan.ModelName);
+            string date = DateKey(plan.StartDate);
+            return all.Where(r => SameText(r.ModelName, model) && DateKey(r.RequisitionDate) == date).ToList();
+        }
+
+        /// <summary>
+        /// 领退 → 计划候选。强匹配规则与 <see cref="RequisitionsForPlan"/> 对称；
+        /// 强匹配为空时退回「机种相同且计划开始日期 = 领用日期」。
+        /// </summary>
+        public static List<Plan> PlansForRequisition(Requisition requisition, IEnumerable<Plan> plans)
+        {
+            List<Plan> all = (plans ?? Enumerable.Empty<Plan>()).Where(p => p != null).ToList();
+            if (requisition == null)
+            {
+                return new List<Plan>();
+            }
+            List<Plan> strong = all.Where(p =>
+                    (!string.IsNullOrWhiteSpace(requisition.ReturnRtOrder)
+                     && (p.Remark ?? string.Empty).IndexOf(requisition.ReturnRtOrder, StringComparison.OrdinalIgnoreCase) >= 0)
+                    || (!string.IsNullOrWhiteSpace(requisition.WorkOrder)
+                        && (p.Remark ?? string.Empty).IndexOf(requisition.WorkOrder, StringComparison.OrdinalIgnoreCase) >= 0))
+                .ToList();
+            if (strong.Count > 0)
+            {
+                return strong;
+            }
+            string model = Clean(requisition.ModelName);
+            string date = DateKey(requisition.RequisitionDate);
+            return all.Where(p => SameText(p.ModelName, model) && DateKey(p.StartDate) == date).ToList();
+        }
+    }
+
+    /// <summary>eLab 查询结果与本地计划/领退记录的匹配规则。</summary>
+    public static class OrtElabMatchRules
+    {
+        public static bool IsUploaded(OrtReportRecord record)
+        {
+            return record != null
+                   && !string.IsNullOrWhiteSpace(record.FileName)
+                   && !string.IsNullOrWhiteSpace(record.FilePath);
+        }
+
+        /// <summary>工令取领退 WorkOrder（不取 ReturnRtOrder），条码认 BAR_CODE 或 INTERNAL_SR。</summary>
+        public static List<OrtReportRecord> StrongMatches(IEnumerable<OrtReportRecord> rows, Requisition requisition)
+        {
+            List<OrtReportRecord> result = new();
+            if (rows == null || requisition == null)
+            {
+                return result;
+            }
+            List<string> workOrders = OrtPlanPairRules.Lines(requisition.WorkOrder);
+            string sn = OrtPlanPairRules.FirstLine(requisition.SN);
+            if (workOrders.Count == 0 || string.IsNullOrWhiteSpace(sn))
+            {
+                return result;
+            }
+            foreach (OrtReportRecord row in rows)
+            {
+                if (row == null)
+                {
+                    continue;
+                }
+                bool moMatch = workOrders.Any(mo => OrtPlanPairRules.SameText(mo, row.MoNo));
+                bool snMatch = OrtPlanPairRules.SameText(sn, row.BarCode)
+                               || OrtPlanPairRules.SameText(sn, row.InternalSr);
+                if (moMatch && snMatch)
+                {
+                    result.Add(row);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>第二步上传的严格匹配：机种 + 开始日期都相同（去空白、yyyyMMdd 归一）。</summary>
+        public static List<OrtReportRecord> UploadMatches(IEnumerable<OrtReportRecord> rows, string model, string startDate)
+        {
+            string date = OrtRecordRules.NormalizeDateText(startDate);
+            if (rows == null || string.IsNullOrWhiteSpace(model) || string.IsNullOrEmpty(date))
+            {
+                return new List<OrtReportRecord>();
+            }
+            return rows.Where(r => r != null
+                                   && OrtPlanPairRules.SameText(r.PartNo, model)
+                                   && OrtRecordRules.NormalizeDateText(r.StartDate) == date)
+                .ToList();
+        }
+
+        /// <summary>
+        /// 计划表报告状态的判定：先用工令+条码，唯一命中才采用；否则退回机种+开始日期，
+        /// 也只在唯一命中时采用。只要有匹配记录且 FILE_NAME / FILE_PATH 都有值才算「已上传」。
+        /// </summary>
+        public static OrtElabStatusResult EvaluatePlanStatus(Plan plan, Requisition requisition,
+            IEnumerable<OrtReportRecord> rows)
+        {
+            var result = new OrtElabStatusResult { Status = ReportStatusKind.InProgress };
+            if (plan == null)
+            {
+                result.Note = "没有计划记录";
+                return result;
+            }
+            List<OrtReportRecord> modelRows = (rows ?? Enumerable.Empty<OrtReportRecord>())
+                .Where(r => r != null && OrtPlanPairRules.SameText(r.PartNo, plan.ModelName))
+                .ToList();
+            List<OrtReportRecord> strong = OrtElabMatchRules.StrongMatches(modelRows, requisition);
+            string basis;
+            List<OrtReportRecord> chosen;
+            if (strong.Count == 1)
+            {
+                basis = "工令+条码";
+                chosen = strong;
+            }
+            else
+            {
+                string date = OrtPlanPairRules.DateKey(plan.StartDate);
+                List<OrtReportRecord> weak = OrtRecordRules.NormalizeDateText(date).Length == 0
+                    ? new List<OrtReportRecord>()
+                    : modelRows.Where(r => OrtRecordRules.NormalizeDateText(r.StartDate) == date).ToList();
+                if (weak.Count == 1)
+                {
+                    basis = "机种+开始日期";
+                    chosen = weak;
+                }
+                else if (weak.Count > 1)
+                {
+                    result.Note = $"eLab 同机种同开始日期查到 {weak.Count} 条记录，无法唯一匹配";
+                    return result;
+                }
+                else
+                {
+                    result.Note = strong.Count > 1
+                        ? $"eLab 工令+条码命中 {strong.Count} 条且机种+开始日期没有唯一记录"
+                        : "eLab 未查到匹配记录";
+                    return result;
+                }
+            }
+
+            OrtReportRecord record = chosen[0];
+            result.Record = record;
+            result.Basis = basis;
+            if (!IsUploaded(record))
+            {
+                result.Note = $"eLab 已登记（{basis}，ROWID {record.RowId}），但报告未上传";
+                return result;
+            }
+            result.Status = ReportStatusKind.Complete;
+            result.Note = $"eLab 已上传（{basis}）：{record.FileName}"
+                          + (string.IsNullOrWhiteSpace(record.FileVer) ? "" : " / " + record.FileVer)
+                          + $" / ROWID {record.RowId}";
+            if (result.Note.Length > 460)
+            {
+                result.Note = result.Note.Substring(0, 459) + "…";
+            }
+            return result;
+        }
+    }
+
+    public sealed class OrtElabStatusResult
+    {
+        public string Status { get; set; } = ReportStatusKind.InProgress;
+        public string Note { get; set; } = string.Empty;
+        public string Basis { get; set; } = string.Empty;
+        public OrtReportRecord Record { get; set; }
+        public bool Uploaded => Status == ReportStatusKind.Complete;
+    }
+
+    /// <summary>自动上传窗口「第一步」的预览/执行行。</summary>
+    public sealed class OrtAutoPlanRow
+    {
+        public long PlanId { get; set; }
+        public long RequisitionId { get; set; }
+        public string JobNo { get; set; } = string.Empty;
+        public string PlanModel { get; set; } = string.Empty;
+        public string RequisitionNo { get; set; } = string.Empty;
+        public string WorkOrder { get; set; } = string.Empty;
+        public string Barcode { get; set; } = string.Empty;
+        public string Model { get; set; } = string.Empty;
+        public string TestProject { get; set; } = string.Empty;
+        public string SampleSize { get; set; } = string.Empty;
+        public string Stage { get; set; } = string.Empty;
+        public string StartDate { get; set; } = string.Empty;
+        public string TestUser { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
+        public string ElabRowId { get; set; } = string.Empty;
+        public string ElabMoNo { get; set; } = string.Empty;
+        public string ElabBarCode { get; set; } = string.Empty;
+        public string ElabFileName { get; set; } = string.Empty;
+        public string ElabFilePath { get; set; } = string.Empty;
+        public bool CanInsert { get; set; }
+
+        public string DisplayAction => Status + (string.IsNullOrWhiteSpace(Message) ? "" : "：" + Message);
+    }
+
+    /// <summary>自动上传窗口「第二步」的报告行。</summary>
+    public sealed class OrtAutoReportRow
+    {
+        public OrtReportRow Source { get; set; }
+        public string Model { get; set; } = string.Empty;
+        public string Sn { get; set; } = string.Empty;
+        public string StartDate { get; set; } = string.Empty;
+        public string EndDate { get; set; } = string.Empty;
+        public string ReportName { get; set; } = string.Empty;
+        public string Zip { get; set; } = string.Empty;
+        public string FileVer { get; set; } = string.Empty;
+        public string Result { get; set; } = string.Empty;
+        public string MatchedRowId { get; set; } = string.Empty;
+        public string MatchedMoNo { get; set; } = string.Empty;
+        public string MatchedBarCode { get; set; } = string.Empty;
+        public string MatchedFileName { get; set; } = string.Empty;
+        public string MatchedFileVer { get; set; } = string.Empty;
+        public string MatchedFilePath { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
+        public bool CanUpload { get; set; }
+        public string DisplayAction => Status + (string.IsNullOrWhiteSpace(Message) ? "" : "：" + Message);
+    }
+}

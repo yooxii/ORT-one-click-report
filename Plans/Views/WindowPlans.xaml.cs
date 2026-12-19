@@ -6,6 +6,7 @@ using ORT一键报告.Plans.ViewModels;
 using ORT一键报告.Reports.Models;
 using ORT一键报告.Reports.Views;
 using ORT一键报告.Services;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -13,6 +14,8 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
@@ -47,6 +50,11 @@ namespace ORT一键报告.Plans.Views
         /// <summary>管理服务（计划表导入后同步客户 / 产品别 / 测试项目字典）</summary>
         private readonly AdminService _adminService;
 
+        /// <summary>自动上传报告（右键静默 / 批量窗口）</summary>
+        private readonly OrtAutoUploadService _autoUpload;
+        private readonly SapService _sap;
+        private readonly HashSet<long> _silentAutoRunning = new();
+
         /// <summary>
         /// 界面完全就绪（首次 Loaded 之后）才执行的一次性动作：托盘菜单让本窗口「新增领用 / 批量回线…」时用。
         /// 必须等表格建好再执行——这些动作会操作 DataGrid、弹权限提示，构造函数里跑太早。
@@ -73,8 +81,8 @@ namespace ORT一键报告.Plans.Views
             _pathService = App.ServiceProvider.GetRequiredService<IPathService>();
             _planExcel = App.ServiceProvider.GetRequiredService<PlanExcelService>();
             _adminService = App.ServiceProvider.GetRequiredService<AdminService>();
-            // 报告扫描的快速检查开关：沿用上次保存的选择
-            menu_reportScanFast.IsChecked = _appSettings.ReportScanLayer1Only;
+            _autoUpload = App.ServiceProvider.GetRequiredService<OrtAutoUploadService>();
+            _sap = App.ServiceProvider.GetRequiredService<SapService>();
 
             // 看板平台配置：技术员及以上才可改；没权限就直接禁用入口（免得点了才发现不行）
             bool canOrtSettings = _permission.Can("ort.settings");
@@ -1489,20 +1497,6 @@ namespace ORT一键报告.Plans.Views
         /// 以及不是编号形状的记录（只读提示，不改数据）。
         /// </summary>
         /// <summary>
-        /// 工具菜单「更新报告状态（快速）」：勾选后只按 TestStatus 的数量判定，不再逐个打开
-        /// Report 里的报告文件读 F6；取消勾选回到两层完整校验。
-        /// 缓存签名里带了模式，切换后下次更新会自动重算，不会沿用旧结论。
-        /// </summary>
-        private void Menu_ReportScanFast_Click(object sender, RoutedEventArgs e)
-        {
-            bool enabled = menu_reportScanFast.IsChecked;
-            _appSettings.ReportScanLayer1Only = enabled;
-            ToastService.Show(
-                LanguageService.Get(enabled ? "Plans_Msg_ReportScanFastOn" : "Plans_Msg_ReportScanFastOff"),
-                ToastType.Info);
-        }
-
-        /// <summary>
         /// 工具菜单「ORT 报告检查与打包」：把报告文件夹做两层校验（TestStatus 数量、
         /// Report 齐全且 F6 不早于 Waterfall）→ 打 zip → 出上传清单，供后续上传使用。
         /// 入口放在工具菜单，领退表与计划表共用；默认目录取设置里的报告根目录。
@@ -2379,6 +2373,109 @@ namespace ORT一键报告.Plans.Views
 
         private Plan CurrentPlan => (dg_plans.CurrentCell.Item as Plan) ?? dg_plans.SelectedItem as Plan;
 
+        private async void Menu_AutoUploadPlan_Click(object sender, RoutedEventArgs e)
+        {
+            if (_vm.HasPendingChanges)
+            {
+                ToastService.Show("请先提交保存，再自动上传报告", ToastType.Warning);
+                return;
+            }
+            Plan plan = CurrentPlan;
+            if (plan == null)
+            {
+                ToastService.Show("请先右键选中一条计划记录", ToastType.Warning);
+                return;
+            }
+            await RunSilentAutoAsync(plan.Id, null, _vm.FindReportLink(plan.JobNo));
+        }
+
+        private async void Menu_AutoUploadRequisition_Click(object sender, RoutedEventArgs e)
+        {
+            if (_vm.HasPendingChanges)
+            {
+                ToastService.Show("请先提交保存，再自动上传报告", ToastType.Warning);
+                return;
+            }
+            Requisition current = CurrentRequisition;
+            if (current == null)
+            {
+                ToastService.Show("请先右键选中一条领退记录", ToastType.Warning);
+                return;
+            }
+            List<Plan> plans = _autoUpload.LoadPlans();
+            List<Requisition> reqs = _autoUpload.LoadRequisitions();
+            Requisition req = reqs.FirstOrDefault(r => r.Id == current.Id);
+            if (req == null)
+            {
+                ToastService.Show("领退记录已不存在", ToastType.Warning);
+                return;
+            }
+            List<Plan> matches = OrtPlanPairRules.PlansForRequisition(req, plans);
+            if (matches.Count == 0)
+            {
+                ToastService.Show("这条领退没有对应计划，不能自动上传报告", ToastType.Warning);
+                return;
+            }
+            if (matches.Count > 1)
+            {
+                new WindowOrtAutoUpload(null, matches.Select(p => p.Id))
+                {
+                    Owner = this
+                }.ShowDialog();
+                return;
+            }
+            Plan plan = matches[0];
+            await RunSilentAutoAsync(plan.Id, req.Id, _vm.FindReportLink(plan.JobNo));
+        }
+
+        private async Task RunSilentAutoAsync(long planId, long? requisitionId, ReportLink link)
+        {
+            if (_silentAutoRunning.Contains(planId))
+            {
+                ToastService.Show("这条记录正在自动上传，请稍候", ToastType.Info);
+                return;
+            }
+            if (!_autoUpload.IsLoggedIn)
+            {
+                ToastService.Show("请先登录 SAP和BAP，再自动上传报告", ToastType.Warning);
+                return;
+            }
+            SapSettings settings = SapService.ReadSettings();
+            if (string.IsNullOrWhiteSpace(settings.OrtTestUser) || string.IsNullOrWhiteSpace(settings.OrtUploadUser))
+            {
+                ToastService.Show("请先在「ORT 上传预设」里填写预设测试人员与上传人员", ToastType.Warning);
+                return;
+            }
+            _ = _silentAutoRunning.Add(planId);
+            try
+            {
+                OrtAutoRunOutcome outcome = await Task.Run(() =>
+                {
+                    List<Plan> plans = _autoUpload.LoadPlans();
+                    List<Requisition> reqs = _autoUpload.LoadRequisitions();
+                    Plan plan = plans.FirstOrDefault(p => p.Id == planId);
+                    Requisition req = requisitionId.HasValue
+                        ? reqs.FirstOrDefault(r => r.Id == requisitionId.Value)
+                        : (plan == null ? null : OrtPlanPairRules.RequisitionsForPlan(plan, reqs).FirstOrDefault());
+                    return _autoUpload.RunSinglePlan(plan, req, link, settings);
+                });
+                _logger.Info($"右键自动上传 {planId}：ok={outcome.Ok} inserted={outcome.Inserted} "
+                             + $"uploaded={outcome.Uploaded}，{outcome.Message}");
+                ToastService.Show(outcome.Ok ? "自动上传完成：" + outcome.Message : "自动上传未完成：" + outcome.Message,
+                    outcome.Ok ? ToastType.Success : ToastType.Warning);
+                _vm.Refresh();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "右键自动上传异常");
+                ToastService.Show("自动上传失败：" + ex.Message, ToastType.Warning);
+            }
+            finally
+            {
+                _ = _silentAutoRunning.Remove(planId);
+            }
+        }
+
         private void Menu_OpenReportFolder_Click(object sender, RoutedEventArgs e)
         {
             ToastService.WarnIfReportPathEmpty();
@@ -2676,11 +2773,35 @@ namespace ORT一键报告.Plans.Views
         /// <summary>
         /// 工具菜单/工具栏：更新报告状态（重新扫描报告根目录，按两层校验刷新计划表的报告状态与完成狀況）
         /// </summary>
-        private void Menu_RefreshReportLinks_Click(object sender, RoutedEventArgs e)
+        private async void Menu_RefreshReportLinks_Click(object sender, RoutedEventArgs e)
         {
-            ToastService.Show(LanguageService.Get("Plans_Msg_ReportsUpdating"), ToastType.Info);
-            _vm.RequestReportScan(count =>
-                ToastService.Show(string.Format(LanguageService.Get("Plans_Msg_ReportsUpdatedFormat"), count), ToastType.Info));
+            if (!_sap.IsLoggedIn && !_sap.TryAutoLogin(out _))
+            {
+                ToastService.Show("请先登录 SAP和BAP，再从 eLab 更新报告状态", ToastType.Warning);
+                return;
+            }
+            ToastService.Show("正在从 eLab 更新报告状态…", ToastType.Info);
+            try
+            {
+                OrtReportStatusService status = App.ServiceProvider.GetRequiredService<OrtReportStatusService>();
+                (int count, string error) = await Task.Run(() =>
+                {
+                    int n = status.SyncAll(CancellationToken.None, out string err);
+                    return (n, err);
+                });
+                if (!string.IsNullOrWhiteSpace(error))
+                {
+                    ToastService.Show("从 eLab 更新报告状态失败：" + error, ToastType.Warning);
+                    return;
+                }
+                _vm.Refresh();
+                ToastService.Show($"已从 eLab 更新报告状态：更新 {count} 条", ToastType.Success);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "从 eLab 更新报告状态失败");
+                ToastService.Show("从 eLab 更新报告状态失败：" + ex.Message, ToastType.Warning);
+            }
         }
 
         /// <summary>

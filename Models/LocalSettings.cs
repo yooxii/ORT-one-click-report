@@ -111,14 +111,19 @@ namespace ORT一键报告.Models
         public string LastUser { get; set; }
 
         /// <summary>
-        /// ORT 报告 zip 的落地目录（共享路径）：上传时把压缩包复制到这里，并把完整路径写进 SIM621.FILE_PATH。
-        /// 默认沿用现网的做法。
+        /// 历史字段：早期版本用来配置报告共享目录。现网旧程式固定写 \\bnt56\e-lab$\，
+        /// 程序已改用 <c>OrtUploadService.ReportShareRoot</c> 常量，不再读取本字段作为上传目标（保留仅为兼容旧 json）。
         /// </summary>
-        public string OrtShareRoot { get; set; }
-            = @"\\bnt56\品保部\ORT實驗資料\2. Reliability Test Report\1. 初始報告 (待審核)";
+        public string OrtShareRoot { get; set; } = @"\\bnt56\e-lab$\";
 
         /// <summary>报告上传人默认工号（原程式填的是上传人员，用户常用 20003428）</summary>
         public string OrtUploadUser { get; set; } = "20003428";
+
+        /// <summary>自动上传报告时登记的测试人员默认工号；为空时自动流程不执行并提示到设置里填写</summary>
+        public string OrtTestUser { get; set; } = "";
+
+        /// <summary>自动上传报告时写入 SIM621.FILE_VER 的默认版本（老程式默认 A01）</summary>
+        public string OrtReportVersion { get; set; } = "A01";
 
         /// <summary>登记测试记录时默认的事业部代码（原程式下拉是 H/P/E）</summary>
         public string OrtDivisionCode { get; set; } = "H";

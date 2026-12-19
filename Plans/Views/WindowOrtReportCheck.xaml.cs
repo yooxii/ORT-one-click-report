@@ -209,8 +209,20 @@ namespace ORT一键报告.Plans.Views
             {
                 zip = Services.OrtReportPackageService.ZipTarget(row.Result.Folder, null, true);
             }
-            WindowOrtUpload window = new(service, db, row.Result.Model, zip, row.Result.Name) { Owner = this };
+            WindowOrtUpload window = new(service, db, row.Result.Model, zip, row.Result.Name,
+                row.Result.TestResult, row.Result.EndDate) { Owner = this };
             _ = window.ShowDialog();
+        }
+
+        private void Btn_AutoUpload_Click(object sender, RoutedEventArgs e)
+        {
+            if (_summaryRows == null || _summaryRows.Count == 0)
+            {
+                MessageBoxEx.Show("还没有可上传的报告，请先完成检查与打包。", Title,
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            new WindowOrtAutoUpload(_summaryRows) { Owner = this }.ShowDialog();
         }
 
         private void Btn_Close_Click(object sender, RoutedEventArgs e)
@@ -450,7 +462,7 @@ namespace ORT一键报告.Plans.Views
                 return new OrtReportCheckResult
                 {
                     Folder = folder,
-                    Name = name,
+                    Name = string.IsNullOrWhiteSpace(old.ReportName) ? name : old.ReportName,
                     Model = old.Model,
                     Sn = old.Sn,
                     StartDate = old.StartDate,
@@ -459,7 +471,8 @@ namespace ORT一键报告.Plans.Views
                     Ok = true,
                     Resumed = true,
                     Status = string.IsNullOrEmpty(old.Status) ? OrtReportStatus.Pending : old.Status,
-                    Note = old.Note
+                    Note = old.Note,
+                    TestResult = old.TestResult
                 };
             }
 
@@ -470,6 +483,8 @@ namespace ORT一键报告.Plans.Views
                 OrtReportCheckResult filled = OrtReportPackageService.FillMissing(folder, old, options, log);
                 filled.Status = string.IsNullOrEmpty(old.Status) ? OrtReportStatus.Pending : old.Status;
                 filled.Note = old.Note;
+                filled.Name = string.IsNullOrWhiteSpace(old.ReportName) ? name : old.ReportName;
+                filled.TestResult = old.TestResult;
                 LogIssues(filled, log);
                 return filled;
             }

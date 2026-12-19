@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.19.3</ApplicationVersion>
+    <ApplicationVersion>0.6.20.0</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -178,6 +178,10 @@
     <Compile Include="Models\OrtRecord.cs" />
     <Compile Include="Services\OrtRegistrationService.cs" />
     <Compile Include="Services\OrtUploadService.cs" />
+    <Compile Include="Services\OrtAutoUploadService.cs" />
+    <Compile Include="Services\OrtReportCheckService.cs" />
+    <Compile Include="Services\OrtReportStatusService.cs" />
+    <Compile Include="Models\OrtAutoUpload.cs" />
     <Compile Include="Utils\MessageBoxEx.cs" />
     <Compile Include="Models\RequisitionDispositionKind.cs" />
     <Compile Include="Services\ReportTemplateService.cs" />
@@ -301,6 +305,12 @@
     </Compile>
     <Compile Include="Plans\Views\WindowOrtUpload.xaml.cs">
       <DependentUpon>WindowOrtUpload.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\WindowOrtAutoUpload.xaml.cs">
+      <DependentUpon>WindowOrtAutoUpload.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\WindowOrtUploadSettings.xaml.cs">
+      <DependentUpon>WindowOrtUploadSettings.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowRequisitionStockIn.xaml.cs">
       <DependentUpon>WindowRequisitionStockIn.xaml</DependentUpon>
@@ -701,6 +711,14 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Plans\Views\WindowOrtUpload.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Plans\Views\WindowOrtAutoUpload.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Plans\Views\WindowOrtUploadSettings.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

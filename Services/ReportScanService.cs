@@ -232,10 +232,8 @@ namespace ORT一键报告.Services
         }
 
         /// <summary>
-        /// 把扫描结果写库：report_links 全量刷新；计划表按 jobNo 增量更新——
-        /// 判定通过则 报告状态=已完成、状况=Close；不通过则 报告状态=进行中、状况=Ongoing。
-        /// 用户在报告状态里选了「无要求」的记录一律不动（那是用户明确表示这份报告不用管）。
-        /// 判定明细与判定时间每次都刷新，方便在「报告状态」的提示里看到 NG 的具体原因。
+        /// 本地扫描只刷新 report_links（报告文件夹索引）；计划表的报告状态/状况/提示/时间
+        /// 已改由 eLab 查询判断（OrtReportStatusService），这里不再覆盖。
         /// </summary>
         private void PersistResults(List<ReportLink> found, Dictionary<string, ReportVerdict> verdicts)
         {
@@ -244,66 +242,6 @@ namespace ORT一键报告.Services
             {
                 _db.FreeSql.Insert(found).ExecuteAffrows();
             }
-            if (verdicts.Count == 0)
-            {
-                return;
-            }
-
-            int locked = 0;
-            int updated = 0;
-            foreach (KeyValuePair<string, ReportVerdict> kv in verdicts)
-            {
-                Plan plan = _db.FreeSql.Select<Plan>().Where(p => p.JobNo == kv.Key).First();
-                if (plan == null)
-                {
-                    continue;
-                }
-                if (ReportStatusKind.IsUserLocked(plan.ReportStatus))
-                {
-                    locked++;
-                    continue;
-                }
-
-                string reportStatus = ReportVerdictRules.ReportStatusOf(kv.Value.Ok);
-                string planStatus = ReportVerdictRules.PlanStatusOf(kv.Value.Ok);
-                DateTime now = DateTime.Now;
-
-                bool changed = false;
-                if (plan.ReportStatus != reportStatus)
-                {
-                    plan.ReportStatus = reportStatus;
-                    changed = true;
-                }
-                if (plan.Status != planStatus)
-                {
-                    plan.Status = planStatus;
-                    changed = true;
-                }
-                if (plan.ReportCheckNote != kv.Value.Note)
-                {
-                    plan.ReportCheckNote = kv.Value.Note;
-                    changed = true;
-                }
-                if (plan.ReportCheckedAt != now)
-                {
-                    plan.ReportCheckedAt = now;
-                    changed = true;
-                }
-                if (!changed)
-                {
-                    continue;
-                }
-
-                plan.UpdatedAt = now;
-                _db.FreeSql.Update<Plan>().SetSource(plan).Where(p => p.Id == plan.Id).ExecuteAffrows();
-                updated++;
-            }
-
-            if (locked > 0)
-            {
-                _logger.Info($"报告判定跳过 {locked} 条：报告状态被设为「{ReportStatusKind.NotRequired}」");
-            }
-            _logger.Info($"报告判定已写回计划表 {updated} 条");
         }
 
         /// <summary>一条报告的判定结论</summary>

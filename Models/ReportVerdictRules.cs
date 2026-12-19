@@ -1,10 +1,9 @@
 namespace ORT一键报告.Models
 {
     /// <summary>
-    /// 报告两层校验（<see cref="OrtReportCheckResult"/>）的结论怎么落到计划表上：
-    /// - 通过 → 报告状态「已完成」、完成狀況「Close」；
-    /// - 不通过 → 报告状态「进行中」、完成狀況「Ongoing」。
-    /// 抽成一个纯规则类，方便单测覆盖「判定 → 两个状态列」的映射，不用真去读 Excel。
+    /// 报告两层校验（<see cref="OrtReportCheckResult"/>）的结论与测试结果的纯规则。
+    /// 注意：计划表的「报告状态」现在改由 eLab 查询结果判断（见 OrtElabMatchRules），
+    /// 这里的 ReportStatusOf 仅保留给旧逻辑/单测兼容，不再用于写入计划表。
     /// </summary>
     public static class ReportVerdictRules
     {
@@ -44,6 +43,44 @@ namespace ORT一键报告.Models
                 text = text.Substring(0, maxLength) + "…";
             }
             return string.IsNullOrWhiteSpace(text) ? "两层校验未通过" : text;
+        }
+
+        /// <summary>
+        /// 从 TestStatus 各行的 FAIL 数量推整体测试结果：任何一行 FAIL &gt; 0 → FAIL，
+        /// 全部可解析且都是 0 → PASS；没有 FAIL 数据或存在无法解析的值 → 空（不猜）。
+        /// </summary>
+        public static string TestResultOf(System.Collections.Generic.IEnumerable<OrtReportTestItem> items)
+        {
+            if (items == null)
+            {
+                return string.Empty;
+            }
+            bool sawValue = false;
+            foreach (OrtReportTestItem item in items)
+            {
+                if (item == null)
+                {
+                    continue;
+                }
+                string text = (item.FailText ?? string.Empty).Trim();
+                if (text.Length == 0)
+                {
+                    return string.Empty;
+                }
+                if (!double.TryParse(text, System.Globalization.NumberStyles.Float
+                        | System.Globalization.NumberStyles.AllowThousands,
+                        System.Globalization.CultureInfo.InvariantCulture, out double fail)
+                    || double.IsNaN(fail) || double.IsInfinity(fail) || fail < 0)
+                {
+                    return string.Empty;
+                }
+                sawValue = true;
+                if (fail > 0)
+                {
+                    return "FAIL";
+                }
+            }
+            return sawValue ? "PASS" : string.Empty;
         }
     }
 }

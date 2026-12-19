@@ -630,7 +630,7 @@
     <value>更新报告状态</value>
   </data>
   <data name="Plans_ToolTip_RefreshReports" xml:space="preserve">
-    <value>重新扫描报告根目录，按两层校验更新计划表的「报告状态」与「完成狀況」（新建或改过的报告文件夹不必重启程序）</value>
+    <value>查询 eLab（SIM621）：匹配到唯一记录且报告名、报告路径都有值才算已上传，否则进行中（本地报告仍用报告检查与打包工具处理）</value>
   </data>
   <data name="Plans_Msg_ReportsUpdating" xml:space="preserve">
     <value>正在更新报告状态…</value>
@@ -2472,7 +2472,7 @@
   <data name="Dlg_PickReportFile" xml:space="preserve"><value>选择要查看的报告文件</value></data>
   <data name="Dlg_PickReportFileHint" xml:space="preserve"><value>报告文件夹里有多个文件，请选择要打开的那一份：{0}</value></data>
   <data name="Plans_ReportStatus" xml:space="preserve"><value>报告状态</value></data>
-  <data name="Plans_ReportStatusHint" xml:space="preserve"><value>扫描报告文件夹时按两层校验自动判定：通过 = 已上传（完成狀況 Close），不通过 = 进行中（Ongoing）；手工选「无要求」后不再覆盖该记录。</value></data>
+    <data name="Plans_ReportStatusHint" xml:space="preserve"><value>按 eLab（SIM621）查询结果自动判定：唯一匹配到记录且报告名、报告路径都有值 = 已上传（完成狀況 Close），否则 = 进行中（Ongoing）；手工选「无要求」后不再覆盖该记录。</value></data>
   <data name="ReportScan_TaskName" xml:space="preserve"><value>更新报告状态</value></data>
   <data name="ReportScan_ProgressFormat" xml:space="preserve"><value>正在扫描报告文件夹 {0}/{1}：{2}</value></data>
   <data name="ReportScan_Interrupted" xml:space="preserve"><value>报告扫描已中断</value></data>

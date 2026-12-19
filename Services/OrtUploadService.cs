@@ -18,6 +18,9 @@ namespace ORT一键报告.Services
     /// </summary>
     public sealed class OrtUploadService
     {
+        /// <summary>旧程式 C_SIM529 实际写死的报告共享，不能从设置改。</summary>
+        public const string ReportShareRoot = @"\\bnt56\e-lab$\";
+
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly SapService _sap;
 
@@ -122,19 +125,20 @@ namespace ORT一键报告.Services
                 return (false, "测试结果未选择（PASS / FAIL）", "", false);
             }
 
-            SapSettings settings = SapService.ReadSettings();
-            string target = TargetPath(settings.OrtShareRoot, fileName);
-            if (target.Length == 0)
+            string zipFileName = Path.GetFileName(zipPath.Trim());
+            if (string.IsNullOrWhiteSpace(zipFileName))
             {
-                return (false, "没有配置报告共享目录（请在 ORT 报告上传设置里填写）", "", false);
+                return (false, "压缩包路径没有文件名", "", false);
             }
+            string target = Path.Combine(ReportShareRoot, zipFileName);
+            string dbFilePath = zipFileName;
+            bool created = false;
 
             try
             {
-                string dir = Path.GetDirectoryName(target);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                if (!Directory.Exists(ReportShareRoot))
                 {
-                    _ = Directory.CreateDirectory(dir);
+                    return (false, "报告共享 " + ReportShareRoot + " 访问不可用", "", false);
                 }
 
                 bool samePlace = string.Equals(Path.GetFullPath(zipPath), Path.GetFullPath(target),
@@ -152,27 +156,40 @@ namespace ORT一键报告.Services
                         File.Delete(target);
                     }
                     File.Move(temp, target);
+                    created = true;
                 }
 
                 string finalResult = result.Trim().ToUpperInvariant();
-                int affected = _sap.UpdateOrtReport(record.RowId, fileName.Trim(), fileVer.Trim(), target,
+                int affected = _sap.UpdateOrtReport(record.RowId, fileName.Trim(), fileVer.Trim(), dbFilePath,
                     (uploadUser ?? "").Trim(), endDate ?? "", finalResult);
                 if (affected <= 0)
                 {
+                    if (created && File.Exists(target))
+                    {
+                        try { File.Delete(target); } catch { }
+                    }
                     return (false, "SAP和BAP 没有更新任何记录（ROWID 可能已变化，请重新查询）", "", false);
                 }
 
                 _logger.Info($"ORT 报告上传成功：ORT_NO={record.PalletNo} 报告={fileName} 版本={fileVer} "
                              + $"结果={finalResult} 路径={target}");
-                return (true, "", target, false);
+                return (true, "", dbFilePath, false);
             }
             catch (SapException ex)
             {
+                if (created && File.Exists(target))
+                {
+                    try { File.Delete(target); } catch { }
+                }
                 _logger.Error($"ORT 报告上传失败（写库）：{ex.Message}");
                 return (false, ex.Message, "", false);
             }
             catch (Exception ex)
             {
+                if (created && File.Exists(target))
+                {
+                    try { File.Delete(target); } catch { }
+                }
                 _logger.Error(ex, "ORT 报告上传失败");
                 return (false, ex.Message, "", false);
             }

@@ -747,6 +747,23 @@ namespace ORT一键报告.Plans.Views
             DownloadSelectedReport();
         }
 
+        private void Menu_AutoUpload_Click(object sender, RoutedEventArgs e)
+        {
+            if (_mode != EditMode.None)
+            {
+                SetStatus("請先按「確認」儲存或按「放棄」取消目前編輯，再自動上傳。");
+                return;
+            }
+            WindowOrtAutoUpload window = new() { Owner = Window.GetWindow(this) };
+            _ = window.ShowDialog();
+        }
+
+        private void Menu_UploadSettings_Click(object sender, RoutedEventArgs e)
+        {
+            WindowOrtUploadSettings window = new() { Owner = Window.GetWindow(this) };
+            _ = window.ShowDialog();
+        }
+
         private void Menu_ReportQueryDownload_Click(object sender, RoutedEventArgs e)
         {
             if (_mode != EditMode.None)
@@ -784,15 +801,10 @@ namespace ORT一键报告.Plans.Views
             }
             try
             {
-                SapSettings settings = SapService.ReadSettings();
                 string source = _selectedRecord.FilePath.Trim();
                 if (!Path.IsPathRooted(source))
                 {
-                    string root = (settings.OrtShareRoot ?? "").Trim();
-                    if (root.Length > 0)
-                    {
-                        source = Path.Combine(root, source);
-                    }
+                    source = Path.Combine(OrtUploadService.ReportShareRoot, source);
                 }
                 if (!File.Exists(source))
                 {

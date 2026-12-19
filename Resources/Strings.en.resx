@@ -630,7 +630,7 @@
     <value>Update Report Status</value>
   </data>
   <data name="Plans_ToolTip_RefreshReports" xml:space="preserve">
-    <value>Rescan the report root and update the plan table's report status and completion status with the two-layer check (no restart needed for new or changed report folders)</value>
+    <value>Query eLab (SIM621): Uploaded only when a unique record has both report name and report path; otherwise In Progress (use the report check/package tool for local files)</value>
   </data>
   <data name="Plans_Msg_ReportsUpdating" xml:space="preserve">
     <value>Updating report status...</value>
@@ -2472,7 +2472,7 @@ Build the plan index now (compress repeated text into shared templates)?</value>
   <data name="Dlg_PickReportFile" xml:space="preserve"><value>Choose the report file to open</value></data>
   <data name="Dlg_PickReportFileHint" xml:space="preserve"><value>The report folder has several files; choose the one to open: {0}</value></data>
   <data name="Plans_ReportStatus" xml:space="preserve"><value>Report Status</value></data>
-  <data name="Plans_ReportStatusHint" xml:space="preserve"><value>Determined by the two-layer check when scanning report folders: passed = Uploaded (status Close), failed = In Progress (Ongoing); once you pick "Not Required" manually this record is no longer overwritten.</value></data>
+    <data name="Plans_ReportStatusHint" xml:space="preserve"><value>Determined by eLab (SIM621): a unique match with report name and report path = Uploaded (status Close); otherwise In Progress (Ongoing); once you pick "Not Required" manually this record is no longer overwritten.</value></data>
   <data name="ReportScan_TaskName" xml:space="preserve"><value>Update Report Status</value></data>
   <data name="ReportScan_ProgressFormat" xml:space="preserve"><value>Scanning report folders {0}/{1}: {2}</value></data>
   <data name="ReportScan_Interrupted" xml:space="preserve"><value>Report scan interrupted</value></data>

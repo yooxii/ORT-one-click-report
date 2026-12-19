@@ -1,0 +1,758 @@
+using NLog;
+using ORT一键报告.Models;
+using ORT一键报告.Services.Sap;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+
+namespace ORT一键报告.Services
+{
+    /// <summary>单条（右键静默）自动上传的结论。</summary>
+    public sealed class OrtAutoRunOutcome
+    {
+        public bool Ok { get; set; }
+        public bool AlreadyDone { get; set; }
+        public bool Inserted { get; set; }
+        public bool Uploaded { get; set; }
+        public string Message { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 自动上传报告的编排服务：右键静默单条、批量窗口都调用这里；
+    /// 纯规则放在 <see cref="OrtPlanPairRules"/> / <see cref="OrtElabMatchRules"/>。
+    /// </summary>
+    public sealed class OrtAutoUploadService
+    {
+        private const string LedgerFileName = "ORT已完成清单.json";
+        private readonly Logger _logger = LogManager.GetCurrentClassLogger();
+        private readonly DatabaseService _db;
+        private readonly SapService _sap;
+        private readonly OrtRegistrationService _registration;
+        private readonly OrtUploadService _upload;
+        private readonly OrtReportStatusService _status;
+
+        public OrtAutoUploadService(DatabaseService db, SapService sap, IPermissionService permission)
+        {
+            _db = db ?? throw new ArgumentNullException(nameof(db));
+            _sap = sap ?? throw new ArgumentNullException(nameof(sap));
+            _registration = new OrtRegistrationService(sap, permission);
+            _upload = new OrtUploadService(sap);
+            _status = new OrtReportStatusService(db, sap);
+        }
+
+        public bool IsLoggedIn => _sap.IsLoggedIn;
+
+        public static string LedgerPath(DatabaseService db)
+        {
+            return Path.Combine(db?.DataDir ?? "", LedgerFileName);
+        }
+
+        public static string CacheDir(DatabaseService db)
+        {
+            return Path.Combine(db?.DataDir ?? "", "ORT自动上传缓存");
+        }
+
+        public List<Plan> LoadPlans() => _db.FreeSql.Select<Plan>().ToList();
+        public List<Requisition> LoadRequisitions() => _db.FreeSql.Select<Requisition>().ToList();
+
+        /* ###############################  第一步  ################################ */
+
+        public List<OrtAutoPlanRow> PreviewPlans(IReadOnlyList<Plan> allPlans, IReadOnlyList<Requisition> allReqs,
+            string modelFilter, DateTime? from, DateTime? to, SapSettings settings, out string error)
+        {
+            error = string.Empty;
+            settings ??= new SapSettings();
+            if (!_sap.IsLoggedIn)
+            {
+                error = "尚未登录 SAP和BAP，无法查询 eLab";
+                return new List<OrtAutoPlanRow>();
+            }
+            HashSet<string> models = SplitFilter(modelFilter);
+            List<Plan> selected = (allPlans ?? new List<Plan>()).Where(p => p != null
+                    && (from == null || (p.StartDate.HasValue && p.StartDate.Value.Date >= from.Value.Date))
+                    && (to == null || (p.StartDate.HasValue && p.StartDate.Value.Date <= to.Value.Date))
+                    && (models.Count == 0 || models.Contains((p.ModelName ?? "").Trim())))
+                .ToList();
+            if (selected.Count == 0)
+            {
+                return new List<OrtAutoPlanRow>();
+            }
+            List<DateTime> dates = selected.Where(p => p.StartDate.HasValue)
+                .Select(p => p.StartDate.Value.Date).ToList();
+            string dateFrom = from?.ToString("yyyyMMdd") ?? (dates.Count > 0 ? dates.Min().ToString("yyyyMMdd") : "");
+            string dateTo = to?.ToString("yyyyMMdd") ?? (dates.Count > 0 ? dates.Max().ToString("yyyyMMdd") : "");
+            try
+            {
+                List<OrtReportRecord> elabRows = OrtReportStatusService.QueryElabByModels(_sap,
+                    selected.Select(p => p.ModelName), dateFrom, dateTo, out error);
+                if (error.Length > 0)
+                {
+                    return new List<OrtAutoPlanRow>();
+                }
+                var result = new List<OrtAutoPlanRow>();
+                foreach (Plan plan in selected)
+                {
+                    var modelRows = elabRows.Where(r => OrtPlanPairRules.SameText(r.PartNo, plan.ModelName)).ToList();
+                    result.Add(BuildPlanRow(plan, allPlans, allReqs, modelRows, settings));
+                }
+                return result;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                _logger.Warn($"自动上传第一步预览失败：{ex.Message}");
+                return new List<OrtAutoPlanRow>();
+            }
+        }
+
+        private static OrtAutoPlanRow BuildPlanRow(Plan plan, IReadOnlyList<Plan> allPlans,
+            IReadOnlyList<Requisition> allReqs, IReadOnlyList<OrtReportRecord> elabRows, SapSettings settings)
+        {
+            var row = new OrtAutoPlanRow
+            {
+                PlanId = plan.Id,
+                JobNo = (plan.JobNo ?? "").Trim(),
+                PlanModel = (plan.ModelName ?? "").Trim(),
+                Model = (plan.ModelName ?? "").Trim(),
+                TestProject = (plan.TestItem ?? "").Trim(),
+                SampleSize = (plan.SampleSize ?? "").Trim(),
+                Stage = (plan.Stage ?? "").Trim(),
+                StartDate = OrtPlanPairRules.DateKey(plan.StartDate),
+                TestUser = (settings?.OrtTestUser ?? "").Trim()
+            };
+            List<Requisition> reqs = OrtPlanPairRules.RequisitionsForPlan(plan, allReqs);
+            if (reqs.Count == 0)
+            {
+                return SkipPlan(row, "未找到对应领退记录");
+            }
+            if (reqs.Count > 1)
+            {
+                return SkipPlan(row, $"配对到 {reqs.Count} 条领退记录，无法唯一确定");
+            }
+            Requisition req = reqs[0];
+            row.RequisitionId = req.Id;
+            row.RequisitionNo = (req.RequisitionNo ?? "").Trim();
+            row.WorkOrder = (req.WorkOrder ?? "").Trim();
+            row.Barcode = OrtPlanPairRules.FirstLine(req.SN);
+            if (OrtPlanPairRules.PlansForRequisition(req, allPlans).Count != 1)
+            {
+                return SkipPlan(row, "一条领退对应多条计划");
+            }
+            if (string.IsNullOrWhiteSpace(row.Model)) return SkipPlan(row, "计划没有机种");
+            if (string.IsNullOrWhiteSpace(row.StartDate)) return SkipPlan(row, "计划没有开始日期");
+            if (string.IsNullOrWhiteSpace(row.TestProject)) return SkipPlan(row, "计划没有测试项目");
+            if (string.IsNullOrWhiteSpace(row.SampleSize)) return SkipPlan(row, "计划没有样品数");
+            if (string.IsNullOrWhiteSpace(row.TestUser)) return SkipPlan(row, "未设置预设测试人员");
+            if (string.IsNullOrWhiteSpace(row.Barcode)) return SkipPlan(row, "领退记录没有 S/N（外控条码）");
+
+            List<OrtReportRecord> strong = OrtElabMatchRules.StrongMatches(elabRows, req);
+            if (strong.Count == 1)
+            {
+                OrtReportRecord existing = strong[0];
+                row.Status = "已存在";
+                row.Message = $"eLab 已有记录（ROWID {existing.RowId}）";
+                row.ElabRowId = existing.RowId;
+                row.ElabMoNo = existing.MoNo;
+                row.ElabBarCode = existing.BarCode;
+                row.ElabFileName = existing.FileName;
+                row.ElabFilePath = existing.FilePath;
+                row.CanInsert = false;
+                return row;
+            }
+            if (strong.Count > 1)
+            {
+                return SkipPlan(row, $"eLab 按工令+条码匹配到 {strong.Count} 条记录，无法唯一确定");
+            }
+            row.Status = "待新增";
+            row.CanInsert = true;
+            return row;
+        }
+
+        private static OrtAutoPlanRow SkipPlan(OrtAutoPlanRow row, string reason)
+        {
+            row.Status = "跳过";
+            row.Message = reason;
+            row.CanInsert = false;
+            return row;
+        }
+
+        private static HashSet<string> SplitFilter(string filter)
+        {
+            return new HashSet<string>((filter ?? "").Split(new[] { ',', '，', ';', '；' },
+                    StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim())
+                .Where(s => s.Length > 0), StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>执行一笔「待新增」。写前重新读取数据库和配对规则；失败只改传入行状态。</summary>
+        public OrtAutoPlanRow ExecuteInsertPlan(OrtAutoPlanRow input, SapSettings settings)
+        {
+            OrtAutoPlanRow row = input ?? new OrtAutoPlanRow();
+            try
+            {
+                settings ??= SapService.ReadSettings();
+                if (!_sap.IsLoggedIn) return FailPlan(row, "尚未登录 SAP和BAP");
+                if (string.IsNullOrWhiteSpace(settings.OrtTestUser))
+                    return FailPlan(row, "未设置预设测试人员，请先在 ORT 上传预设里填写");
+                if (!row.CanInsert) return FailPlan(row, "这一行不可新增（" + row.Message + "）");
+
+                List<Plan> allPlans = LoadPlans();
+                List<Requisition> allReqs = LoadRequisitions();
+                Plan plan = allPlans.FirstOrDefault(p => p.Id == row.PlanId);
+                Requisition req = allReqs.FirstOrDefault(r => r.Id == row.RequisitionId);
+                if (plan == null) return FailPlan(row, "计划记录已不存在");
+                if (req == null) return FailPlan(row, "领退记录已不存在");
+                List<Requisition> pairs = OrtPlanPairRules.RequisitionsForPlan(plan, allReqs);
+                if (pairs.Count != 1 || pairs[0].Id != req.Id)
+                    return FailPlan(row, "计划↔领退配对已变化或不唯一，请重新预览");
+                if (OrtPlanPairRules.PlansForRequisition(req, allPlans).Count != 1)
+                    return FailPlan(row, "一条领退对应多条计划，不能自动新增");
+                if (string.IsNullOrWhiteSpace(plan.TestItem)) return FailPlan(row, "计划没有测试项目");
+                if (string.IsNullOrWhiteSpace(plan.SampleSize)) return FailPlan(row, "计划没有样品数");
+                string sn = OrtPlanPairRules.FirstLine(req.SN);
+                if (string.IsNullOrWhiteSpace(sn)) return FailPlan(row, "领退记录没有 S/N（外控条码）");
+
+                OrtRecordRequest request = _registration.BuildRequest(req, plan, settings, out string buildError);
+                if (request == null || buildError.Length > 0) return FailPlan(row, buildError);
+                request.TestUser = settings.OrtTestUser.Trim();
+                request.TestProject = plan.TestItem.Trim();
+                request.Qty = plan.SampleSize.Trim();
+
+                OrtLookupResult lookup = _sap.LookupOrt(sn, plan.ModelName, request.TestUser);
+                List<string> workOrders = OrtPlanPairRules.Lines(req.WorkOrder);
+                string lookupMo = (lookup.MoNo ?? "").Trim();
+                if (lookupMo.Length > 0)
+                {
+                    if (!workOrders.Any(mo => OrtPlanPairRules.SameText(mo, lookupMo)))
+                        return FailPlan(row, $"条码带出的工令 {lookupMo} 不在领退表 WorkOrder 里");
+                    request.MoNo = lookupMo;
+                }
+                else if (workOrders.Count == 1)
+                {
+                    // 原程序很多条码在 SIM94 没有对照，工令带不出来；此时用领退表的 WorkOrder 补齐。
+                    request.MoNo = workOrders[0];
+                }
+                else if (workOrders.Count == 0)
+                {
+                    return FailPlan(row, "领退表没有 WorkOrder，无法确定工令");
+                }
+                else
+                {
+                    return FailPlan(row, "条码带不出工令且领退表有多个 WorkOrder，无法确定工令");
+                }
+                if (!string.IsNullOrWhiteSpace(lookup.PartNo)
+                    && !OrtPlanPairRules.SameText(lookup.PartNo, plan.ModelName))
+                    return FailPlan(row, $"条码带出的机种 {lookup.PartNo} 与计划机种 {plan.ModelName} 不一致");
+
+                (bool ok, string message) = _registration.Register(request, skipIfExists: true);
+                if (!ok) return FailPlan(row, message);
+                bool already = message != null && message.Contains("已经登记过");
+                row.Status = already ? "已存在" : "新增成功";
+                row.Message = already ? message : "已登记 SIM621（ORT_NO=" + request.PalletNo + "）";
+                row.CanInsert = false;
+                if (!string.IsNullOrWhiteSpace(request.PalletNo))
+                {
+                    DateTime now = DateTime.Now;
+                    _db.FreeSql.Update<Plan>()
+                        .Set(p => p.OrtNo, request.PalletNo)
+                        .Set(p => p.OrtRegisteredAt, now)
+                        .Set(p => p.UpdatedAt, now)
+                        .Where(p => p.Id == plan.Id).ExecuteAffrows();
+                    _db.FreeSql.Update<Requisition>()
+                        .Set(r => r.OrtNo, request.PalletNo)
+                        .Set(r => r.OrtRegisteredAt, now)
+                        .Set(r => r.UpdatedAt, now)
+                        .Where(r => r.Id == req.Id).ExecuteAffrows();
+                }
+                _logger.Info($"自动上传补录记录：{plan.ModelName}/{plan.JobNo} SN={sn} 结果={row.Status}"
+                             + (already ? "" : " ORT_NO=" + request.PalletNo));
+                return row;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "自动上传补录记录失败");
+                return FailPlan(row, ex.Message);
+            }
+        }
+
+        private static OrtAutoPlanRow FailPlan(OrtAutoPlanRow row, string message)
+        {
+            row.Status = "失败";
+            row.Message = message ?? "";
+            row.CanInsert = false;
+            return row;
+        }
+
+        /* ###############################  第二步  ################################ */
+
+        public List<OrtAutoReportRow> PreviewReports(IEnumerable<OrtReportRow> manifestRows, SapSettings settings,
+            out string error)
+        {
+            error = string.Empty;
+            settings ??= new SapSettings();
+            if (!_sap.IsLoggedIn)
+            {
+                error = "尚未登录 SAP和BAP，无法查询 eLab";
+                return new List<OrtAutoReportRow>();
+            }
+            List<OrtReportRow> sources = (manifestRows ?? Enumerable.Empty<OrtReportRow>())
+                .Where(r => r != null).ToList();
+            if (sources.Count == 0)
+            {
+                return new List<OrtAutoReportRow>();
+            }
+            List<DateTime> dates = sources.Select(r => OrtRecordRules.NormalizeDate(r.StartDate))
+                .Where(d => d.HasValue).Select(d => d.Value.Date).ToList();
+            string dateFrom = dates.Count > 0 ? dates.Min().ToString("yyyyMMdd") : "";
+            string dateTo = dates.Count > 0 ? dates.Max().ToString("yyyyMMdd") : "";
+            try
+            {
+                List<OrtReportRecord> elabRows = OrtReportStatusService.QueryElabByModels(_sap,
+                    sources.Select(r => r.Model), dateFrom, dateTo, out error);
+                if (error.Length > 0) return new List<OrtAutoReportRow>();
+                return sources.Select(r => BuildReportRow(r, elabRows, settings)).ToList();
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                _logger.Warn($"自动上传第二步预览失败：{ex.Message}");
+                return new List<OrtAutoReportRow>();
+            }
+        }
+
+        private static OrtAutoReportRow BuildReportRow(OrtReportRow source, IReadOnlyList<OrtReportRecord> elabRows,
+            SapSettings settings)
+        {
+            var row = new OrtAutoReportRow
+            {
+                Source = source,
+                Model = (source.Model ?? "").Trim(),
+                Sn = (source.Sn ?? "").Trim(),
+                StartDate = OrtRecordRules.NormalizeDateText(source.StartDate),
+                EndDate = OrtRecordRules.NormalizeDateText(source.EndDate),
+                ReportName = string.IsNullOrWhiteSpace(source.ReportName) ? (source.Folder ?? "").Trim() : source.ReportName.Trim(),
+                Zip = (source.Zip ?? "").Trim(),
+                FileVer = string.IsNullOrWhiteSpace(settings.OrtReportVersion) ? "A01" : settings.OrtReportVersion.Trim(),
+                Result = (source.TestResult ?? "").Trim().ToUpperInvariant()
+            };
+            if (row.Model.Length == 0 || row.StartDate.Length == 0)
+                return SkipReport(row, "报告清单缺少机种或开始日期");
+            List<OrtReportRecord> matches = OrtElabMatchRules.UploadMatches(elabRows, row.Model, row.StartDate);
+            if (matches.Count == 0)
+                return SkipReport(row, "eLab 未找到同机种同开始日期的记录");
+            if (matches.Count > 1)
+                return SkipReport(row, $"eLab 同机种同开始日期查到 {matches.Count} 条，无法区分");
+            OrtReportRecord record = matches[0];
+            FillMatched(row, record);
+            if (OrtElabMatchRules.IsUploaded(record))
+            {
+                if (OrtPlanPairRules.SameText(record.FileName, row.ReportName))
+                {
+                    row.Status = "已上传";
+                    row.Message = "eLab 已有相同报告，跳过";
+                    row.CanUpload = false;
+                    return row;
+                }
+                return SkipReport(row, $"eLab 已有不同报告：{record.FileName}");
+            }
+            if (string.IsNullOrWhiteSpace(row.ReportName)) return SkipReport(row, "报告检查工具没有给出报告名");
+            if (string.IsNullOrWhiteSpace(row.Zip) || !File.Exists(row.Zip))
+                return SkipReport(row, "压缩包不存在");
+            if (string.IsNullOrWhiteSpace(row.Result)) row.Result = (record.Result ?? "").Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(row.Result)) return SkipReport(row, "报告测试结果未知");
+            if (string.IsNullOrWhiteSpace(row.EndDate)) row.EndDate = OrtRecordRules.NormalizeDateText(record.EndDate);
+            if (string.IsNullOrWhiteSpace(row.EndDate)) return SkipReport(row, "报告结束日期未知");
+            if (string.IsNullOrWhiteSpace(settings.OrtUploadUser))
+                return SkipReport(row, "未设置预设上传人员");
+            row.Status = "待上传";
+            row.Message = "匹配 ROWID " + record.RowId;
+            row.CanUpload = true;
+            return row;
+        }
+
+        private static OrtAutoReportRow SkipReport(OrtAutoReportRow row, string reason)
+        {
+            row.Status = "跳过";
+            row.Message = reason ?? "";
+            row.CanUpload = false;
+            return row;
+        }
+
+        private static void FillMatched(OrtAutoReportRow row, OrtReportRecord record)
+        {
+            if (record == null) return;
+            row.MatchedRowId = record.RowId;
+            row.MatchedMoNo = record.MoNo;
+            row.MatchedBarCode = record.BarCode;
+            row.MatchedFileName = record.FileName;
+            row.MatchedFileVer = record.FileVer;
+            row.MatchedFilePath = record.FilePath;
+        }
+
+        /// <summary>执行一笔报告上传。写前重新查询 eLab；目标冲突/已有不同报告一律不覆盖。</summary>
+        public OrtAutoReportRow ExecuteUploadReport(OrtAutoReportRow input, SapSettings settings)
+        {
+            OrtAutoReportRow row = input ?? new OrtAutoReportRow();
+            try
+            {
+                settings ??= SapService.ReadSettings();
+                if (!_sap.IsLoggedIn) return FailReport(row, "尚未登录 SAP和BAP");
+                if (string.IsNullOrWhiteSpace(settings.OrtUploadUser))
+                    return FailReport(row, "未设置预设上传人员，请先在 ORT 上传预设里填写");
+                if (!row.CanUpload) return FailReport(row, "这一行不可上传（" + row.Message + "）");
+                if (string.IsNullOrWhiteSpace(row.Model) || string.IsNullOrWhiteSpace(row.StartDate))
+                    return FailReport(row, "缺少机种或开始日期");
+                if (string.IsNullOrWhiteSpace(row.ReportName)) return FailReport(row, "报告名为空");
+                if (string.IsNullOrWhiteSpace(row.Zip) || !File.Exists(row.Zip))
+                    return FailReport(row, "压缩包不存在");
+                string finalResult = string.IsNullOrWhiteSpace(row.Result) ? "" : row.Result.Trim().ToUpperInvariant();
+                string endDate = OrtRecordRules.NormalizeDateText(row.EndDate);
+                string fileVer = string.IsNullOrWhiteSpace(row.FileVer)
+                    ? (string.IsNullOrWhiteSpace(settings.OrtReportVersion) ? "A01" : settings.OrtReportVersion.Trim())
+                    : row.FileVer.Trim();
+
+                List<OrtReportRecord> elabRows = OrtReportStatusService.QueryElabByModels(_sap,
+                    new[] { row.Model }, row.StartDate, row.StartDate, out string queryError);
+                if (queryError.Length > 0) return FailReport(row, queryError);
+                List<OrtReportRecord> matches = OrtElabMatchRules.UploadMatches(elabRows, row.Model, row.StartDate);
+                if (matches.Count == 0) return FailReport(row, "eLab 未找到同机种同开始日期的记录");
+                if (matches.Count > 1) return FailReport(row, $"eLab 同机种同开始日期查到 {matches.Count} 条，无法区分");
+                OrtReportRecord record = matches[0];
+                FillMatched(row, record);
+                if (OrtElabMatchRules.IsUploaded(record))
+                {
+                    if (OrtPlanPairRules.SameText(record.FileName, row.ReportName))
+                    {
+                        row.Status = "已上传";
+                        row.Message = "eLab 已有相同报告，跳过";
+                        row.CanUpload = false;
+                        return row;
+                    }
+                    return FailReport(row, $"eLab 已有不同报告：{record.FileName}");
+                }
+                if (string.IsNullOrWhiteSpace(finalResult))
+                {
+                    finalResult = (record.Result ?? "").Trim().ToUpperInvariant();
+                }
+                if (string.IsNullOrWhiteSpace(finalResult)) return FailReport(row, "测试结果未知（需要 PASS/FAIL）");
+                if (string.IsNullOrWhiteSpace(endDate)) endDate = OrtRecordRules.NormalizeDateText(record.EndDate);
+                if (string.IsNullOrWhiteSpace(endDate)) return FailReport(row, "结束日期为空");
+                if (!Directory.Exists(OrtUploadService.ReportShareRoot))
+                    return FailReport(row, "报告共享 " + OrtUploadService.ReportShareRoot + " 访问不可用");
+                string zipName = Path.GetFileName(row.Zip);
+                string target = Path.Combine(OrtUploadService.ReportShareRoot, zipName);
+                if (File.Exists(target))
+                    return FailReport(row, "共享已存在同名 zip：" + zipName + "（不自动覆盖）");
+
+                (bool ok, string message, string filePath, bool needOverwrite) = _upload.Upload(record, row.Zip,
+                    row.ReportName, fileVer, finalResult, settings.OrtUploadUser.Trim(), endDate, overwrite: false);
+                if (!ok)
+                {
+                    return FailReport(row, needOverwrite ? "共享已存在同名 zip（不自动覆盖）" : message);
+                }
+                row.Result = finalResult;
+                row.EndDate = endDate;
+                row.FileVer = fileVer;
+                row.Status = "已上传";
+                row.Message = "已上传 " + row.ReportName + " / " + fileVer;
+                row.CanUpload = false;
+                row.MatchedFileName = row.ReportName;
+                row.MatchedFileVer = fileVer;
+                row.MatchedFilePath = filePath;
+                if (row.Source != null)
+                {
+                    row.Source.Status = OrtReportStatus.Done;
+                    row.Source.Note = "自动上传成功";
+                    row.Source.ReportName = row.ReportName;
+                    row.Source.TestResult = finalResult;
+                }
+                List<long> planIds = MarkUploadedPlans(record, row, DateTime.Now);
+                if (row.Source != null)
+                {
+                    _ = OrtReportPackageService.AppendDoneRecord(LedgerPath(_db), row.Source,
+                        Path.Combine(OrtUploadService.ReportShareRoot, zipName), "auto");
+                }
+                _ = _status.SyncPlanIds(planIds, CancellationToken.None, out _);
+                _logger.Info($"自动上传报告成功：{row.Model} {row.StartDate} SN={row.Sn} ROWID={record.RowId} "
+                             + $"报告={row.ReportName} 版本={fileVer} 结果={finalResult}");
+                return row;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "自动上传报告失败");
+                return FailReport(row, ex.Message);
+            }
+        }
+
+        private static OrtAutoReportRow FailReport(OrtAutoReportRow row, string message)
+        {
+            row.Status = "失败";
+            row.Message = message ?? "";
+            row.CanUpload = false;
+            return row;
+        }
+
+        private List<long> MarkUploadedPlans(OrtReportRecord record, OrtAutoReportRow row, DateTime now)
+        {
+            List<Plan> all = LoadPlans();
+            List<Plan> plans = all.Where(p =>
+                    (!string.IsNullOrWhiteSpace(record.PalletNo) && OrtPlanPairRules.SameText(p.OrtNo, record.PalletNo))
+                    || (OrtPlanPairRules.SameText(p.ModelName, row.Model)
+                        && OrtPlanPairRules.DateKey(p.StartDate) == row.StartDate))
+                .ToList();
+            string text = "已上傳 " + now.ToString("yyyyMMdd");
+            foreach (Plan plan in plans)
+            {
+                plan.UploadELab = text;
+                _db.FreeSql.Update<Plan>()
+                    .Set(p => p.UploadELab, text)
+                    .Set(p => p.UpdatedAt, now)
+                    .Where(p => p.Id == plan.Id).ExecuteAffrows();
+            }
+            return plans.Select(p => p.Id).Distinct().ToList();
+        }
+
+        public int SyncStatuses(IEnumerable<long> planIds)
+        {
+            int count = _status.SyncPlanIds(planIds, CancellationToken.None, out string error);
+            if (error.Length > 0) _logger.Warn($"自动上传后同步报告状态失败：{error}");
+            return count;
+        }
+
+        public int SyncAllStatuses(out string error)
+        {
+            return _status.SyncAll(CancellationToken.None, out error);
+        }
+
+        /* ###############################  右键静默单条  ################################ */
+
+        public OrtAutoRunOutcome RunSinglePlan(Plan plan, Requisition req, ReportLink link, SapSettings settings,
+            Action<string> log = null, CancellationToken ct = default)
+        {
+            var outcome = new OrtAutoRunOutcome();
+            try
+            {
+                settings ??= SapService.ReadSettings();
+                if (!_sap.IsLoggedIn)
+                {
+                    outcome.Message = "尚未登录 SAP和BAP";
+                    return outcome;
+                }
+                if (string.IsNullOrWhiteSpace(settings.OrtTestUser))
+                {
+                    outcome.Message = "未设置预设测试人员，请先在 ORT 上传预设里填写";
+                    return outcome;
+                }
+                if (string.IsNullOrWhiteSpace(settings.OrtUploadUser))
+                {
+                    outcome.Message = "未设置预设上传人员，请先在 ORT 上传预设里填写";
+                    return outcome;
+                }
+                if (plan == null || req == null)
+                {
+                    outcome.Message = "未找到对应计划或领退记录";
+                    return outcome;
+                }
+                if (link == null || string.IsNullOrWhiteSpace(link.ReportDir) || !Directory.Exists(link.ReportDir))
+                {
+                    outcome.Message = "未找到报告文件夹，请先更新报告索引";
+                    return outcome;
+                }
+                // report_links.ReportDir 保存的是报告根目录下的 Report 子目录，检查/打包需要它的上一级
+                // （主表 * ORT Test Report*.xlsx 在上一级）。如果历史数据直接存了根目录则保持原样。
+                string reportFolder = link.ReportDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (string.Equals(Path.GetFileName(reportFolder), "Report", StringComparison.OrdinalIgnoreCase))
+                {
+                    reportFolder = Path.GetDirectoryName(reportFolder) ?? reportFolder;
+                }
+                if (!Directory.Exists(reportFolder))
+                {
+                    outcome.Message = "未找到报告文件夹，请先更新报告索引";
+                    return outcome;
+                }
+                List<Plan> allPlans = LoadPlans();
+                List<Requisition> allReqs = LoadRequisitions();
+                Plan dbPlan = allPlans.FirstOrDefault(p => p.Id == plan.Id);
+                Requisition dbReq = allReqs.FirstOrDefault(r => r.Id == req.Id);
+                if (dbPlan == null || dbReq == null)
+                {
+                    outcome.Message = "计划或领退记录已不存在";
+                    return outcome;
+                }
+                List<Requisition> pairs = OrtPlanPairRules.RequisitionsForPlan(dbPlan, allReqs);
+                if (pairs.Count != 1 || pairs[0].Id != dbReq.Id
+                    || OrtPlanPairRules.PlansForRequisition(dbReq, allPlans).Count != 1)
+                {
+                    outcome.Message = "计划↔领退配对不唯一，不能静默执行";
+                    return outcome;
+                }
+                if (string.IsNullOrWhiteSpace(dbPlan.TestItem) || string.IsNullOrWhiteSpace(dbPlan.SampleSize)
+                    || string.IsNullOrWhiteSpace(OrtPlanPairRules.FirstLine(dbReq.SN)))
+                {
+                    outcome.Message = "计划缺少测试项目/样品数或领退缺少 S/N";
+                    return outcome;
+                }
+
+                // 先查 eLab：已有同报告且共享文件存在就直接成功（不重复检查打包）。
+                string sn = OrtPlanPairRules.FirstLine(dbReq.SN);
+                List<OrtReportRecord> existingRows = _sap.QueryElabRecords(dbPlan.ModelName, "", "", "", sn, "",
+                    "00000000", "99999999", false, 5000);
+                List<OrtReportRecord> strong = OrtElabMatchRules.StrongMatches(existingRows, dbReq)
+                    .Where(r => OrtPlanPairRules.SameText(r.PartNo, dbPlan.ModelName)).ToList();
+                if (strong.Count > 1)
+                {
+                    outcome.Message = "eLab 按工令+条码命中多条记录，不能自动执行";
+                    return outcome;
+                }
+                OrtReportRecord existing = strong.Count == 1 ? strong[0] : null;
+
+                // 检查/打包报告，并做写库前的预检（机种、开始日期、共享、目标冲突）。
+                string cacheDir = CacheDir(_db);
+                Directory.CreateDirectory(cacheDir);
+                OrtReportCheckOptions options = new() { OutDir = cacheDir };
+                OrtReportCheckResult check = OrtReportCheckService.CheckAndPack(reportFolder, options, log);
+                if (!check.Ok)
+                {
+                    outcome.Message = "报告检查未通过：" + Shorten(string.Join("；", check.Issues), 220);
+                    return outcome;
+                }
+                string reportName = (check.Name ?? "").Trim();
+                string reportModel = (check.Model ?? "").Trim();
+                string reportStart = OrtRecordRules.NormalizeDateText(check.StartDate);
+                string planStart = OrtPlanPairRules.DateKey(dbPlan.StartDate);
+                if (reportName.Length == 0 || reportModel.Length == 0 || reportStart.Length == 0)
+                {
+                    outcome.Message = "报告检查没有给出完整的报告名/机种/开始日期";
+                    return outcome;
+                }
+                if (!OrtPlanPairRules.SameText(reportModel, dbPlan.ModelName) || reportStart != planStart)
+                {
+                    outcome.Message = $"报告（{reportModel}/{reportStart}）与计划（{dbPlan.ModelName}/{planStart}）不一致";
+                    return outcome;
+                }
+                if (!Directory.Exists(OrtUploadService.ReportShareRoot))
+                {
+                    outcome.Message = "报告共享 " + OrtUploadService.ReportShareRoot + " 访问不可用";
+                    return outcome;
+                }
+                string zipName = string.IsNullOrWhiteSpace(check.Zip) ? "" : Path.GetFileName(check.Zip);
+                if (zipName.Length == 0 || !File.Exists(check.Zip))
+                {
+                    outcome.Message = "报告压缩包不存在";
+                    return outcome;
+                }
+                if (existing != null && OrtElabMatchRules.IsUploaded(existing))
+                {
+                    string existingZip = Path.Combine(OrtUploadService.ReportShareRoot,
+                        Path.GetFileName(existing.FilePath));
+                    if (!File.Exists(existingZip))
+                    {
+                        outcome.Message = "eLab 标记已上传但共享报告文件不存在，需人工核对";
+                        return outcome;
+                    }
+                    if (OrtPlanPairRules.SameText(existing.FileName, reportName))
+                    {
+                        outcome.Ok = true;
+                        outcome.AlreadyDone = true;
+                        outcome.Message = $"已上传（{existing.FileName} / {existing.FileVer}），无需重复处理";
+                        return outcome;
+                    }
+                    outcome.Message = $"eLab 已有不同报告：{existing.FileName}，不自动覆盖";
+                    return outcome;
+                }
+                if (existing == null && File.Exists(Path.Combine(OrtUploadService.ReportShareRoot, zipName)))
+                {
+                    outcome.Message = "共享已存在同名 zip：" + zipName + "（不自动覆盖）";
+                    return outcome;
+                }
+
+                var reportRow = new OrtAutoReportRow
+                {
+                    Model = reportModel,
+                    Sn = (check.Sn ?? "").Trim(),
+                    StartDate = reportStart,
+                    EndDate = OrtRecordRules.NormalizeDateText(check.EndDate),
+                    ReportName = reportName,
+                    Zip = check.Zip,
+                    FileVer = string.IsNullOrWhiteSpace(settings.OrtReportVersion) ? "A01" : settings.OrtReportVersion.Trim(),
+                    Result = (check.TestResult ?? "").Trim().ToUpperInvariant(),
+                    Source = new OrtReportRow
+                    {
+                        Model = reportModel,
+                        Folder = reportName,
+                        Sn = check.Sn ?? "",
+                        StartDate = reportStart,
+                        EndDate = OrtRecordRules.NormalizeDateText(check.EndDate),
+                        Zip = check.Zip,
+                        Status = OrtReportStatus.Pending,
+                        ReportName = reportName,
+                        TestResult = check.TestResult ?? ""
+                    }
+                };
+                if (string.IsNullOrWhiteSpace(reportRow.Result))
+                    reportRow.Result = (existing?.Result ?? "").Trim().ToUpperInvariant();
+                if (string.IsNullOrWhiteSpace(reportRow.Result))
+                {
+                    outcome.Message = "报告测试结果未知（需要 PASS/FAIL），不能自动上传";
+                    return outcome;
+                }
+                if (string.IsNullOrWhiteSpace(reportRow.EndDate))
+                    reportRow.EndDate = OrtRecordRules.NormalizeDateText(existing?.EndDate);
+                if (string.IsNullOrWhiteSpace(reportRow.EndDate))
+                {
+                    outcome.Message = "报告结束日期未知，不能自动上传";
+                    return outcome;
+                }
+
+                if (existing == null)
+                {
+                    var insertRow = new OrtAutoPlanRow
+                    {
+                        PlanId = dbPlan.Id,
+                        RequisitionId = dbReq.Id,
+                        JobNo = dbPlan.JobNo ?? "",
+                        PlanModel = dbPlan.ModelName ?? "",
+                        Model = dbPlan.ModelName ?? "",
+                        TestProject = dbPlan.TestItem ?? "",
+                        SampleSize = dbPlan.SampleSize ?? "",
+                        StartDate = planStart,
+                        TestUser = settings.OrtTestUser.Trim(),
+                        Status = "待新增",
+                        CanInsert = true
+                    };
+                    insertRow = ExecuteInsertPlan(insertRow, settings);
+                    if (!insertRow.CanInsert && insertRow.Status == "失败")
+                    {
+                        outcome.Message = "补录失败：" + insertRow.Message;
+                        return outcome;
+                    }
+                    outcome.Inserted = insertRow.Status == "新增成功";
+                }
+
+                reportRow.CanUpload = true;
+                reportRow.Status = "待上传";
+                reportRow = ExecuteUploadReport(reportRow, settings);
+                outcome.Uploaded = reportRow.Status == "已上传";
+                outcome.Ok = outcome.Uploaded;
+                outcome.Message = outcome.Uploaded
+                    ? (outcome.Inserted ? "已补录并上传：" + reportRow.Message : reportRow.Message)
+                    : (outcome.Inserted ? "记录已补录，但报告上传失败：" + reportRow.Message : reportRow.Message);
+                _ = SyncStatuses(new[] { dbPlan.Id });
+                return outcome;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "右键静默自动上传失败");
+                outcome.Message = ex.Message;
+                return outcome;
+            }
+        }
+
+        private static string Shorten(string text, int max)
+        {
+            if (string.IsNullOrEmpty(text) || text.Length <= max) return text ?? "";
+            return text.Substring(0, max - 1) + "…";
+        }
+    }
+}

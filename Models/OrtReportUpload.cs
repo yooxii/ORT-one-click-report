@@ -117,6 +117,9 @@ namespace ORT一键报告.Models
         /// <summary>清单备注</summary>
         public string Note { get; set; } = string.Empty;
 
+        /// <summary>由 TestStatus 的 FAIL 数量推出来的报告测试结果：PASS / FAIL / 空（解析不到不猜）</summary>
+        public string TestResult { get; set; } = string.Empty;
+
         /// <summary>不通过的原因</summary>
         public List<string> Issues { get; } = new List<string>();
 
@@ -144,6 +147,15 @@ namespace ORT一键报告.Models
 
         /// <summary>压缩包绝对路径</summary>
         public string Zip { get; set; } = string.Empty;
+
+        /// <summary>
+        /// 报告检查/打包工具给出的报告名（来自 <see cref="OrtReportCheckResult.Name"/>）；
+        /// 上传 SIM621.FILE_NAME 时用这个值，不从 zip 文件名重新截取。
+        /// </summary>
+        public string ReportName { get; set; } = string.Empty;
+
+        /// <summary>由 TestStatus 推出来的测试结果：PASS / FAIL / 空（未知）</summary>
+        public string TestResult { get; set; } = string.Empty;
 
         /// <summary>待上传 / 已完成 / 失败</summary>
         public string Status { get; set; } = OrtReportStatus.Pending;

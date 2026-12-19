@@ -74,6 +74,7 @@
     <Compile Include="ReportVerdictRulesTests.cs" />
     <Compile Include="OrtRecordRulesTests.cs" />
     <Compile Include="OrtUploadRulesTests.cs" />
+    <Compile Include="OrtAutoUploadRulesTests.cs" />
     <Compile Include="ReturnRtCodeCheckTests.cs" />
     <Compile Include="SearchHistoryRulesTests.cs" />
     <Compile Include="SapCredentialTests.cs" />

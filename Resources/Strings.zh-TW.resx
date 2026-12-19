@@ -630,7 +630,7 @@
     <value>更新報告狀態</value>
   </data>
   <data name="Plans_ToolTip_RefreshReports" xml:space="preserve">
-    <value>重新掃描報告根目錄，按兩層校驗更新計畫表的「報告狀態」與「完成狀況」（新建或改過的報告資料夾不必重啟程式）</value>
+    <value>查詢 eLab（SIM621）：匹配到唯一記錄且報告名、報告路徑都有值才算已上傳，否則進行中（本地報告仍用報告檢查與打包工具處理）</value>
   </data>
   <data name="Plans_Msg_ReportsUpdating" xml:space="preserve">
     <value>正在更新報告狀態…</value>
@@ -2472,7 +2472,7 @@
   <data name="Dlg_PickReportFile" xml:space="preserve"><value>選擇要查看的報告檔案</value></data>
   <data name="Dlg_PickReportFileHint" xml:space="preserve"><value>報告資料夾裡有多個檔案，請選擇要開啟的那一份：{0}</value></data>
   <data name="Plans_ReportStatus" xml:space="preserve"><value>報告狀態</value></data>
-  <data name="Plans_ReportStatusHint" xml:space="preserve"><value>掃描報告資料夾時按兩層校驗自動判定：通過 = 已上傳（完成狀況 Close），不通過 = 進行中（Ongoing）；手動選「無要求」後不再覆蓋該記錄。</value></data>
+    <data name="Plans_ReportStatusHint" xml:space="preserve"><value>按 eLab（SIM621）查詢結果自動判定：唯一匹配到記錄且報告名、報告路徑都有值 = 已上傳（完成狀況 Close），否則 = 進行中（Ongoing）；手動選「無要求」後不再覆蓋該記錄。</value></data>
   <data name="ReportScan_TaskName" xml:space="preserve"><value>更新報告狀態</value></data>
   <data name="ReportScan_ProgressFormat" xml:space="preserve"><value>正在掃描報告資料夾 {0}/{1}：{2}</value></data>
   <data name="ReportScan_Interrupted" xml:space="preserve"><value>報告掃描已中斷</value></data>

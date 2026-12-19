@@ -188,6 +188,7 @@ namespace ORT一键报告.Services
             }
 
             result.Ok = result.Issues.Count == 0;
+            result.TestResult = ReportVerdictRules.TestResultOf(result.Items);
             return result;
         }
 

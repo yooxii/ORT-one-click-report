@@ -138,8 +138,10 @@ namespace ORT一键报告
                 services.AddSingleton<AdminService>();
                 services.AddSingleton<ReviewService>();
                 services.AddSingleton<Services.Sap.SapService>();
-                services.AddSingleton<Services.OrtRegistrationService>();
-                services.AddSingleton<Services.OrtUploadService>();
+        services.AddSingleton<Services.OrtRegistrationService>();
+        services.AddSingleton<Services.OrtUploadService>();
+        services.AddSingleton<Services.OrtAutoUploadService>();
+        services.AddSingleton<Services.OrtReportStatusService>();
                 services.AddSingleton<MailService>();
                 services.AddSingleton<MailNotifier>();
                 services.AddSingleton<ReportGenerationService>();

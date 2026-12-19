@@ -77,14 +77,18 @@ namespace ORT一键报告.Services
             {
                 BarCode = sn,
                 PartNo = model,
-                MoNo = FirstNonEmpty(requisition?.ReturnRtOrder, requisition?.WorkOrder, plan?.JobNo),
+                // SIM621.MO_NO 是 MES 工令（领退表 WorkOrder / SIM94 带出的 MO），
+                // 不是回线 RT 工令；ReturnRtOrder 只用于计划↔领退配对。
+                MoNo = FirstNonEmpty(requisition?.WorkOrder, plan?.JobNo),
                 Product = OrtRecordRules.ProductOf(plan?.Stage),
                 TestType = string.IsNullOrWhiteSpace(settings.OrtTestType) ? "Reliability" : settings.OrtTestType,
                 TestProject = plan?.TestItem ?? "",
                 Dispose = OrtRecordRules.DisposeOf(requisition?.Disposition),
-                Qty = FirstNonEmpty(requisition?.OutQty, plan?.SampleSize),
+                Qty = FirstNonEmpty(plan?.SampleSize, requisition?.OutQty),
                 StartDate = start?.ToString("yyyyMMdd") ?? "",
-                TestUser = ResolveTester(plan?.Owner, settings),
+                TestUser = !string.IsNullOrWhiteSpace(settings.OrtTestUser)
+                    ? settings.OrtTestUser.Trim()
+                    : ResolveTester(plan?.Owner, settings),
                 DivisionCode = string.IsNullOrWhiteSpace(settings.OrtDivisionCode) ? "H" : settings.OrtDivisionCode,
                 PartVer = requisition?.Rev ?? "",
                 UpdUser = _permission.CurrentUser ?? ""

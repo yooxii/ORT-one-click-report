@@ -30,11 +30,14 @@ namespace ORT一键报告.Plans.Views
         private readonly string _initialPartNo;
         private readonly string _initialZip;
         private readonly string _initialFileName;
+        private readonly string _initialResult;
+        private readonly string _initialEndDate;
 
         private List<OrtReportRecord> _records = new List<OrtReportRecord>();
 
         public WindowOrtUpload(OrtUploadService service, DatabaseService db,
-            string initialPartNo = null, string initialZip = null, string initialFileName = null)
+            string initialPartNo = null, string initialZip = null, string initialFileName = null,
+            string initialResult = null, string initialEndDate = null)
         {
             InitializeComponent();
             _service = service;
@@ -42,6 +45,8 @@ namespace ORT一键报告.Plans.Views
             _initialPartNo = initialPartNo ?? "";
             _initialZip = initialZip ?? "";
             _initialFileName = initialFileName ?? "";
+            _initialResult = initialResult ?? "";
+            _initialEndDate = initialEndDate ?? "";
 
             cb_result.ItemsSource = new[] { "PASS", "FAIL" };
             cb_result.SelectedItem = "PASS";
@@ -54,7 +59,8 @@ namespace ORT一键报告.Plans.Views
             txt_partNo.Text = _initialPartNo;
             txt_zip.Text = _initialZip;
             txt_fileName.Text = _initialFileName;
-            dp_endDate.SelectedDate = today;
+            if (!string.IsNullOrWhiteSpace(_initialResult)) cb_result.SelectedItem = _initialResult.Trim().ToUpperInvariant();
+            dp_endDate.SelectedDate = ParseDate(_initialEndDate) ?? today;
 
             SetStatus(LanguageService.Get("OrtUpload_Msg_Ready"));
             Loaded += (s, e) =>
@@ -223,7 +229,7 @@ namespace ORT一键报告.Plans.Views
 
         private void Btn_Settings_Click(object sender, RoutedEventArgs e)
         {
-            WindowSapSettings settings = new() { Owner = this };
+            WindowOrtUploadSettings settings = new() { Owner = this };
             settings.ShowDialog();
             txt_uploadUser.Text = SapService.ReadSettings().OrtUploadUser ?? txt_uploadUser.Text;
             UpdateTargetText();
@@ -246,8 +252,10 @@ namespace ORT一键报告.Plans.Views
                     Sn = record.BarCode,
                     StartDate = record.StartDate,
                     EndDate = record.EndDate,
-                    Status = OrtReportStatus.Done
-                }, record.FilePath);
+                    Status = OrtReportStatus.Done,
+                    ReportName = record.FileName,
+                    TestResult = record.Result
+                }, Path.Combine(OrtUploadService.ReportShareRoot, Path.GetFileName(record.FilePath)));
                 if (!written)
                 {
                     _logger.Warn("写完 ORT 已完成清单失败（不影响上传结果）");
@@ -261,7 +269,8 @@ namespace ORT一键报告.Plans.Views
 
         private void UpdateTargetText()
         {
-            string target = OrtUploadService.TargetPath(SapService.ReadSettings().OrtShareRoot, txt_fileName.Text);
+            string zipName = Path.GetFileName(txt_zip.Text.Trim());
+            string target = string.IsNullOrWhiteSpace(zipName) ? "" : Path.Combine(OrtUploadService.ReportShareRoot, zipName);
             txt_target.Text = string.IsNullOrWhiteSpace(target)
                 ? LanguageService.Get("OrtUpload_Msg_NoShareRoot")
                 : string.Format(LanguageService.Get("OrtUpload_Msg_TargetFormat"), target);

@@ -38,7 +38,8 @@ namespace ORT一键报告.Services
         /// <summary>清单行在内部字典里的标准字段名（与 json 一致）</summary>
         private static readonly string[] ManifestKeys =
         {
-            "model", "folder", "sn", "start_date", "end_date", "zip", "status", "note"
+            "model", "folder", "sn", "start_date", "end_date", "zip", "status", "note",
+            "report_name", "result"
         };
 
         private static readonly HashSet<string> ManifestKeySet =
@@ -59,7 +60,10 @@ namespace ORT一键报告.Services
             { "结束时间", "end_date" },
             { "压缩包", "zip" },
             { "状态", "status" },
-            { "备注", "note" }
+            { "备注", "note" },
+            { "report_name", "report_name" },
+            { "result", "result" },
+            { "测试结果", "result" }
         };
 
         /* ################################  路径展开  ################################ */
@@ -326,7 +330,9 @@ namespace ORT一键报告.Services
                     EndDate = result.EndDate ?? string.Empty,
                     Zip = zip,
                     Status = string.IsNullOrWhiteSpace(result.Status) ? OrtReportStatus.Pending : result.Status,
-                    Note = result.Note ?? string.Empty
+                    Note = result.Note ?? string.Empty,
+                    ReportName = result.Name ?? string.Empty,
+                    TestResult = result.TestResult ?? string.Empty
                 });
             }
 
@@ -399,7 +405,9 @@ namespace ORT一键报告.Services
                     EndDate = cells["end_date"],
                     Zip = cells["zip"],
                     Status = cells["status"],
-                    Note = cells["note"]
+                    Note = cells["note"],
+                    ReportName = cells["report_name"].Length > 0 ? cells["report_name"] : cells["folder"],
+                    TestResult = cells["result"]
                 });
             }
 
@@ -483,6 +491,14 @@ namespace ORT一键报告.Services
                     if (!string.IsNullOrEmpty(row.Note))
                     {
                         current.Note = row.Note;
+                    }
+                    if (!string.IsNullOrEmpty(row.ReportName))
+                    {
+                        current.ReportName = row.ReportName;
+                    }
+                    if (!string.IsNullOrEmpty(row.TestResult))
+                    {
+                        current.TestResult = row.TestResult;
                     }
 
                     if (StatusRank(row.Status) >= StatusRank(current.Status) && !string.IsNullOrWhiteSpace(row.Status))
@@ -643,7 +659,8 @@ namespace ORT一键报告.Services
                 Ok = true,
                 Resumed = true,
                 Status = string.IsNullOrWhiteSpace(old.Status) ? OrtReportStatus.Pending : old.Status,
-                Note = old.Note ?? string.Empty
+                Note = old.Note ?? string.Empty,
+                TestResult = old.TestResult ?? string.Empty
             };
 
             var missing = new List<string>();
@@ -1108,7 +1125,9 @@ namespace ORT一键报告.Services
                         ["end_date"] = row.EndDate ?? string.Empty,
                         ["zip"] = row.Zip ?? string.Empty,
                         ["status"] = row.Status ?? string.Empty,
-                        ["note"] = row.Note ?? string.Empty
+                        ["note"] = row.Note ?? string.Empty,
+                        ["report_name"] = row.ReportName ?? string.Empty,
+                        ["result"] = row.TestResult ?? string.Empty
                     });
                 }
             }
@@ -1191,6 +1210,8 @@ namespace ORT一键报告.Services
                 record["zip"] = string.IsNullOrWhiteSpace(zipPath) ? row.Zip ?? string.Empty : zipPath;
                 record["status"] = OrtReportStatus.Done;
                 record["note"] = row.Note ?? string.Empty;
+                record["report_name"] = row.ReportName ?? string.Empty;
+                record["result"] = row.TestResult ?? string.Empty;
                 record["completed_at"] = now;
                 record["source"] = source ?? "auto";
                 if (record["first_at"] == null)
@@ -1395,7 +1416,9 @@ namespace ORT一键报告.Services
                 EndDate = Clean(source.EndDate),
                 Zip = Clean(source.Zip),
                 Status = Clean(source.Status),
-                Note = Clean(source.Note)
+                Note = Clean(source.Note),
+                ReportName = Clean(source.ReportName),
+                TestResult = Clean(source.TestResult)
             };
         }
 

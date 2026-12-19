@@ -131,8 +131,8 @@ namespace ORT一键报告.Models
 
         private string _reportStatus;
         /// <summary>
-        /// 报告状态（已上传 / 进行中 / 无要求）：扫描报告文件夹时按两层校验自动写入；
-        /// 用户手工设为「无要求」后不再被扫描覆盖，改回其他值则下次扫描重新接管。
+        /// 报告状态（已上传 / 进行中 / 无要求）：按 eLab(SIM621) 查询结果自动写入；
+        /// 用户手工设为「无要求」后不再被自动同步覆盖，改回其他值则下次同步重新接管。
         /// null 表示尚未扫描且用户未设置。旧数据里的「已完成」由启动时的迁移改成「已上传」。
         /// </summary>
         [Column(StringLength = 16, IsNullable = true)]
@@ -140,9 +140,8 @@ namespace ORT一键报告.Models
 
         private string _reportCheckNote;
         /// <summary>
-        /// 报告检查明细：两层校验的结论原文（第一层数量对不上、第二层缺哪个项目的报告文件、
-        /// 哪份报告的 F6 早于 Waterfall 几天…）。NG 时在「报告状态」单元格的提示里能看到，
-        /// 通过时是一句简短结论（几个项目、报告是否齐全）。
+        /// 报告状态说明：eLab 的匹配方式（工令+条码 / 机种+开始日期）、匹配到的记录/报告名/版本，
+        /// 以及未匹配、多条匹配、已登记但报告未上传等原因。
         /// </summary>
         [Column(StringLength = 500, IsNullable = true)]
         public string ReportCheckNote
@@ -159,7 +158,7 @@ namespace ORT一键报告.Models
 
         private System.DateTime? _reportCheckedAt;
         /// <summary>
-        /// 报告检查时间：最近一次两层校验的时间（扫描报告文件夹时写）
+        /// 报告状态同步时间：最近一次按 eLab 结果更新报告状态的时间
         /// </summary>
         [Column(IsNullable = true)]
         public System.DateTime? ReportCheckedAt

@@ -1,0 +1,43 @@
+<Window x:Class="ORT一键报告.Plans.Views.WindowOrtUploadSettings"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ORT 上传预设"
+        Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
+    <Grid Margin="18">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.ColumnSpan="2" TextWrapping="Wrap" Margin="0,0,0,12"
+                   Text="自动上传报告 / 右键静默上传使用下面的预设；测试人员或上传人员为空时对应步骤不会执行。"/>
+        <Label Grid.Row="1" Content="预设测试人员（工号）" VerticalContentAlignment="Center"/>
+        <TextBox x:Name="txt_testUser" Grid.Row="1" Grid.Column="1" Margin="8,3" VerticalContentAlignment="Center"/>
+        <Label Grid.Row="2" Content="预设上传人员（工号）" VerticalContentAlignment="Center"/>
+        <TextBox x:Name="txt_uploadUser" Grid.Row="2" Grid.Column="1" Margin="8,3" VerticalContentAlignment="Center"/>
+        <Label Grid.Row="3" Content="默认报告版本" VerticalContentAlignment="Center"/>
+        <TextBox x:Name="txt_reportVersion" Grid.Row="3" Grid.Column="1" Margin="8,3" VerticalContentAlignment="Center"/>
+        <Label Grid.Row="4" Content="默认测试类别" VerticalContentAlignment="Center"/>
+        <ComboBox x:Name="cb_testType" Grid.Row="4" Grid.Column="1" Margin="8,3" IsEditable="True"/>
+        <Label Grid.Row="5" Content="默认事业部" VerticalContentAlignment="Center"/>
+        <ComboBox x:Name="cb_division" Grid.Row="5" Grid.Column="1" Margin="8,3" IsEditable="True"/>
+        <Label Grid.Row="6" Content="固定上传共享" VerticalContentAlignment="Center"/>
+        <TextBox Grid.Row="6" Grid.Column="1" Margin="8,3" IsReadOnly="True"
+                 Text="\\bnt56\e-lab$\"/>
+        <StackPanel Grid.Row="7" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="保存" Width="84" Margin="0,0,8,0" IsDefault="True" Click="Btn_Save_Click"/>
+            <Button Content="取消" Width="84" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>
