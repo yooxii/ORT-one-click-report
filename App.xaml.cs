@@ -48,9 +48,9 @@ namespace ORT一键报告
                 // 管理员配置共用账号：独立的小模式，不抢单实例、不走平台登录/主窗口，
                 // 由「连接设置 → 管理员配置共用账号…」通过 UAC（runas）拉起。
                 if (e.Args != null && e.Args.Any(a =>
-                        string.Equals(a, "--mes-admin-settings", StringComparison.OrdinalIgnoreCase)))
+                        string.Equals(a, "--sap-admin-settings", StringComparison.OrdinalIgnoreCase)))
                 {
-                    RunMesAdminSettings();
+                    RunSapAdminSettings();
                     return;
                 }
 
@@ -137,7 +137,7 @@ namespace ORT一键报告
                 services.AddSingleton<PlanExcelService>();
                 services.AddSingleton<AdminService>();
                 services.AddSingleton<ReviewService>();
-                services.AddSingleton<Services.Mes.MesService>();
+                services.AddSingleton<Services.Sap.SapService>();
                 services.AddSingleton<Services.OrtRegistrationService>();
                 services.AddSingleton<Services.OrtUploadService>();
                 services.AddSingleton<MailService>();
@@ -300,7 +300,7 @@ namespace ORT一键报告
         }
 
         /// <summary>以管理员身份运行时只打开「SAP和BAP 共用账号」配置窗口，保存/关闭后直接退出。</summary>
-        private void RunMesAdminSettings()
+        private void RunSapAdminSettings()
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             try
@@ -310,9 +310,9 @@ namespace ORT一键报告
                 WPFLocalizeExtension.Engine.LocalizeDictionary.Instance.DefaultProvider =
                     new ORT一键报告.Services.OrtLocalizationProvider();
                 ServiceCollection services = new();
-                services.AddSingleton<ORT一键报告.Services.Mes.MesService>();
+                services.AddSingleton<ORT一键报告.Services.Sap.SapService>();
                 ServiceProvider = services.BuildServiceProvider();
-                ORT一键报告.Plans.Views.WindowMesAdminSettings dialog = new();
+                ORT一键报告.Plans.Views.WindowSapAdminSettings dialog = new();
                 dialog.ShowDialog();
             }
             catch (Exception ex)

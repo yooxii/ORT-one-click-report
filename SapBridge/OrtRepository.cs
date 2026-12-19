@@ -4,7 +4,7 @@ using System.Data;
 using System.Data.OracleClient;
 using System.Globalization;
 
-namespace MesBridge
+namespace SapBridge
 {
     /// <summary>
     /// ORT（SIM621）数据访问层：整段语句从 C_SIM529「ORT e-Lab 管理系統」逆向而来

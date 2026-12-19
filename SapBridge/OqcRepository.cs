@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.OracleClient;
 
-namespace MesBridge
+namespace SapBridge
 {
     /// <summary>
     /// OQC 测试记录查询（还原自 C_SII51.EXE 内嵌 SQL）。

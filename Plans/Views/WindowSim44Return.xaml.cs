@@ -1,4 +1,4 @@
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Windows;
 
@@ -15,7 +15,7 @@ namespace ORT一键报告.Plans.Views
         /// <summary>最近一次操作是否成功（回线窗口据此决定要不要提示）</summary>
         public bool AnyChangeSaved => _page.AnyChangeSaved;
 
-        public WindowSim44Return(MesService service, Sim44Row prefill = null, string modelHint = null)
+        public WindowSim44Return(SapService service, Sim44Row prefill = null, string modelHint = null)
         {
             InitializeComponent();
             _page = new Sim44ReturnPage(service, prefill, modelHint);

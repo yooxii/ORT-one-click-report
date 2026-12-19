@@ -3,7 +3,7 @@ using NLog;
 using ORT一键报告.Main.Views;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -19,21 +19,21 @@ namespace ORT一键报告.Plans.Views
     /// 以前只能手改 local_settings.json，用户根本找不到。
     /// 设置存本机（local_settings.json 的 sim44 段），保存后重新登录生效。
     /// </summary>
-    public partial class WindowMesSettings : Window
+    public partial class WindowSapSettings : Window
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly MesService _service;
+        private readonly SapService _service;
 
-        public WindowMesSettings()
+        public WindowSapSettings()
         {
             InitializeComponent();
-            _service = App.ServiceProvider.GetRequiredService<MesService>();
+            _service = App.ServiceProvider.GetRequiredService<SapService>();
             Loaded += (_, _) => LoadSettings();
         }
 
         private void LoadSettings()
         {
-            MesSettings settings = MesService.ReadSettings();
+            SapSettings settings = SapService.ReadSettings();
             txt_dataSource.Text = settings.DataSource ?? "";
             txt_table.Text = settings.Table ?? "";
             txt_bridge.Text = settings.BridgePath ?? "";
@@ -48,10 +48,10 @@ namespace ORT一键报告.Plans.Views
 
         private void LoadSharedStatus()
         {
-            MesAdminCredential admin = MesAdminCredentialStore.Read();
+            SapAdminCredential admin = SapAdminCredentialStore.Read();
             txt_sharedStatus.Text = admin == null || string.IsNullOrWhiteSpace(admin.BusinessUser)
-                ? LanguageService.Get("Mes_Admin_StatusUnconfigured")
-                : string.Format(LanguageService.Get("Mes_Admin_StatusConfiguredFormat"),
+                ? LanguageService.Get("Sap_Admin_StatusUnconfigured")
+                : string.Format(LanguageService.Get("Sap_Admin_StatusConfiguredFormat"),
                     admin.BusinessUser,
                     admin.SavedAt?.ToString("yyyy-MM-dd HH:mm") ?? "-",
                     string.IsNullOrWhiteSpace(admin.SavedBy) ? "-" : admin.SavedBy);
@@ -79,7 +79,7 @@ namespace ORT一键报告.Plans.Views
             }
             try
             {
-                MesService.SaveSettings(s =>
+                SapService.SaveSettings(s =>
                 {
                     s.DataSource = dataSource;
                     s.Table = table;
@@ -100,7 +100,7 @@ namespace ORT一键报告.Plans.Views
         }
 
         /// <summary>
-        /// 打开管理员配置窗口：通过 UAC 以管理员身份启动同一支程序（--mes-admin-settings），
+        /// 打开管理员配置窗口：通过 UAC 以管理员身份启动同一支程序（--sap-admin-settings），
         /// 配置写到 ProgramData；普通用户的连接设置窗口只看状态。
         /// </summary>
         private void Btn_AdminShared_Click(object sender, RoutedEventArgs e)
@@ -110,14 +110,14 @@ namespace ORT一键报告.Plans.Views
                 string exe = Process.GetCurrentProcess().MainModule?.FileName;
                 if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
                 {
-                    MessageBoxEx.Show(this, LanguageService.Get("Mes_Admin_ExeNotFound"),
+                    MessageBoxEx.Show(this, LanguageService.Get("Sap_Admin_ExeNotFound"),
                         LanguageService.Get("Cap_Error"));
                     return;
                 }
                 ProcessStartInfo info = new()
                 {
                     FileName = exe,
-                    Arguments = "--mes-admin-settings",
+                    Arguments = "--sap-admin-settings",
                     UseShellExecute = true,
                     Verb = "runas",
                 };
@@ -174,7 +174,7 @@ namespace ORT一键报告.Plans.Views
             txt_probe.Text = LanguageService.Get("Sim44_Settings_ProbeSourcesRunning");
             try
             {
-                System.Collections.Generic.List<Services.Mes.MesSourceProbe> probes =
+                System.Collections.Generic.List<Services.Sap.SapSourceProbe> probes =
                     _service.ProbeDataSources();
                 txt_probe.Text = probes.Count == 0
                     ? LanguageService.Get("Sim44_Settings_ProbeEmpty")

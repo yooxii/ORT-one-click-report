@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -19,14 +19,14 @@ namespace ORT一键报告.Plans.Views
     /// 多条件查询 SIM621 → 选中看详情 → 新增 / 修改 / 删除 / 下载报告；
     /// Test Report 菜单直接打开现有的报告上传窗口。
     ///
-    /// 数据访问仍走 MesService → MesBridge（个人账号验证身份 + 管理员配置的读写共用账号）。
+    /// 数据访问仍走 SapService → SapBridge（个人账号验证身份 + 管理员配置的读写共用账号）。
     /// </summary>
     public partial class OrtElabPage : UserControl
     {
         private enum EditMode { None, Add, Edit }
 
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly MesService _mes;
+        private readonly SapService _sap;
         private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
 
         /// <summary>點「結束」時通知外層（獨立視窗或統一介面外殼）</summary>
@@ -46,9 +46,9 @@ namespace ORT一键报告.Plans.Views
         private string _facCode = "";
         private bool _lookupBusy;
 
-        public OrtElabPage(MesService mes)
+        public OrtElabPage(SapService sap)
         {
-            _mes = mes ?? throw new ArgumentNullException(nameof(mes));
+            _sap = sap ?? throw new ArgumentNullException(nameof(sap));
             InitializeComponent();
             InitComboItems();
             _clock.Tick += Clock_Tick;
@@ -97,27 +97,27 @@ namespace ORT一键报告.Plans.Views
 
         private void UpdateUserText()
         {
-            txt_user.Text = _mes.IsLoggedIn && !string.IsNullOrWhiteSpace(_mes.IdentityUser)
-                ? _mes.IdentityUser
+            txt_user.Text = _sap.IsLoggedIn && !string.IsNullOrWhiteSpace(_sap.IdentityUser)
+                ? _sap.IdentityUser
                 : "未登入";
-            txt_user.ToolTip = _mes.IsLoggedIn
-                ? $"個人身份：{_mes.IdentityUser}\n連線帳號：{_mes.CurrentUser}\n資料源：{_mes.CurrentSource}"
+            txt_user.ToolTip = _sap.IsLoggedIn
+                ? $"個人身份：{_sap.IdentityUser}\n連線帳號：{_sap.CurrentUser}\n資料源：{_sap.CurrentSource}"
                 : "尚未登入 SAP和BAP";
         }
 
         private bool EnsureLogin()
         {
-            if (_mes.IsLoggedIn)
+            if (_sap.IsLoggedIn)
             {
                 UpdateUserText();
                 return true;
             }
-            if (_mes.TryAutoLogin(out _))
+            if (_sap.TryAutoLogin(out _))
             {
                 UpdateUserText();
                 return true;
             }
-            WindowMesLogin dialog = new(_mes) { Owner = Window.GetWindow(this) };
+            WindowSapLogin dialog = new(_sap) { Owner = Window.GetWindow(this) };
             bool ok = dialog.ShowDialog() == true;
             UpdateUserText();
             return ok;
@@ -272,7 +272,7 @@ namespace ORT一键报告.Plans.Views
             {
                 string d1 = dp_from.SelectedDate?.ToString("yyyyMMdd") ?? "";
                 string d2 = dp_to.SelectedDate?.ToString("yyyyMMdd") ?? "";
-                List<OrtReportRecord> list = _mes.QueryElabRecords(
+                List<OrtReportRecord> list = _sap.QueryElabRecords(
                     txt_qPartNo.Text.Trim(), txt_qMoNo.Text.Trim(), txt_qTestProject.Text.Trim(),
                     txt_qTestUser.Text.Trim(), txt_qBarCode.Text.Trim(), txt_qInternalSr.Text.Trim(),
                     d1, d2, chk_uploadedOnly.IsChecked == true, 1000);
@@ -342,7 +342,7 @@ namespace ORT一键报告.Plans.Views
             ClearForm();
             SetMode(EditMode.Add);
 
-            MesSettings settings = MesService.ReadSettings();
+            SapSettings settings = SapService.ReadSettings();
             SetComboValue(cb_Product, "MP");
             SetComboValue(cb_TestType, string.IsNullOrWhiteSpace(settings.OrtTestType)
                 ? "Reliability" : settings.OrtTestType);
@@ -408,7 +408,7 @@ namespace ORT一键报告.Plans.Views
             }
             try
             {
-                _ = _mes.DeleteElabRecord(_selectedRecord.RowId);
+                _ = _sap.DeleteElabRecord(_selectedRecord.RowId);
                 SetMode(EditMode.None);
                 _selectedRecord = null;
                 ClearForm();
@@ -504,7 +504,7 @@ namespace ORT一键报告.Plans.Views
             }
             try
             {
-                int affected = _mes.InsertOrtRecord(request, out int seqNo);
+                int affected = _sap.InsertOrtRecord(request, out int seqNo);
                 if (affected <= 0)
                 {
                     _ = MessageBoxEx.Show(Window.GetWindow(this), "SAP和BAP 沒有寫入任何資料，請核對欄位後再試。",
@@ -553,9 +553,9 @@ namespace ORT一键报告.Plans.Views
             }
             try
             {
-                int affected = _mes.UpdateElabRecord(
+                int affected = _sap.UpdateElabRecord(
                     _selectedRecord.RowId, txt_InternalSr.Text.Trim(), txt_BarCode.Text.Trim(),
-                    _mes.IdentityUser, cb_Dispose.Text.Trim(), txt_Qty.Text.Trim(),
+                    _sap.IdentityUser, cb_Dispose.Text.Trim(), txt_Qty.Text.Trim(),
                     start.ToString("yyyyMMdd"), dateCode, txt_TestUser.Text.Trim());
                 if (affected <= 0)
                 {
@@ -590,7 +590,7 @@ namespace ORT一键报告.Plans.Views
                 PalletNo = _palletNo,
                 DivisionCode = cb_Division.Text.Trim(),
                 PartVer = txt_PartVer.Text.Trim(),
-                UpdUser = _mes.IdentityUser,
+                UpdUser = _sap.IdentityUser,
                 Product = cb_Product.Text.Trim(),
                 TestType = cb_TestType.Text.Trim(),
                 TestProject = cb_TestProject.Text.Trim(),
@@ -653,7 +653,7 @@ namespace ORT一键报告.Plans.Views
                 {
                     return;
                 }
-                OrtLookupResult lookup = _mes.LookupOrt(barcode, partNo, txt_TestUser.Text.Trim(), internalSr);
+                OrtLookupResult lookup = _sap.LookupOrt(barcode, partNo, txt_TestUser.Text.Trim(), internalSr);
                 ApplyLookup(lookup);
                 if (lookup.Warnings.Count > 0)
                 {
@@ -784,7 +784,7 @@ namespace ORT一键报告.Plans.Views
             }
             try
             {
-                MesSettings settings = MesService.ReadSettings();
+                SapSettings settings = SapService.ReadSettings();
                 string source = _selectedRecord.FilePath.Trim();
                 if (!Path.IsPathRooted(source))
                 {

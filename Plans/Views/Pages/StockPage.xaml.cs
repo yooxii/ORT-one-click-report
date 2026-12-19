@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Data;
 using System.Threading.Tasks;
@@ -16,13 +16,13 @@ namespace ORT一键报告.Plans.Views
     public partial class StockPage : UserControl
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly MesService _service;
+        private readonly SapService _service;
         private bool _busy;
 
         public StockPage()
         {
             InitializeComponent();
-            _service = App.ServiceProvider.GetRequiredService<MesService>();
+            _service = App.ServiceProvider.GetRequiredService<SapService>();
             DateTime today = DateTime.Today;
             dp_st_from.SelectedDate = new DateTime(today.Year, today.Month, 1).AddMonths(-6);
             dp_st_to.SelectedDate = today;
@@ -65,7 +65,7 @@ namespace ORT一键报告.Plans.Views
                 UpdateLoginUi();
                 return true;
             }
-            WindowMesLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
+            WindowSapLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
             bool ok = dialog.ShowDialog() == true;
             UpdateLoginUi();
             return ok;
@@ -73,7 +73,7 @@ namespace ORT一键报告.Plans.Views
 
         private async void Btn_Login_Click(object sender, RoutedEventArgs e)
         {
-            WindowMesLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
+            WindowSapLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
             if (dialog.ShowDialog() == true)
             {
                 UpdateLoginUi();
@@ -83,7 +83,7 @@ namespace ORT一键报告.Plans.Views
 
         private void Btn_Settings_Click(object sender, RoutedEventArgs e)
         {
-            WindowMesSettings settings = new() { Owner = Window.GetWindow(this) };
+            WindowSapSettings settings = new() { Owner = Window.GetWindow(this) };
             settings.ShowDialog();
         }
 
@@ -126,7 +126,7 @@ namespace ORT一键报告.Plans.Views
                     ? LanguageService.Get("ProdQuery_Msg_StockEmpty")
                     : string.Format(LanguageService.Get("ProdQuery_Msg_StockFormat"), table.Rows.Count, part));
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Warn($"成品库存查询失败（{ex.Code}）：{ex.Message}");
                 SetHint(ex.Message);

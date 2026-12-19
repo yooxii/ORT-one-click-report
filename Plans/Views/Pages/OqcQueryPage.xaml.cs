@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -23,7 +23,7 @@ namespace ORT一键报告.Plans.Views
     public partial class OqcQueryPage : UserControl
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly MesService _service;
+        private readonly SapService _service;
         private bool _busy;
 
         /// <summary>點「關閉」時通知外層（獨立視窗或統一介面外殼）</summary>
@@ -38,7 +38,7 @@ namespace ORT一键报告.Plans.Views
         public OqcQueryPage()
         {
             InitializeComponent();
-            _service = App.ServiceProvider.GetRequiredService<MesService>();
+            _service = App.ServiceProvider.GetRequiredService<SapService>();
             Loaded += async (_, _) => await InitAsync();
         }
 
@@ -89,7 +89,7 @@ namespace ORT一键报告.Plans.Views
                 UpdateLoginUi();
                 return true;
             }
-            WindowMesLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
+            WindowSapLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
             bool ok = dialog.ShowDialog() == true;
             UpdateLoginUi();
             return ok;
@@ -97,7 +97,7 @@ namespace ORT一键报告.Plans.Views
 
         private async void Btn_Login_Click(object sender, RoutedEventArgs e)
         {
-            WindowMesLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
+            WindowSapLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
             if (dialog.ShowDialog() == true)
             {
                 UpdateLoginUi();
@@ -107,7 +107,7 @@ namespace ORT一键报告.Plans.Views
 
         private void Btn_Settings_Click(object sender, RoutedEventArgs e)
         {
-            WindowMesSettings settings = new() { Owner = Window.GetWindow(this) };
+            WindowSapSettings settings = new() { Owner = Window.GetWindow(this) };
             settings.ShowDialog();
         }
 
@@ -249,7 +249,7 @@ namespace ORT一键报告.Plans.Views
             {
                 await action();
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Warn($"OQC 查询失败（{ex.Code}）：{ex.Message}"
                              + (string.IsNullOrWhiteSpace(ex.Detail) ? "" : "｜SQL：" + ex.Detail));

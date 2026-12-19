@@ -1,6 +1,6 @@
 using NLog;
 using ORT一键报告.Models;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,12 +20,12 @@ namespace ORT一键报告.Services
     public sealed class OrtRegistrationService
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly MesService _mes;
+        private readonly SapService _sap;
         private readonly IPermissionService _permission;
 
-        public OrtRegistrationService(MesService mes, IPermissionService permission)
+        public OrtRegistrationService(SapService sap, IPermissionService permission)
         {
-            _mes = mes;
+            _sap = sap;
             _permission = permission;
         }
 
@@ -34,15 +34,15 @@ namespace ORT一键报告.Services
         /// </summary>
         public bool EnsureLogin(Window owner)
         {
-            if (_mes.IsLoggedIn)
+            if (_sap.IsLoggedIn)
             {
                 return true;
             }
-            if (_mes.TryAutoLogin(out _))
+            if (_sap.TryAutoLogin(out _))
             {
                 return true;
             }
-            Window login = new Plans.Views.WindowMesLogin(_mes);
+            Window login = new Plans.Views.WindowSapLogin(_sap);
             if (owner != null && owner.IsVisible)
             {
                 login.Owner = owner;
@@ -54,11 +54,11 @@ namespace ORT一键报告.Services
         /// 把一对「领用 + 计划」拼成 SIM621 请求。SN 有多行时只取第一行（一份报告对应一个栈板）。
         /// 拼不出来时返回 null 并给出原因。
         /// </summary>
-        public OrtRecordRequest BuildRequest(Requisition requisition, Plan plan, MesSettings settings,
+        public OrtRecordRequest BuildRequest(Requisition requisition, Plan plan, SapSettings settings,
             out string error)
         {
             error = "";
-            settings ??= new MesSettings();
+            settings ??= new SapSettings();
             string sn = FirstLine(requisition?.SN);
             string model = FirstNonEmpty(plan?.ModelName, requisition?.ModelName);
             if (string.IsNullOrWhiteSpace(sn))
@@ -96,7 +96,7 @@ namespace ORT一键报告.Services
         /// <summary>
         /// 用条码把 SAP和BAP 里的栈板/内控/工令/版本/品名规格/客户/产品别补齐（查不到就保留原值）。
         /// </summary>
-        public (bool ok, string message) FillFromMes(OrtRecordRequest request)
+        public (bool ok, string message) FillFromSap(OrtRecordRequest request)
         {
             if (request == null)
             {
@@ -104,7 +104,7 @@ namespace ORT一键报告.Services
             }
             try
             {
-                OrtLookupResult lookup = _mes.LookupOrt(request.BarCode, request.PartNo, request.TestUser);
+                OrtLookupResult lookup = _sap.LookupOrt(request.BarCode, request.PartNo, request.TestUser);
                 if (!string.IsNullOrWhiteSpace(lookup.PalletNo))
                 {
                     request.PalletNo = lookup.PalletNo;
@@ -147,7 +147,7 @@ namespace ORT一键报告.Services
                 }
                 return (true, "");
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Warn($"查 SAP和BAP 带出信息失败：{ex.Message}");
                 return (false, "查 SAP和BAP 带出信息失败：" + ex.Message);
@@ -166,7 +166,7 @@ namespace ORT一键报告.Services
             }
             try
             {
-                (bool fillOk, string fillMessage) = FillFromMes(request);
+                (bool fillOk, string fillMessage) = FillFromSap(request);
                 if (!fillOk)
                 {
                     return (false, fillMessage);
@@ -183,7 +183,7 @@ namespace ORT一键报告.Services
                     return (true, $"这笔已经登记过（ORT_NO={request.PalletNo}），跳过。");
                 }
 
-                int affected = _mes.InsertOrtRecord(request, out int seqNo);
+                int affected = _sap.InsertOrtRecord(request, out int seqNo);
                 if (affected <= 0)
                 {
                     return (false, "SAP和BAP 没有写入任何数据，请核对字段后再试。");
@@ -196,7 +196,7 @@ namespace ORT一键报告.Services
                              + $" / 项目 {request.TestProject} / 处置 {request.Dispose}");
                 return (true, fillMessage);
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Error($"登记 SAP和BAP 测试记录失败：{ex.Message}");
                 return (false, ex.Message);
@@ -217,7 +217,7 @@ namespace ORT一键报告.Services
             }
             try
             {
-                List<OrtReportRecord> rows = _mes.QueryOrtRecords("", "", request.PalletNo, "", "", "", 50);
+                List<OrtReportRecord> rows = _sap.QueryOrtRecords("", "", request.PalletNo, "", "", "", 50);
                 string key = OrtRecordRules.DuplicateKey(request.PalletNo, request.MoNo);
                 return rows.Any(row => OrtRecordRules.DuplicateKey(row.PalletNo, row.MoNo) == key);
             }
@@ -230,7 +230,7 @@ namespace ORT一键报告.Services
         }
 
         /// <summary>计划表「负责人」→ 工号（设置里一行一个 名字=工号）；对不上返回空串让用户填</summary>
-        private static string ResolveTester(string owner, MesSettings settings)
+        private static string ResolveTester(string owner, SapSettings settings)
         {
             if (string.IsNullOrWhiteSpace(owner))
             {

@@ -1,6 +1,6 @@
 using NLog;
 using ORT一键报告.Models;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -19,25 +19,25 @@ namespace ORT一键报告.Services
     public sealed class OrtUploadService
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly MesService _mes;
+        private readonly SapService _sap;
 
-        public OrtUploadService(MesService sim44)
+        public OrtUploadService(SapService sim44)
         {
-            _mes = sim44;
+            _sap = sim44;
         }
 
         /// <summary>确保已登录（先试本机凭据，不行弹登录框）</summary>
         public bool EnsureLogin(Window owner)
         {
-            if (_mes.IsLoggedIn)
+            if (_sap.IsLoggedIn)
             {
                 return true;
             }
-            if (_mes.TryAutoLogin(out _))
+            if (_sap.TryAutoLogin(out _))
             {
                 return true;
             }
-            Window dialog = new Plans.Views.WindowMesLogin(_mes);
+            Window dialog = new Plans.Views.WindowSapLogin(_sap);
             if (owner != null && owner.IsVisible)
             {
                 dialog.Owner = owner;
@@ -49,7 +49,7 @@ namespace ORT一键报告.Services
         public List<OrtReportRecord> Query(string partNo, string testProject, string palletNo, string testUser,
             DateTime? from, DateTime? to)
         {
-            return _mes.QueryOrtRecords(partNo ?? "", testProject ?? "", palletNo ?? "", testUser ?? "",
+            return _sap.QueryOrtRecords(partNo ?? "", testProject ?? "", palletNo ?? "", testUser ?? "",
                 from?.ToString("yyyyMMdd") ?? "", to?.ToString("yyyyMMdd") ?? "", 500);
         }
 
@@ -122,7 +122,7 @@ namespace ORT一键报告.Services
                 return (false, "测试结果未选择（PASS / FAIL）", "", false);
             }
 
-            MesSettings settings = MesService.ReadSettings();
+            SapSettings settings = SapService.ReadSettings();
             string target = TargetPath(settings.OrtShareRoot, fileName);
             if (target.Length == 0)
             {
@@ -155,7 +155,7 @@ namespace ORT一键报告.Services
                 }
 
                 string finalResult = result.Trim().ToUpperInvariant();
-                int affected = _mes.UpdateOrtReport(record.RowId, fileName.Trim(), fileVer.Trim(), target,
+                int affected = _sap.UpdateOrtReport(record.RowId, fileName.Trim(), fileVer.Trim(), target,
                     (uploadUser ?? "").Trim(), endDate ?? "", finalResult);
                 if (affected <= 0)
                 {
@@ -166,7 +166,7 @@ namespace ORT一键报告.Services
                              + $"结果={finalResult} 路径={target}");
                 return (true, "", target, false);
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Error($"ORT 报告上传失败（写库）：{ex.Message}");
                 return (false, ex.Message, "", false);
@@ -191,11 +191,11 @@ namespace ORT一键报告.Services
             }
             try
             {
-                _mes.SignOffOrt(record.RowId, record.PartNo, record.Product);
+                _sap.SignOffOrt(record.RowId, record.PartNo, record.Product);
                 _logger.Info($"ORT 报告呈核成功：ORT_NO={record.PalletNo}");
                 return (true, "");
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Warn($"ORT 报告呈核失败：{ex.Message}");
                 return (false, ex.Message);

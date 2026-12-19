@@ -1,4 +1,4 @@
-<Window x:Class="ORT一键报告.Plans.Views.WindowMesSettings"
+<Window x:Class="ORT一键报告.Plans.Views.WindowSapSettings"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -50,24 +50,24 @@
                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,0,0,6"/>
 
             <!--读写共用账号：只有管理员能改（存 ProgramData，本机所有用户共用）；普通用户只读状态-->
-            <Label Grid.Row="5" Content="{lex:Loc Mes_Settings_BusinessUser}" VerticalContentAlignment="Top"/>
+            <Label Grid.Row="5" Content="{lex:Loc Sap_Settings_BusinessUser}" VerticalContentAlignment="Top"/>
             <TextBlock x:Name="txt_sharedStatus" Grid.Row="5" Grid.Column="1" TextWrapping="Wrap" Margin="4,6,0,0"
                        Foreground="{DynamicResource TextSecondaryBrush}"/>
             <Button x:Name="btn_adminShared" Grid.Row="6" Grid.Column="1" Margin="4,6,0,0"
-                    HorizontalAlignment="Left" Padding="10,3" Content="{lex:Loc Mes_Admin_Open}"
+                    HorizontalAlignment="Left" Padding="10,3" Content="{lex:Loc Sap_Admin_Open}"
                     Click="Btn_AdminShared_Click"/>
-            <TextBlock Grid.Row="7" Grid.Column="1" Text="{lex:Loc Mes_Settings_BusinessHint}" TextWrapping="Wrap"
+            <TextBlock Grid.Row="7" Grid.Column="1" Text="{lex:Loc Sap_Settings_BusinessHint}" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondaryBrush}" Margin="4,6,0,0"/>
 
             <!--月排程/准备领用：IVM540 与 IVM530_MP 在 BMRP2 库，旧程式连的就是 bmrp2 别名-->
-            <Label Grid.Row="8" Content="{lex:Loc Mes_Settings_ScheduleSource}" VerticalContentAlignment="Center"/>
+            <Label Grid.Row="8" Content="{lex:Loc Sap_Settings_ScheduleSource}" VerticalContentAlignment="Center"/>
             <TextBox x:Name="txt_scheduleSource" Grid.Row="8" Grid.Column="1" Margin="4,3"
-                     VerticalContentAlignment="Center" ToolTip="{lex:Loc Mes_Settings_ScheduleSourceHint}"/>
+                     VerticalContentAlignment="Center" ToolTip="{lex:Loc Sap_Settings_ScheduleSourceHint}"/>
 
             <!--小工令/月排程：原程式參數 DIV（IVM05/IVM540.DIVISION_CODE），預設 H-->
-            <Label Grid.Row="9" Content="{lex:Loc Mes_Settings_ProductionDivision}" VerticalContentAlignment="Center"/>
+            <Label Grid.Row="9" Content="{lex:Loc Sap_Settings_ProductionDivision}" VerticalContentAlignment="Center"/>
             <TextBox x:Name="txt_productionDivision" Grid.Row="9" Grid.Column="1" Margin="4,3"
-                     VerticalContentAlignment="Center" ToolTip="{lex:Loc Mes_Settings_ProductionDivisionHint}"/>
+                     VerticalContentAlignment="Center" ToolTip="{lex:Loc Sap_Settings_ProductionDivisionHint}"/>
         </Grid>
 
         <TextBlock x:Name="txt_probe" TextWrapping="Wrap" Margin="0,10,0,0"

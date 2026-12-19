@@ -6,7 +6,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 
-namespace MesBridge
+namespace SapBridge
 {
     /// <summary>
     /// SIM44（SAP和BAP「重工工令」表）访问层。只在 32 位进程里跑：

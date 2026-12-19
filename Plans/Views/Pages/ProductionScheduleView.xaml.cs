@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using ORT一键报告.Utils;
 using System;
 using System.Data;
@@ -18,7 +18,7 @@ namespace ORT一键报告.Plans.Views
     public partial class ProductionScheduleView : UserControl
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly MesService _service;
+        private readonly SapService _service;
         private DataTable _table;
         private bool _busy;
 
@@ -27,7 +27,7 @@ namespace ORT一键报告.Plans.Views
         public ProductionScheduleView()
         {
             InitializeComponent();
-            _service = App.ServiceProvider.GetRequiredService<MesService>();
+            _service = App.ServiceProvider.GetRequiredService<SapService>();
             DateTime today = DateTime.Today;
             dp_from.SelectedDate = new DateTime(today.Year, today.Month, 1);
             dp_to.SelectedDate = new DateTime(today.Year, today.Month, 1).AddMonths(1).AddDays(-1);
@@ -109,7 +109,7 @@ namespace ORT一键报告.Plans.Views
                     ? "查無符合的月排程資料，請調整條件後重新查詢。"
                     : $"查詢完成，共 {_table.Rows.Count} 筆，數量合計 {total:0.##}。";
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Warn($"月排程查詢失敗（{ex.Code}）：{ex.Message}");
                 txt_hint.Text = ex.Message;
@@ -139,7 +139,7 @@ namespace ORT一键报告.Plans.Views
             {
                 return true;
             }
-            WindowMesLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
+            WindowSapLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
             return dialog.ShowDialog() == true;
         }
 

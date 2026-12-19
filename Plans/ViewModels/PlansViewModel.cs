@@ -4,7 +4,7 @@ using Newtonsoft.Json;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using ORT一键报告.Utils;
 using System;
 using System.Collections.Generic;
@@ -1939,7 +1939,7 @@ namespace ORT一键报告.Plans.ViewModels
                     return;
                 }
 
-                MesSettings settings = MesService.ReadSettings();
+                SapSettings settings = SapService.ReadSettings();
                 List<string> failures = new List<string>();
                 int ok = 0;
                 List<(Requisition requisition, Plan plan, string palletNo)> linked =

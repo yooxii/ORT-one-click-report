@@ -9,9 +9,9 @@ namespace ORT一键报告.Plans.Views
     /// <see cref="PreIssuePage"/>、<see cref="StockPage"/>，與 SAP 和 BAP 統一介面裡內嵌的是同一份頁面。
     /// 保留給習慣舊入口的地方呼叫。
     /// </summary>
-    public partial class WindowMesProductionQuery : Window
+    public partial class WindowSapProductionQuery : Window
     {
-        public WindowMesProductionQuery(int initialTab = 0)
+        public WindowSapProductionQuery(int initialTab = 0)
         {
             InitializeComponent();
             TabControl tabs = new();

@@ -53,11 +53,11 @@ namespace ORT一键报告.Models
         public PreIssueReminderSettings PreIssueReminders { get; set; } = new PreIssueReminderSettings();
 
         /// <summary>SAP和BAP（SIM44 回线工令）连接设置（本机保存：不同厂区/测试库可能用不同别名）</summary>
-        public MesSettings Sim44 { get; set; } = new MesSettings();
+        public SapSettings Sim44 { get; set; } = new SapSettings();
 
         /// <summary>
         /// SP程序集里各程式 exe 的路径覆盖（条目 id → 完整路径）。
-        /// 默认路径写在 <see cref="MesProgramInfo.DefaultPath"/>，厂区不一样时改这里，不动代码。
+        /// 默认路径写在 <see cref="SpProgramInfo.DefaultPath"/>，厂区不一样时改这里，不动代码。
         /// </summary>
         public Dictionary<string, string> SpPrograms { get; set; }
     }
@@ -67,7 +67,7 @@ namespace ORT一键报告.Models
     /// 数据库别名走 Oracle 的 tnsnames（默认与 BDE 别名 BSFC 指向同一个库），
     /// 表名允许带 schema 前缀（例如 APITECH.SIM44），桥接程序路径用于非常规安装位置。
     /// </summary>
-    public class MesSettings
+    public class SapSettings
     {
         /// <summary>业务域：默认库（SIM44 / SIM621 / OQC / 库存都在这）</summary>
         public const string BaseDomain = "base";

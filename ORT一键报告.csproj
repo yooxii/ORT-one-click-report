@@ -187,14 +187,14 @@
     <Compile Include="Services\AppSettingsService.cs" />
     <Compile Include="Models\LocalSettings.cs" />
     <Compile Include="Models\LoginCredential.cs" />
-    <Compile Include="Models\MesCredential.cs" />
+    <Compile Include="Models\SapCredential.cs" />
     <Compile Include="Models\SpProgramCatalog.cs" />
     <Compile Include="Services\LocalSettingsStore.cs" />
     <Compile Include="Services\LoginCredentialStore.cs" />
-    <Compile Include="Services\Mes\MesBridgeClient.cs" />
-    <Compile Include="Services\Mes\MesCredentialStore.cs" />
-    <Compile Include="Services\Mes\MesAdminCredentialStore.cs" />
-    <Compile Include="Services\Mes\MesService.cs" />
+    <Compile Include="Services\Sap\SapBridgeClient.cs" />
+    <Compile Include="Services\Sap\SapCredentialStore.cs" />
+    <Compile Include="Services\Sap\SapAdminCredentialStore.cs" />
+    <Compile Include="Services\Sap\SapService.cs" />
     <Compile Include="Services\DataFolderMigrator.cs" />
     <Compile Include="Utils\FolderUtil.cs" />
     <Compile Include="Utils\NetworkDriveMapper.cs" />
@@ -274,23 +274,23 @@
     <Compile Include="Plans\Views\WindowRequisitionReturn.xaml.cs">
       <DependentUpon>WindowRequisitionReturn.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Plans\Views\WindowMesLogin.xaml.cs">
-      <DependentUpon>WindowMesLogin.xaml</DependentUpon>
+    <Compile Include="Plans\Views\WindowSapLogin.xaml.cs">
+      <DependentUpon>WindowSapLogin.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowSim44Return.xaml.cs">
       <DependentUpon>WindowSim44Return.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Plans\Views\WindowMesSettings.xaml.cs">
-      <DependentUpon>WindowMesSettings.xaml</DependentUpon>
+    <Compile Include="Plans\Views\WindowSapSettings.xaml.cs">
+      <DependentUpon>WindowSapSettings.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Plans\Views\WindowMesAdminSettings.xaml.cs">
-      <DependentUpon>WindowMesAdminSettings.xaml</DependentUpon>
+    <Compile Include="Plans\Views\WindowSapAdminSettings.xaml.cs">
+      <DependentUpon>WindowSapAdminSettings.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowOqcQuery.xaml.cs">
       <DependentUpon>WindowOqcQuery.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Plans\Views\WindowMesProductionQuery.xaml.cs">
-      <DependentUpon>WindowMesProductionQuery.xaml</DependentUpon>
+    <Compile Include="Plans\Views\WindowSapProductionQuery.xaml.cs">
+      <DependentUpon>WindowSapProductionQuery.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowOrtReportCheck.xaml.cs">
       <DependentUpon>WindowOrtReportCheck.xaml</DependentUpon>
@@ -667,7 +667,7 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Plans\Views\WindowMesLogin.xaml">
+    <Page Include="Plans\Views\WindowSapLogin.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -675,11 +675,11 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Plans\Views\WindowMesSettings.xaml">
+    <Page Include="Plans\Views\WindowSapSettings.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Plans\Views\WindowMesAdminSettings.xaml">
+    <Page Include="Plans\Views\WindowSapAdminSettings.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -687,7 +687,7 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Plans\Views\WindowMesProductionQuery.xaml">
+    <Page Include="Plans\Views\WindowSapProductionQuery.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -981,17 +981,17 @@
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!--
     SAP和BAP 桥接程序（模块 sim44 = SAP和BAP 回线工令）：主程序是 AnyCPU，而 Oracle 8.1.7 客户端只有 32 位，
-    64 位进程加载不了 32 位 OCI，所以单独编一个 x86 控制台程序，构建后复制到输出目录的 MesBridge 子目录。
-    以后 OQC 测试记录、成品库存等程式要直连老库时，在 MesBridge 里加模块即可，不用再建工程。
+    64 位进程加载不了 32 位 OCI，所以单独编一个 x86 控制台程序，构建后复制到输出目录的 SapBridge 子目录。
+    以后 OQC 测试记录、成品库存等程式要直连老库时，在 SapBridge 里加模块即可，不用再建工程。
   -->
-  <Target Name="BuildMesBridge" AfterTargets="Build" Condition="Exists('MesBridge\\MesBridge.csproj')">
-    <MSBuild Projects="$(MSBuildProjectDirectory)\MesBridge\MesBridge.csproj"
+  <Target Name="BuildSapBridge" AfterTargets="Build" Condition="Exists('SapBridge\\SapBridge.csproj')">
+    <MSBuild Projects="$(MSBuildProjectDirectory)\SapBridge\SapBridge.csproj"
              Targets="Build"
              Properties="Configuration=$(Configuration);Platform=x86" />
     <ItemGroup>
-      <MesBridgeFiles Include="$(MSBuildProjectDirectory)\MesBridge\bin\$(Configuration)\MesBridge.exe" />
-      <MesBridgeFiles Include="$(MSBuildProjectDirectory)\MesBridge\bin\$(Configuration)\MesBridge.pdb" Condition="'$(Configuration)' == 'Debug'" />
+      <SapBridgeFiles Include="$(MSBuildProjectDirectory)\SapBridge\bin\$(Configuration)\SapBridge.exe" />
+      <SapBridgeFiles Include="$(MSBuildProjectDirectory)\SapBridge\bin\$(Configuration)\SapBridge.pdb" Condition="'$(Configuration)' == 'Debug'" />
     </ItemGroup>
-    <Copy SourceFiles="@(MesBridgeFiles)" DestinationFolder="$(OutDir)MesBridge" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(SapBridgeFiles)" DestinationFolder="$(OutDir)SapBridge" SkipUnchangedFiles="true" />
   </Target>
 </Project>

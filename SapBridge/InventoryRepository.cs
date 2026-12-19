@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.OracleClient;
 
-namespace MesBridge
+namespace SapBridge
 {
     /// <summary>
     /// 成品库存查询：还原自 C_IVI33（TIVI331FM 的主查询）。

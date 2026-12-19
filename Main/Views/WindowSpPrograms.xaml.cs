@@ -3,7 +3,7 @@ using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Plans.Views;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -327,7 +327,7 @@ namespace ORT一键报告.Main.Views
             {
                 return existing;
             }
-            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            SapService service = App.ServiceProvider.GetRequiredService<SapService>();
             UserControl page;
             switch (id)
             {
@@ -446,14 +446,14 @@ namespace ORT一键报告.Main.Views
         /* ###############################  SAP和BAP 登入入口（SAP / BAP）  ################################ */
 
         /// <summary>SAP 環境（actelap 那批：SIM44 / SIM621 / OQC / 庫存所在的 BSFC 庫）登入</summary>
-        private void Menu_LoginSap_Click(object sender, RoutedEventArgs e) => LoginTo(MesSettings.DefaultSapSource);
+        private void Menu_LoginSap_Click(object sender, RoutedEventArgs e) => LoginTo(SapSettings.DefaultSapSource);
 
         /// <summary>BAP 環境（acbelap 那批：小工令 / 月排程 / 準備領用所在的 BMRP2 庫）登入</summary>
-        private void Menu_LoginBap_Click(object sender, RoutedEventArgs e) => LoginTo(MesSettings.DefaultBapSource);
+        private void Menu_LoginBap_Click(object sender, RoutedEventArgs e) => LoginTo(SapSettings.DefaultBapSource);
 
         private void LoginTo(string dataSource)
         {
-            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            SapService service = App.ServiceProvider.GetRequiredService<SapService>();
             if (service.IsLoggedIn)
             {
                 // 已經登入就別重複彈框：提示當前身份/庫，需要換賬號請先「退出登錄」
@@ -463,7 +463,7 @@ namespace ORT一键报告.Main.Views
                     LanguageService.Get("Cap_Info"));
                 return;
             }
-            WindowMesLogin dialog = new(service, dataSource) { Owner = this };
+            WindowSapLogin dialog = new(service, dataSource) { Owner = this };
             if (dialog.ShowDialog() == true)
             {
                 SetState(string.Format(LanguageService.Get("SpPrograms_Msg_LoggedFormat"),
@@ -475,7 +475,7 @@ namespace ORT一键报告.Main.Views
         /// <summary>退出 SAP和BAP 登入（換賬號/換環境前先點這個）</summary>
         private void Menu_Logout_Click(object sender, RoutedEventArgs e)
         {
-            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            SapService service = App.ServiceProvider.GetRequiredService<SapService>();
             service.Logout();
             SetState(LanguageService.Get("SpPrograms_Msg_LoggedOut"));
             UpdateLoginState();
@@ -484,14 +484,14 @@ namespace ORT一键报告.Main.Views
         /// <summary>連接設定：數據源、表名、橋接路徑、管理員配置的讀寫共用賬號、月排程數據源、小工令事業部代碼</summary>
         private void Menu_Settings_Click(object sender, RoutedEventArgs e)
         {
-            WindowMesSettings settings = new() { Owner = this };
+            WindowSapSettings settings = new() { Owner = this };
             settings.ShowDialog();
             SetState(LanguageService.Get("Sim44_Settings_ReloginHint"));
         }
 
         private void UpdateLoginState()
         {
-            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            SapService service = App.ServiceProvider.GetRequiredService<SapService>();
             if (service.IsLoggedIn)
             {
                 string identity = string.IsNullOrEmpty(service.IdentityUser) ? service.CurrentUser : service.IdentityUser;

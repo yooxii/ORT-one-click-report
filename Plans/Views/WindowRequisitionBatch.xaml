@@ -130,9 +130,9 @@
             <Button x:Name="btn_remove" Grid.Column="1" Content="{lex:Loc Plans_Batch_RemoveSelected}" Padding="8,2"
                     Margin="8,0,0,0" Click="Btn_Remove_Click"/>
             <!--把清单里的记录登记到 SAP和BAP 工令表（SIM44），只在批量回线时出现-->
-            <Button x:Name="btn_mes" Grid.Column="2" Content="{lex:Loc ReqReturn_MesOpen}" Padding="8,2"
-                    Margin="8,0,0,0" Click="Btn_Mes_Click"
-                    ToolTip="{lex:Loc Plans_Batch_MesToolTip}"/>
+            <Button x:Name="btn_sap" Grid.Column="2" Content="{lex:Loc ReqReturn_SapOpen}" Padding="8,2"
+                    Margin="8,0,0,0" Click="Btn_Sap_Click"
+                    ToolTip="{lex:Loc Plans_Batch_SapToolTip}"/>
             <TextBlock Grid.Column="3" Margin="12,0,0,0" Text="{lex:Loc Plans_Batch_CopyHint}"
                        VerticalAlignment="Center" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondaryBrush}"/>

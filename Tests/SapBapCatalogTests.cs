@@ -58,7 +58,7 @@ namespace ORT一键报告.Tests
                 "SpPrograms_Group_Sap", "SpPrograms_Group_Bap",
                 "SpPrograms_Group_SapDesc", "SpPrograms_Group_BapDesc",
                 "SpPrograms_TreeTitle", "SpPrograms_PickHint",
-                "Mes_Settings_ProductionDivision", "Mes_Settings_ProductionDivisionHint",
+                "Sap_Settings_ProductionDivision", "Sap_Settings_ProductionDivisionHint",
             ];
             string[] keys = SpProgramCatalog.All
                 .SelectMany(p => new[] { p.NameKey, p.DescriptionKey })

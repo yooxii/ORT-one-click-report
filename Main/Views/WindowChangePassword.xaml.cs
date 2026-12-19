@@ -3,7 +3,7 @@ using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Plans.Views;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Threading.Tasks;
 using System.Windows;
@@ -19,14 +19,14 @@ namespace ORT一键报告.Main.Views
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly AuthService _auth;
-        private readonly MesService _mes;
+        private readonly SapService _sap;
         private bool _busy;
 
         public WindowChangePassword()
         {
             InitializeComponent();
             _auth = App.ServiceProvider.GetRequiredService<AuthService>();
-            _mes = App.ServiceProvider.GetRequiredService<MesService>();
+            _sap = App.ServiceProvider.GetRequiredService<SapService>();
             Loaded += (_, _) => LoadAll();
         }
 
@@ -106,7 +106,7 @@ namespace ORT一键报告.Main.Views
 
         private void LoadDbPasswordSection()
         {
-            MesCredentialStatus status = _mes.GetCredentialStatus();
+            SapCredentialStatus status = _sap.GetCredentialStatus();
             if (!status.HasCredential)
             {
                 grp_db.Visibility = Visibility.Collapsed;
@@ -126,7 +126,7 @@ namespace ORT一键报告.Main.Views
             }
             string lastChanged = status.LastChangedAt?.ToString("yyyy/M/d") ?? "-";
             txt_dbHint.Text = string.Format(LanguageService.Get("UserCenter_DbPasswordHintFormat"),
-                MesCredentialStore.PasswordValidDays, lastChanged);
+                SapCredentialStore.PasswordValidDays, lastChanged);
             txt_dbOldPassword.Clear();
             txt_dbNewPassword.Clear();
             txt_dbConfirmPassword.Clear();
@@ -184,16 +184,16 @@ namespace ORT一键报告.Main.Views
             try
             {
                 // 改密需要一条有效连接：先试本机凭据，不行就让用户登进去
-                if (!_mes.IsLoggedIn && !await Task.Run(() => _mes.TryAutoLogin(out _)))
+                if (!_sap.IsLoggedIn && !await Task.Run(() => _sap.TryAutoLogin(out _)))
                 {
-                    WindowMesLogin login = new(_mes) { Owner = this };
+                    WindowSapLogin login = new(_sap) { Owner = this };
                     if (login.ShowDialog() != true)
                     {
                         txt_dbHint.Text = LanguageService.Get("Sim44_Status_NotLoggedIn");
                         return;
                     }
                 }
-                (bool ok, string message) = await Task.Run(() => _mes.ChangePassword(oldPassword, newPassword));
+                (bool ok, string message) = await Task.Run(() => _sap.ChangePassword(oldPassword, newPassword));
                 if (ok)
                 {
                     _logger.Info("用户中心：已修改 SAP和BAP 数据库密码");

@@ -1,6 +1,6 @@
 using NUnit.Framework;
 using ORT一键报告.Models;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Linq;
 using System.Reflection;
@@ -14,41 +14,41 @@ namespace ORT一键报告.Tests
     /// 3) 工令行与桥接程序之间的 JSON 往返。
     /// </summary>
     [TestFixture]
-    public class MesCredentialTests
+    public class SapCredentialTests
     {
         [Test]
         public void 到期计算_今天改密还剩满额天数()
         {
-            Assert.That(MesCredentialStore.DaysUntilExpiry(DateTime.Today),
-                Is.EqualTo(MesCredentialStore.PasswordValidDays));
+            Assert.That(SapCredentialStore.DaysUntilExpiry(DateTime.Today),
+                Is.EqualTo(SapCredentialStore.PasswordValidDays));
         }
 
         [Test]
         public void 到期计算_按天数递减_超期给负数()
         {
-            Assert.That(MesCredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-89)), Is.EqualTo(1));
-            Assert.That(MesCredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-90)), Is.EqualTo(0));
-            Assert.That(MesCredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-91)), Is.EqualTo(-1));
+            Assert.That(SapCredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-89)), Is.EqualTo(1));
+            Assert.That(SapCredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-90)), Is.EqualTo(0));
+            Assert.That(SapCredentialStore.DaysUntilExpiry(DateTime.Today.AddDays(-91)), Is.EqualTo(-1));
         }
 
         [Test]
         public void 到期计算_不知道上次改密时间时不给结论()
         {
-            Assert.That(MesCredentialStore.DaysUntilExpiry(null), Is.Null);
+            Assert.That(SapCredentialStore.DaysUntilExpiry(null), Is.Null);
         }
 
         [Test]
         public void 到期计算_忽略时分秒只按日期算()
         {
             DateTime changed = DateTime.Today.AddDays(-10).AddHours(23).AddMinutes(59);
-            Assert.That(MesCredentialStore.DaysUntilExpiry(changed),
-                Is.EqualTo(MesCredentialStore.PasswordValidDays - 10));
+            Assert.That(SapCredentialStore.DaysUntilExpiry(changed),
+                Is.EqualTo(SapCredentialStore.PasswordValidDays - 10));
         }
 
         [Test]
         public void 密码加密_能解回原文_且密文里看不到明文()
         {
-            MethodInfo encrypt = typeof(MesCredentialStore).GetMethod("Encrypt",
+            MethodInfo encrypt = typeof(SapCredentialStore).GetMethod("Encrypt",
                 BindingFlags.NonPublic | BindingFlags.Static);
             Assert.That(encrypt, Is.Not.Null, "找不到 DPAPI 加密方法");
 
@@ -57,22 +57,22 @@ namespace ORT一键报告.Tests
             Assert.That(cipher, Is.Not.Null.And.Not.Empty);
             Assert.That(cipher, Does.Not.Contain("P@ssw0rd"));
 
-            string decrypted = MesCredentialStore.DecryptPassword(cipher);
+            string decrypted = SapCredentialStore.DecryptPassword(cipher);
             Assert.That(decrypted, Is.EqualTo(plain));
         }
 
         [Test]
         public void 密码解密_空值或坏数据返回空而不是抛异常()
         {
-            Assert.That(MesCredentialStore.DecryptPassword(null), Is.Null);
-            Assert.That(MesCredentialStore.DecryptPassword(""), Is.Null);
-            Assert.That(MesCredentialStore.DecryptPassword("这不是Base64"), Is.Null);
+            Assert.That(SapCredentialStore.DecryptPassword(null), Is.Null);
+            Assert.That(SapCredentialStore.DecryptPassword(""), Is.Null);
+            Assert.That(SapCredentialStore.DecryptPassword("这不是Base64"), Is.Null);
         }
 
         [Test]
         public void 管理员共用密码_本机加密能解回原文_且密文里看不到明文()
         {
-            MethodInfo encrypt = typeof(MesAdminCredentialStore).GetMethod("EncryptForMachine",
+            MethodInfo encrypt = typeof(SapAdminCredentialStore).GetMethod("EncryptForMachine",
                 BindingFlags.NonPublic | BindingFlags.Static);
             Assert.That(encrypt, Is.Not.Null, "找不到管理员共用密码的本机加密方法");
 
@@ -81,18 +81,18 @@ namespace ORT一键报告.Tests
             Assert.That(cipher, Is.Not.Null.And.Not.Empty);
             Assert.That(cipher, Does.Not.Contain("Shared-P@ss"));
 
-            string decrypted = MesAdminCredentialStore.DecryptPassword(cipher);
+            string decrypted = SapAdminCredentialStore.DecryptPassword(cipher);
             Assert.That(decrypted, Is.EqualTo(plain));
         }
 
         [Test]
         public void 个人凭据_读旧版文件时忽略残留的共用账号字段()
         {
-            MesCredential cred = Newtonsoft.Json.JsonConvert.DeserializeObject<MesCredential>(
+            SapCredential cred = Newtonsoft.Json.JsonConvert.DeserializeObject<SapCredential>(
                 "{\"Username\":\"22400616\",\"PasswordEnc\":\"abc\",\"BusinessUser\":\"old-shared\",\"BusinessPasswordEnc\":\"xyz\"}");
             Assert.That(cred, Is.Not.Null);
             Assert.That(cred.Username, Is.EqualTo("22400616"));
-            Assert.That(typeof(MesCredential).GetProperty("BusinessUser"), Is.Null,
+            Assert.That(typeof(SapCredential).GetProperty("BusinessUser"), Is.Null,
                 "共用账号不应再存在个人凭据里");
         }
 
@@ -128,6 +128,14 @@ namespace ORT一键报告.Tests
             Assert.That(back.MoNo, Is.Empty);
             Assert.That(back.MoQty, Is.Empty);
             Assert.That(back.StartDate, Is.Empty);
+        }
+
+        [Test]
+        public void 内部命名_凭据文件与桥接程序改叫SAP()
+        {
+            Assert.That(SapCredentialStore.FilePath, Does.EndWith("sap.json"));
+            Assert.That(SapAdminCredentialStore.FilePath, Does.EndWith("sap-admin.json"));
+            Assert.That(SapBridgeClient.BridgeFileName, Is.EqualTo("SapBridge.exe"));
         }
     }
 }

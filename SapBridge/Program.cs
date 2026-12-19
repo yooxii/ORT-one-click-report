@@ -6,12 +6,12 @@ using System.IO;
 using System.Text;
 using System.Web.Script.Serialization;
 
-namespace MesBridge
+namespace SapBridge
 {
     /// <summary>
     /// SAP和BAP 桥接进程（32 位）。主程序用 CreateProcess 拉起它，通过 stdin/stdout 一行一条 JSON 通信。
-    /// 用法： MesBridge.exe sim44            持续会话，逐行收请求
-    ///        MesBridge.exe sim44 --selftest 离线检查 32 位 Oracle 客户端
+    /// 用法： SapBridge.exe sim44            持续会话，逐行收请求
+    ///        SapBridge.exe sim44 --selftest 离线检查 32 位 Oracle 客户端
     /// 模块（第一个参数）决定走哪套实现：目前只有 sim44（SAP和BAP 回线工令 SIM44）；
     /// 以后 OQC 测试记录、成品库存等程式要直连老库时，在同一进程里加模块即可。
     /// 请求示例：
@@ -50,9 +50,9 @@ namespace MesBridge
                 module = arg.ToLowerInvariant();
             }
             if (!string.Equals(module, "sim44", StringComparison.Ordinal)
-                && !string.Equals(module, "mes", StringComparison.Ordinal))
+                && !string.Equals(module, "sap", StringComparison.Ordinal))
             {
-                WriteError("nomodule", "不支持的桥接模块：" + module + "（目前支持 mes / sim44）");
+                WriteError("nomodule", "不支持的桥接模块：" + module + "（目前支持 sap / sim44）");
                 return 4;
             }
 

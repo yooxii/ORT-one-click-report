@@ -3,7 +3,7 @@ using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Plans.ViewModels;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using ORT一键报告.Utils;
 using System;
 using System.Collections.Generic;
@@ -171,8 +171,8 @@ namespace ORT一键报告.Plans.Views
             btn_confirm.IsEnabled = Targets.Count > 0;
             btn_remove.IsEnabled = dg_items.SelectedItems.Count > 0;
             // SAP和BAP 工令登记只在批量回线时出现（批量删除不写 SAP和BAP）
-            btn_mes.Visibility = _mode == RequisitionBatchMode.Return ? Visibility.Visible : Visibility.Collapsed;
-            btn_mes.IsEnabled = _mode == RequisitionBatchMode.Return && _rows.Count > 0;
+            btn_sap.Visibility = _mode == RequisitionBatchMode.Return ? Visibility.Visible : Visibility.Collapsed;
+            btn_sap.IsEnabled = _mode == RequisitionBatchMode.Return && _rows.Count > 0;
         }
 
         /* ###############################  SAP和BAP 工令登记入口  ################################ */
@@ -182,7 +182,7 @@ namespace ORT一键报告.Plans.Views
         /// 工令=回线RT工令、线别、回线日期（用上面填的）、数量按记录预填。
         /// 目前是逐条登记入口；真正的「一键把整张清单都登记上去」下一步再做。
         /// </summary>
-        private void Btn_Mes_Click(object sender, RoutedEventArgs e)
+        private void Btn_Sap_Click(object sender, RoutedEventArgs e)
         {
             Requisition req = dg_items.SelectedItem as Requisition ?? _rows.FirstOrDefault();
             if (req == null)
@@ -192,10 +192,10 @@ namespace ORT一键报告.Plans.Views
             }
             if (string.IsNullOrWhiteSpace(req.ReturnRtOrder))
             {
-                _ = MessageBoxEx.Show(LanguageService.Get("ReqReturn_MesNeedRtOrder"), LanguageService.Get("Cap_Info"));
+                _ = MessageBoxEx.Show(LanguageService.Get("ReqReturn_SapNeedRtOrder"), LanguageService.Get("Cap_Info"));
                 return;
             }
-            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            SapService service = App.ServiceProvider.GetRequiredService<SapService>();
             DateTime date = dp_returnDate.SelectedDate ?? DateTime.Today;
             string qty = string.IsNullOrWhiteSpace(req.ReturnQty) ? req.OutQty : req.ReturnQty;
             Sim44Row prefill = new()

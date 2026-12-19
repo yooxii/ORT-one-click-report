@@ -4551,16 +4551,16 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="UserCenter_DbPasswordStateFormat" xml:space="preserve">
     <value>SAP和BAP database password: {0}</value>
   </data>
-  <data name="ReqReturn_MesHint" xml:space="preserve">
+  <data name="ReqReturn_SapHint" xml:space="preserve">
     <value>This return still has to be registered in SAP和BAP (SIM44).</value>
   </data>
-  <data name="ReqReturn_MesOpen" xml:space="preserve">
+  <data name="ReqReturn_SapOpen" xml:space="preserve">
     <value>Register SAP和BAP work order</value>
   </data>
-  <data name="ReqReturn_MesNeedRtOrder" xml:space="preserve">
+  <data name="ReqReturn_SapNeedRtOrder" xml:space="preserve">
     <value>No return RT work order — cannot register in SAP和BAP</value>
   </data>
-  <data name="ReqReturn_MesSaved" xml:space="preserve">
+  <data name="ReqReturn_SapSaved" xml:space="preserve">
     <value>Registered / updated in SAP和BAP</value>
   </data>
   <data name="Common_Query" xml:space="preserve">
@@ -4635,7 +4635,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="SpPrograms_PreIssue_Desc" xml:space="preserve">
     <value>Query SAP和BAP prepare-issue vouchers natively (IVM530_MP) by date / voucher / part; the pre-issue import comes from here</value>
   </data>
-  <data name="Plans_Batch_MesToolTip" xml:space="preserve">
+  <data name="Plans_Batch_SapToolTip" xml:space="preserve">
     <value>Open the SAP和BAP work order entry for the selected row (or the first one) with values pre-filled</value>
   </data>
   <data name="Sim44_Msg_NoTable" xml:space="preserve">
@@ -4663,7 +4663,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Bridge program path</value>
   </data>
   <data name="Sim44_Settings_BridgeHint" xml:space="preserve">
-    <value>Leave empty to use MesBridge\MesBridge.exe under the program folder</value>
+    <value>Leave empty to use SapBridge\SapBridge.exe under the program folder</value>
   </data>
   <data name="Sim44_Settings_Probe" xml:space="preserve">
     <value>Probe tables</value>
@@ -5230,22 +5230,22 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="Sim44_Settings_ProbeSourcesRunning" xml:space="preserve">
     <value>Probing data sources one by one (one sign-in each, this may take a while)…</value>
   </data>
-  <data name="Mes_Settings_BusinessUser" xml:space="preserve">
+  <data name="Sap_Settings_BusinessUser" xml:space="preserve">
     <value>Shared account (admin-configured)</value>
   </data>
-  <data name="Mes_Settings_BusinessPassword" xml:space="preserve">
+  <data name="Sap_Settings_BusinessPassword" xml:space="preserve">
     <value>Shared account password</value>
   </data>
-  <data name="Mes_Settings_BusinessHint" xml:space="preserve">
+  <data name="Sap_Settings_BusinessHint" xml:space="preserve">
     <value>Configured by an administrator and shared by all Windows users on this PC. Normal users only sign in with their own employee ID and password; contact the administrator to change it.</value>
   </data>
-  <data name="Mes_Login_BusinessHint" xml:space="preserve">
+  <data name="Sap_Login_BusinessHint" xml:space="preserve">
     <value>Sign in with your own employee ID and password. Table reads and writes use the admin-configured read/write shared account; you do not need to enter it.</value>
   </data>
-  <data name="Mes_Settings_ScheduleSource" xml:space="preserve">
+  <data name="Sap_Settings_ScheduleSource" xml:space="preserve">
     <value>Schedule data source</value>
   </data>
-  <data name="Mes_Settings_ScheduleSourceHint" xml:space="preserve">
+  <data name="Sap_Settings_ScheduleSourceHint" xml:space="preserve">
     <value>IVM540 / IVM530_MP live in the BMRP2 database — the legacy programs connect via the bmrp2 alias (AIX_BMRP2.world). Leave blank to use the data source above.</value>
   </data>
   <data name="SpPrograms_Menu_Login" xml:space="preserve">
@@ -5266,49 +5266,49 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="SpPrograms_Msg_LoggedOut" xml:space="preserve">
     <value>Signed out of SAP和BAP</value>
   </data>
-  <data name="Mes_Settings_BusinessTestFailed" xml:space="preserve">
+  <data name="Sap_Settings_BusinessTestFailed" xml:space="preserve">
     <value>The shared account check failed (saved, but it may not work): {0}</value>
   </data>
-  <data name="Mes_Admin_Title" xml:space="preserve">
+  <data name="Sap_Admin_Title" xml:space="preserve">
     <value>SAP和BAP shared account (administrator)</value>
   </data>
-  <data name="Mes_Admin_Intro" xml:space="preserve">
+  <data name="Sap_Admin_Intro" xml:space="preserve">
     <value>Normal users verify their identity with their own employee ID and password; table reads and writes use the read/write shared account configured here. This machine-wide setting applies to all Windows users and can only be changed by an administrator.</value>
   </data>
-  <data name="Mes_Admin_BusinessUser" xml:space="preserve">
+  <data name="Sap_Admin_BusinessUser" xml:space="preserve">
     <value>Shared account (read/write)</value>
   </data>
-  <data name="Mes_Admin_BusinessPassword" xml:space="preserve">
+  <data name="Sap_Admin_BusinessPassword" xml:space="preserve">
     <value>Password</value>
   </data>
-  <data name="Mes_Admin_Hint" xml:space="preserve">
+  <data name="Sap_Admin_Hint" xml:space="preserve">
     <value>The password is encrypted with a machine key. Leave it blank to keep the saved password; a password is required for the first setup or when changing the account.</value>
   </data>
-  <data name="Mes_Admin_Open" xml:space="preserve">
+  <data name="Sap_Admin_Open" xml:space="preserve">
     <value>Configure shared account as administrator…</value>
   </data>
-  <data name="Mes_Admin_StatusConfiguredFormat" xml:space="preserve">
+  <data name="Sap_Admin_StatusConfiguredFormat" xml:space="preserve">
     <value>Current shared account: {0} (saved {1} by {2})</value>
   </data>
-  <data name="Mes_Admin_StatusUnconfigured" xml:space="preserve">
+  <data name="Sap_Admin_StatusUnconfigured" xml:space="preserve">
     <value>The administrator has not configured the shared account; SAP和BAP queries and writes are unavailable.</value>
   </data>
-  <data name="Mes_Admin_NoAdmin" xml:space="preserve">
+  <data name="Sap_Admin_NoAdmin" xml:space="preserve">
     <value>This must be configured from an elevated administrator window. Click “Configure shared account as administrator…” and allow the Windows prompt.</value>
   </data>
-  <data name="Mes_Admin_SavedVerifiedFormat" xml:space="preserve">
+  <data name="Sap_Admin_SavedVerifiedFormat" xml:space="preserve">
     <value>Shared account saved and verified ({0}).</value>
   </data>
-  <data name="Mes_Admin_SavedNotVerifiedFormat" xml:space="preserve">
+  <data name="Sap_Admin_SavedNotVerifiedFormat" xml:space="preserve">
     <value>Shared account saved, but sign-in verification failed: {0}</value>
   </data>
-  <data name="Mes_Admin_UserRequired" xml:space="preserve">
+  <data name="Sap_Admin_UserRequired" xml:space="preserve">
     <value>Enter the shared account.</value>
   </data>
-  <data name="Mes_Admin_PasswordRequired" xml:space="preserve">
+  <data name="Sap_Admin_PasswordRequired" xml:space="preserve">
     <value>A password is required for the first setup or when changing the shared account.</value>
   </data>
-  <data name="Mes_Admin_ExeNotFound" xml:space="preserve">
+  <data name="Sap_Admin_ExeNotFound" xml:space="preserve">
     <value>Cannot find this application's executable, so the administrator settings cannot be opened.</value>
   </data>
   <data name="SpPrograms_Group_Sap" xml:space="preserve">
@@ -5335,10 +5335,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="SpPrograms_OrtElab_Desc" xml:space="preserve">
     <value>SIM621 records: query, add, modify, delete, open Test Report and download reports (mirrors C_SIM529).</value>
   </data>
-  <data name="Mes_Settings_ProductionDivision" xml:space="preserve">
+  <data name="Sap_Settings_ProductionDivision" xml:space="preserve">
     <value>Production division code</value>
   </data>
-  <data name="Mes_Settings_ProductionDivisionHint" xml:space="preserve">
+  <data name="Sap_Settings_ProductionDivisionHint" xml:space="preserve">
     <value>DIVISION_CODE for production plan / model / monthly schedule queries (the old DIV parameter), default H</value>
   </data>
 </root>

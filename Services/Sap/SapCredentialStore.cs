@@ -3,19 +3,20 @@ using NLog;
 using ORT一键报告.Models;
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace ORT一键报告.Services.Mes
+namespace ORT一键报告.Services.Sap
 {
     /// <summary>
     /// SAP和BAP 个人数据库账号凭据的读写与加解密（每人一份，靠 Windows 用户隔离）。
-    /// 查表/写表用的共用账号在 <see cref="MesAdminCredentialStore"/> 里，由管理员配置。
-    /// 文件：%LocalAppData%\ORT实验室管理系统\mes.json（与登录 cookie 同一个目录，互不覆盖）；
-    /// 改名前的 sim44.json 仍会兜底读取，下次保存时自动写到新文件。
+    /// 查表/写表用的共用账号在 <see cref="SapAdminCredentialStore"/> 里，由管理员配置。
+    /// 文件：%LocalAppData%\ORT实验室管理系统\sap.json（与登录 cookie 同一个目录，互不覆盖）；
+    /// 改名前的旧文件 mes.json、sim44.json 仍会依序兜底读取，下次保存时自动写到新文件。
     /// 加密：DPAPI CurrentUser —— 换 Windows 用户、拷到别的电脑都解不开，正是我们要的。
     /// </summary>
-    public static class MesCredentialStore
+    public static class SapCredentialStore
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
         private static readonly object Gate = new();
@@ -24,31 +25,50 @@ namespace ORT一键报告.Services.Mes
         public const int PasswordValidDays = 90;
 
         private static readonly string AppFolderName =
-            Attribute.GetCustomAttribute(typeof(MesCredentialStore).Assembly,
+            Attribute.GetCustomAttribute(typeof(SapCredentialStore).Assembly,
                 typeof(System.Reflection.AssemblyProductAttribute)) is System.Reflection.AssemblyProductAttribute p
                 && !string.IsNullOrWhiteSpace(p.Product)
                 ? p.Product
-                : typeof(MesCredentialStore).Assembly.GetName().Name;
+                : typeof(SapCredentialStore).Assembly.GetName().Name;
 
         private static string FolderPath => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppFolderName);
 
         /// <summary>凭据文件路径</summary>
-        public static string FilePath => Path.Combine(FolderPath, "mes.json");
+        public static string FilePath => Path.Combine(FolderPath, "sap.json");
 
-        /// <summary>改名前的旧文件路径（读不到新文件时兜底）</summary>
-        private static string LegacyFilePath => Path.Combine(FolderPath, "sim44.json");
+        /// <summary>改名前的旧文件（上一版 mes.json、更早的 sim44.json；读不到 sap.json 时依序兜底）</summary>
+        private static string[] LegacyFilePaths => new[]
+        {
+            Path.Combine(FolderPath, "mes.json"),
+            Path.Combine(FolderPath, "sim44.json"),
+        };
+
+        /// <summary>读取时优先新的 sap.json，没有再依序找旧文件</summary>
+        private static string ResolveReadPath()
+        {
+            if (File.Exists(FilePath))
+            {
+                return FilePath;
+            }
+            foreach (string legacy in LegacyFilePaths)
+            {
+                if (File.Exists(legacy))
+                {
+                    return legacy;
+                }
+            }
+            return null;
+        }
 
         /// <summary>读取凭据（不存在或读坏都返回 null）</summary>
-        public static MesCredential Read()
+        public static SapCredential Read()
         {
             lock (Gate)
             {
                 try
                 {
-                    string path = File.Exists(FilePath)
-                        ? FilePath
-                        : (File.Exists(LegacyFilePath) ? LegacyFilePath : null);
+                    string path = ResolveReadPath();
                     if (path == null)
                     {
                         return null;
@@ -56,7 +76,7 @@ namespace ORT一键报告.Services.Mes
                     string text = File.ReadAllText(path);
                     return string.IsNullOrWhiteSpace(text)
                         ? null
-                        : JsonConvert.DeserializeObject<MesCredential>(text);
+                        : JsonConvert.DeserializeObject<SapCredential>(text);
                 }
                 catch (Exception ex)
                 {
@@ -73,8 +93,8 @@ namespace ORT一键报告.Services.Mes
             {
                 try
                 {
-                    MesCredential existing = ReadNoLock();
-                    MesCredential cred = new()
+                    SapCredential existing = ReadNoLock();
+                    SapCredential cred = new()
                     {
                         Username = username,
                         PasswordEnc = string.IsNullOrEmpty(plainPassword) ? existing?.PasswordEnc : Encrypt(plainPassword),
@@ -95,7 +115,7 @@ namespace ORT一键报告.Services.Mes
         {
             lock (Gate)
             {
-                MesCredential cred = ReadNoLock();
+                SapCredential cred = ReadNoLock();
                 if (cred == null || !string.Equals(cred.Username, username, StringComparison.OrdinalIgnoreCase))
                 {
                     return;
@@ -110,7 +130,7 @@ namespace ORT一键报告.Services.Mes
         {
             lock (Gate)
             {
-                MesCredential cred = ReadNoLock() ?? new MesCredential();
+                SapCredential cred = ReadNoLock() ?? new SapCredential();
                 cred.Username = username;
                 cred.PasswordEnc = Encrypt(newPassword);
                 cred.LastChangedAt = changedAt;
@@ -126,9 +146,12 @@ namespace ORT一键报告.Services.Mes
             {
                 try
                 {
-                    if (File.Exists(FilePath))
+                    foreach (string path in new[] { FilePath }.Concat(LegacyFilePaths))
                     {
-                        File.Delete(FilePath);
+                        if (File.Exists(path))
+                        {
+                            File.Delete(path);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -175,16 +198,17 @@ namespace ORT一键报告.Services.Mes
             return Convert.ToBase64String(cipher);
         }
 
-        private static MesCredential ReadNoLock()
+        private static SapCredential ReadNoLock()
         {
             try
             {
-                if (!File.Exists(FilePath))
+                string path = ResolveReadPath();
+                if (path == null)
                 {
                     return null;
                 }
-                string text = File.ReadAllText(FilePath);
-                return string.IsNullOrWhiteSpace(text) ? null : JsonConvert.DeserializeObject<MesCredential>(text);
+                string text = File.ReadAllText(path);
+                return string.IsNullOrWhiteSpace(text) ? null : JsonConvert.DeserializeObject<SapCredential>(text);
             }
             catch
             {
@@ -192,7 +216,7 @@ namespace ORT一键报告.Services.Mes
             }
         }
 
-        private static void WriteNoLock(MesCredential cred)
+        private static void WriteNoLock(SapCredential cred)
         {
             string dir = Path.GetDirectoryName(FilePath);
             if (!string.IsNullOrEmpty(dir))

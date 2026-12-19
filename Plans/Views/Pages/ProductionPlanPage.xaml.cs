@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using ORT一键报告.Utils;
 using System;
 using System.Data;
@@ -21,7 +21,7 @@ namespace ORT一键报告.Plans.Views
     public partial class ProductionPlanPage : UserControl
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly MesService _service;
+        private readonly SapService _service;
         private DataTable _table;
         private bool _busy;
 
@@ -44,7 +44,7 @@ namespace ORT一键报告.Plans.Views
         public ProductionPlanPage()
         {
             InitializeComponent();
-            _service = App.ServiceProvider.GetRequiredService<MesService>();
+            _service = App.ServiceProvider.GetRequiredService<SapService>();
             cb_pcb.ItemsSource = PcbItems;
             cb_pcb.SelectedIndex = -1;   // 原程式未預設：不選就查會提示「制程不可為空!」
             DateTime today = DateTime.Today;
@@ -179,7 +179,7 @@ namespace ORT一键报告.Plans.Views
                                       ? " 實際版本：" + result.Version.TrimEnd('%') + "。" : "");
                 }
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Warn($"小工令查詢失敗（{ex.Code}）：{ex.Message}"
                              + (string.IsNullOrWhiteSpace(ex.Detail) ? "" : "｜SQL：" + ex.Detail));
@@ -241,7 +241,7 @@ namespace ORT一键报告.Plans.Views
             {
                 return true;
             }
-            WindowMesLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
+            WindowSapLogin dialog = new(_service) { Owner = Window.GetWindow(this) };
             return dialog.ShowDialog() == true;
         }
 

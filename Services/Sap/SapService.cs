@@ -4,17 +4,17 @@ using ORT一键报告.Models;
 using System;
 using System.Collections.Generic;
 
-namespace ORT一键报告.Services.Mes
+namespace ORT一键报告.Services.Sap
 {
     /// <summary>
     /// SIM44（SAP和BAP 回线工令）服务：统一管理「登录态 + 连接设置 + 凭据」，
     /// 界面只跟这一层打交道，不直接碰桥接进程。
     /// 登录态是进程级的（程序开着就一直有效），密码按用户意愿加密存本机。
     /// </summary>
-    public sealed class MesService : IDisposable
+    public sealed class SapService : IDisposable
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
-        private readonly MesBridgeClient _client = new();
+        private readonly SapBridgeClient _client = new();
         private readonly object _gate = new();
 
         /// <summary>当前是否已登录数据库</summary>
@@ -42,7 +42,7 @@ namespace ORT一键报告.Services.Mes
         /// </summary>
         public void SaveBusinessCredential(string businessUser, string plainPassword)
         {
-            MesAdminCredentialStore.Save(businessUser, plainPassword);
+            SapAdminCredentialStore.Save(businessUser, plainPassword);
         }
 
         /// <summary>
@@ -51,18 +51,18 @@ namespace ORT一键报告.Services.Mes
         /// </summary>
         public (bool ok, string message) TestBusinessCredential()
         {
-            MesAdminCredential admin = MesAdminCredentialStore.Read();
+            SapAdminCredential admin = SapAdminCredentialStore.Read();
             string businessUser = admin?.BusinessUser;
             if (string.IsNullOrWhiteSpace(businessUser))
             {
                 return (false, "管理员尚未配置 SAP和BAP 读写共用账号。");
             }
-            string businessPassword = MesAdminCredentialStore.DecryptPassword(admin.BusinessPasswordEnc);
+            string businessPassword = SapAdminCredentialStore.DecryptPassword(admin.BusinessPasswordEnc);
             if (string.IsNullOrEmpty(businessPassword))
             {
                 return (false, $"共用账号 {businessUser} 的密码解不出来，请管理员重新填写。");
             }
-            MesSettings settings = ReadSettings();
+            SapSettings settings = ReadSettings();
             List<string> sources = new();
             void AddSource(string value)
             {
@@ -74,14 +74,14 @@ namespace ORT一键报告.Services.Mes
                 }
             }
             AddSource(settings.DataSource);
-            AddSource(settings.DataSourceFor(MesSettings.ScheduleDomain));
+            AddSource(settings.DataSourceFor(SapSettings.ScheduleDomain));
             List<string> verified = new();
             List<string> failures = new();
             foreach (string source in sources)
             {
                 try
                 {
-                    using MesBridgeClient client = new();
+                    using SapBridgeClient client = new();
                     _ = client.Login(businessUser, businessPassword, source, settings.Table, 20000);
                     verified.Add(source);
                 }
@@ -100,7 +100,7 @@ namespace ORT一键报告.Services.Mes
         /// 用管理员配置的读写共用账号顶替当前连接。未配置/解不开/登录失败都返回明确原因，
         /// 由 <see cref="Login"/> 把我方会话整体退出，避免把共用账号的错误误报成个人密码错误。
         /// </summary>
-        private (bool ok, string message) SwitchToSharedAccount(MesAdminCredential admin, MesSettings settings,
+        private (bool ok, string message) SwitchToSharedAccount(SapAdminCredential admin, SapSettings settings,
             string dataSource)
         {
             string businessUser = admin?.BusinessUser?.Trim();
@@ -108,7 +108,7 @@ namespace ORT一键报告.Services.Mes
             {
                 return (false, "管理员尚未配置 SAP和BAP 读写共用账号，请联系管理员在「连接设置 → 管理员配置共用账号」中设置。");
             }
-            string businessPassword = MesAdminCredentialStore.DecryptPassword(admin.BusinessPasswordEnc);
+            string businessPassword = SapAdminCredentialStore.DecryptPassword(admin.BusinessPasswordEnc);
             if (string.IsNullOrEmpty(businessPassword))
             {
                 return (false, $"共用账号 {businessUser} 的密码无法解密（可能换了电脑或配置损坏），请管理员重新配置。");
@@ -118,7 +118,7 @@ namespace ORT一键报告.Services.Mes
                 _ = _client.Login(businessUser, businessPassword, dataSource, settings.Table);
                 return (true, "");
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Warn($"共用账号 {businessUser} 登录失败（{ex.Code}）：{ex.Message}");
                 return (false, $"管理员配置的共用账号 {businessUser} 登录失败：{ex.Message}");
@@ -132,24 +132,24 @@ namespace ORT一键报告.Services.Mes
         public string BridgePath => _client.BridgePath;
 
         /// <summary>读取本机连接设置（读不到用默认值）</summary>
-        public static MesSettings ReadSettings()
+        public static SapSettings ReadSettings()
         {
             try
             {
-                return LocalSettingsStore.Read()?.Sim44 ?? new MesSettings();
+                return LocalSettingsStore.Read()?.Sim44 ?? new SapSettings();
             }
             catch
             {
-                return new MesSettings();
+                return new SapSettings();
             }
         }
 
         /// <summary>保存本机连接设置（只动 Sim44 这一段）</summary>
-        public static void SaveSettings(Action<MesSettings> change)
+        public static void SaveSettings(Action<SapSettings> change)
         {
             LocalSettingsStore.Update(s =>
             {
-                s.Sim44 ??= new MesSettings();
+                s.Sim44 ??= new SapSettings();
                 change?.Invoke(s.Sim44);
             });
         }
@@ -197,7 +197,7 @@ namespace ORT一键报告.Services.Mes
         {
             lock (_gate)
             {
-                MesSettings settings = ReadSettings();
+                SapSettings settings = ReadSettings();
                 string dataSource = string.IsNullOrWhiteSpace(dataSourceOverride)
                     ? settings.DataSource
                     : dataSourceOverride.Trim();
@@ -206,24 +206,24 @@ namespace ORT一键报告.Services.Mes
                 {
                     string actual = _client.Login(user, password, dataSource, settings.Table);
                     DateTime now = DateTime.Now;
-                    MesCredential existing = MesCredentialStore.Read();
+                    SapCredential existing = SapCredentialStore.Read();
                     bool sameUser = existing != null &&
                                     string.Equals(existing.Username, actual, StringComparison.OrdinalIgnoreCase);
                     if (remember)
                     {
                         // 换了账号就重新算有效期起点（新账号的密码周期未知，按今天算）
                         DateTime? changedAt = sameUser ? existing.LastChangedAt : now;
-                        MesCredentialStore.Save(actual, password, changedAt, now);
+                        SapCredentialStore.Save(actual, password, changedAt, now);
                         SaveSettings(s => { s.LastUser = actual; });
                     }
                     else if (sameUser)
                     {
-                        MesCredentialStore.Touch(actual, now);
+                        SapCredentialStore.Touch(actual, now);
                     }
                     IdentityUser = actual;
                     // 第 2 步：换成管理员配置的读写共用账号。个人账号只用 CONNECT 权限验证身份，
                     // 不需要任何表权限；数据访问全部由共用账号完成。
-                    MesAdminCredential admin = MesAdminCredentialStore.Read();
+                    SapAdminCredential admin = SapAdminCredentialStore.Read();
                     if (admin == null || string.IsNullOrWhiteSpace(admin.BusinessUser))
                     {
                         string missing = "管理员尚未配置 SAP和BAP 读写共用账号，请联系管理员在「连接设置 → 管理员配置共用账号」中设置。";
@@ -252,7 +252,7 @@ namespace ORT一键报告.Services.Mes
                     // 登录算成功；表访问不到的情况放在 message 里，界面当警告显示而不是当成登录失败
                     return (LoginOutcome.Success, actual, LastLoginWarning);
                 }
-                catch (MesException ex)
+                catch (SapException ex)
                 {
                     _logger.Warn($"SIM44 登录失败（{ex.Code}）：{ex.Message}"
                                  + (string.IsNullOrWhiteSpace(ex.Detail) ? "" : "｜SQL：" + ex.Detail));
@@ -287,12 +287,12 @@ namespace ORT一键报告.Services.Mes
         public bool TryAutoLogin(out string message)
         {
             message = "";
-            MesCredential cred = MesCredentialStore.Read();
+            SapCredential cred = SapCredentialStore.Read();
             if (cred == null || string.IsNullOrWhiteSpace(cred.Username))
             {
                 return false;
             }
-            string password = MesCredentialStore.DecryptPassword(cred.PasswordEnc);
+            string password = SapCredentialStore.DecryptPassword(cred.PasswordEnc);
             if (password == null)
             {
                 message = "本机保存的密码已无法解密（可能换了电脑或 Windows 账号）";
@@ -319,12 +319,12 @@ namespace ORT一键报告.Services.Mes
         }
 
         /// <summary>本机凭据状态（用户名 / 上次改密 / 剩余天数）</summary>
-        public MesCredentialStatus GetCredentialStatus()
+        public SapCredentialStatus GetCredentialStatus()
         {
-            MesCredential cred = MesCredentialStore.Read();
-            MesSettings settings = ReadSettings();
-            int? daysLeft = MesCredentialStore.DaysUntilExpiry(cred?.LastChangedAt);
-            return new MesCredentialStatus
+            SapCredential cred = SapCredentialStore.Read();
+            SapSettings settings = ReadSettings();
+            int? daysLeft = SapCredentialStore.DaysUntilExpiry(cred?.LastChangedAt);
+            return new SapCredentialStatus
             {
                 HasCredential = cred != null && !string.IsNullOrWhiteSpace(cred.Username),
                 User = cred?.Username ?? settings.LastUser ?? "",
@@ -342,13 +342,13 @@ namespace ORT一键报告.Services.Mes
             {
                 _client.Logout();
             }
-            MesCredentialStore.Clear();
+            SapCredentialStore.Clear();
         }
 
         /* ###############################  数据操作  ################################ */
 
         /// <summary>
-        /// 查询 SIM44。未登录时抛 <see cref="MesException"/>（Code=nologin）。
+        /// 查询 SIM44。未登录时抛 <see cref="SapException"/>（Code=nologin）。
         /// </summary>
         public JArray Query(string moNo, string partNo, string lineName, DateTime? dateFrom, DateTime? dateTo,
             int limit = 200)
@@ -514,7 +514,7 @@ namespace ORT一键报告.Services.Mes
             RequireLogin();
             if (request == null)
             {
-                throw new MesException("badarg", "没有要登记的内容");
+                throw new SapException("badarg", "没有要登记的内容");
             }
             var row = new JObject
             {
@@ -641,7 +641,7 @@ namespace ORT一键报告.Services.Mes
         public System.Data.DataTable QuerySchedule(string dateFrom, string dateTo, string pcb, int limit = 500)
         {
             RequireLogin();
-            return RunOnSource(MesSettings.ScheduleDomain, () => ToTable(_client.QuerySchedule(dateFrom, dateTo, pcb, limit)));
+            return RunOnSource(SapSettings.ScheduleDomain, () => ToTable(_client.QuerySchedule(dateFrom, dateTo, pcb, limit)));
         }
 
         /// <summary>小工令 / 月排程 / 機種 / 工令狀況查詢用的事業部代碼（原 C_IVI540_BL 的 DIV 參數，預設 H）</summary>
@@ -669,7 +669,7 @@ namespace ORT一键报告.Services.Mes
         {
             RequireLogin();
             string resolved = "";
-            System.Data.DataTable table = RunOnSource(MesSettings.ScheduleDomain, () =>
+            System.Data.DataTable table = RunOnSource(SapSettings.ScheduleDomain, () =>
             {
                 JObject reply = _client.QueryIvm540Plan(mode, pcb, dateFrom, dateTo, version, lineNo, partNo, moNo,
                     changeLineOnly, ProductionDivision(), limit);
@@ -685,7 +685,7 @@ namespace ORT一键报告.Services.Mes
             bool notStarted, int limit = 3000)
         {
             RequireLogin();
-            return RunOnSource(MesSettings.ScheduleDomain,
+            return RunOnSource(SapSettings.ScheduleDomain,
                 () => ToTable(_client.QueryIvm540Status(moNo, partNo, endFrom, endTo, notStarted, ProductionDivision(), limit)));
         }
 
@@ -693,7 +693,7 @@ namespace ORT一键报告.Services.Mes
         public System.Data.DataTable QueryIvm540Model(string partNo, string dateFrom, string dateTo, int limit = 3000)
         {
             RequireLogin();
-            return RunOnSource(MesSettings.ScheduleDomain,
+            return RunOnSource(SapSettings.ScheduleDomain,
                 () => ToTable(_client.QueryIvm540Model(partNo, dateFrom, dateTo, ProductionDivision(), limit)));
         }
 
@@ -702,7 +702,7 @@ namespace ORT一键报告.Services.Mes
             int limit = 3000)
         {
             RequireLogin();
-            return RunOnSource(MesSettings.ScheduleDomain,
+            return RunOnSource(SapSettings.ScheduleDomain,
                 () => ToTable(_client.QueryIvm540Schedule(dateFrom, dateTo, lineNo, partNo, ProductionDivision(), limit)));
         }
 
@@ -711,7 +711,7 @@ namespace ORT一键报告.Services.Mes
             string vchnoTo, string partFrom, string partTo, int limit = 500)
         {
             RequireLogin();
-            return RunOnSource(MesSettings.ScheduleDomain,
+            return RunOnSource(SapSettings.ScheduleDomain,
                 () => ToTable(_client.QueryPrepareIssue(dateFrom, dateTo, user, vchnoFrom, vchnoTo, partFrom, partTo, limit)));
         }
 
@@ -721,7 +721,7 @@ namespace ORT一键报告.Services.Mes
         /// </summary>
         private T RunOnSource<T>(string domain, Func<T> action)
         {
-            MesSettings settings = ReadSettings();
+            SapSettings settings = ReadSettings();
             string target = settings.DataSourceFor(domain);
             string current = _client.CurrentSource;
             try
@@ -742,7 +742,7 @@ namespace ORT一键报告.Services.Mes
                     {
                         _ = _client.SwitchSource(current);
                     }
-                    catch (MesException ex)
+                    catch (SapException ex)
                     {
                         _logger.Warn($"切回默认数据源失败：{ex.Message}");
                     }
@@ -779,29 +779,29 @@ namespace ORT一键报告.Services.Mes
         /// 用来排查「登录成功但访问不到 SIM621」到底是账号没权限，还是连错了库。
         /// 每个数据源只试一次，避免反复错密码把账号锁掉。
         /// </summary>
-        public System.Collections.Generic.List<MesSourceProbe> ProbeDataSources(
+        public System.Collections.Generic.List<SapSourceProbe> ProbeDataSources(
             System.Collections.Generic.IReadOnlyList<string> aliases = null)
         {
-            MesCredential credential = MesCredentialStore.Read();
+            SapCredential credential = SapCredentialStore.Read();
             if (credential == null || string.IsNullOrWhiteSpace(credential.Username))
             {
-                throw new MesException("nocred", "本机还没有保存 SAP和BAP 账号密码，请先在登录框登录一次并勾选「记住密码」");
+                throw new SapException("nocred", "本机还没有保存 SAP和BAP 账号密码，请先在登录框登录一次并勾选「记住密码」");
             }
-            string password = MesCredentialStore.DecryptPassword(credential.PasswordEnc);
+            string password = SapCredentialStore.DecryptPassword(credential.PasswordEnc);
             if (string.IsNullOrEmpty(password))
             {
-                throw new MesException("nocred", "本机保存的密码解不出来，请重新登录一次");
+                throw new SapException("nocred", "本机保存的密码解不出来，请重新登录一次");
             }
 
             System.Collections.Generic.IReadOnlyList<string> list =
                 aliases == null || aliases.Count == 0 ? DefaultSourceCandidates : aliases;
-            var probes = new System.Collections.Generic.List<MesSourceProbe>();
+            var probes = new System.Collections.Generic.List<SapSourceProbe>();
             foreach (string alias in list)
             {
-                var probe = new MesSourceProbe { Alias = alias };
+                var probe = new SapSourceProbe { Alias = alias };
                 try
                 {
-                    using var client = new MesBridgeClient();
+                    using var client = new SapBridgeClient();
                     _ = client.Login(credential.Username, password, alias, "SIM44", 20000);
                     probe.LoginOk = true;
                     try
@@ -811,12 +811,12 @@ namespace ORT一键报告.Services.Mes
                         probe.CanSeeOrt = true;
                         probe.Message = "可以访问 SIM621";
                     }
-                    catch (MesException ex)
+                    catch (SapException ex)
                     {
                         probe.Message = "登录成功，但看不到 SIM621：" + ex.Message;
                     }
                 }
-                catch (MesException ex)
+                catch (SapException ex)
                 {
                     probe.Message = "登录失败：" + ex.Message;
                 }
@@ -844,18 +844,18 @@ namespace ORT一键报告.Services.Mes
             {
                 return (false, "当前登录身份未知，请退出后重新登录。");
             }
-            MesSettings settings = ReadSettings();
+            SapSettings settings = ReadSettings();
             string dataSource = string.IsNullOrWhiteSpace(CurrentSource) ? settings.DataSource : CurrentSource;
             try
             {
-                using MesBridgeClient personal = new();
+                using SapBridgeClient personal = new();
                 _ = personal.Login(identityUser, oldPassword, dataSource, settings.Table);
                 personal.ChangePassword(oldPassword, newPassword);
-                MesCredentialStore.MarkPasswordChanged(identityUser, newPassword, DateTime.Now);
+                SapCredentialStore.MarkPasswordChanged(identityUser, newPassword, DateTime.Now);
                 _logger.Info($"SAP和BAP 个人账号 {identityUser} 已修改数据库密码（{dataSource}）");
                 return (true, "");
             }
-            catch (MesException ex)
+            catch (SapException ex)
             {
                 _logger.Warn($"SAP和BAP 个人账号 {identityUser} 改密失败（{ex.Code}）：{ex.Message}");
                 return (false, ex.Message);
@@ -871,7 +871,7 @@ namespace ORT一键报告.Services.Mes
         {
             if (!IsLoggedIn)
             {
-                throw new MesException("nologin", "尚未登录数据库");
+                throw new SapException("nologin", "尚未登录数据库");
             }
         }
 
@@ -882,7 +882,7 @@ namespace ORT一键报告.Services.Mes
     }
 
     /// <summary>本机凭据状态（界面显示「密码还有多少天到期」用）</summary>
-    public sealed class MesCredentialStatus
+    public sealed class SapCredentialStatus
     {
         public bool HasCredential { get; set; }
         public bool HasSavedPassword { get; set; }
@@ -957,7 +957,7 @@ namespace ORT一键报告.Services.Mes
     /// 一次「数据源探测」的结果：这个 tnsnames 别名能不能登录、能不能看到 SIM621。
     /// 用来判断「登录成功却访问不到 SIM621」是账号没权限、还是连错了库。
     /// </summary>
-    public sealed class MesSourceProbe
+    public sealed class SapSourceProbe
     {
         /// <summary>数据源（tnsnames 别名）</summary>
         public string Alias { get; set; } = "";

@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Linq;
 using System.Windows;
@@ -20,14 +20,14 @@ namespace ORT一键报告.Main.Views
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly AuthService _auth;
         private readonly ReviewService _review;
-        private readonly MesService _mes;
+        private readonly SapService _sap;
 
         public WindowUserCenter()
         {
             InitializeComponent();
             _auth = App.ServiceProvider.GetRequiredService<AuthService>();
             _review = App.ServiceProvider.GetRequiredService<ReviewService>();
-            _mes = App.ServiceProvider.GetRequiredService<MesService>();
+            _sap = App.ServiceProvider.GetRequiredService<SapService>();
             Loaded += (_, _) => LoadUser();
         }
 
@@ -71,7 +71,7 @@ namespace ORT一键报告.Main.Views
             string appState = hasPassword
                 ? LanguageService.Get("UserCenter_PasswordSetState")
                 : LanguageService.Get("UserCenter_NoPasswordHint");
-            MesCredentialStatus status = _mes.GetCredentialStatus();
+            SapCredentialStatus status = _sap.GetCredentialStatus();
             string dbState;
             if (!status.HasCredential)
             {

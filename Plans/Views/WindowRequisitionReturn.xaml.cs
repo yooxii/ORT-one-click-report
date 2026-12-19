@@ -2,7 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using ORT一键报告.Utils;
 using System;
 using System.Windows;
@@ -47,10 +47,10 @@ namespace ORT一键报告.Plans.Views
             RightClickCopy.AttachReadOnlyText(this);
             // 没有回线RT工令就没法登记 SAP和BAP 工令，直接把入口置灰并在提示里说明
             bool hasRtOrder = !string.IsNullOrWhiteSpace(req?.ReturnRtOrder);
-            btn_mes.IsEnabled = hasRtOrder;
+            btn_sap.IsEnabled = hasRtOrder;
             if (!hasRtOrder)
             {
-                txt_mesState.Text = LanguageService.Get("ReqReturn_MesNeedRtOrder");
+                txt_sapState.Text = LanguageService.Get("ReqReturn_SapNeedRtOrder");
             }
         }
 
@@ -73,9 +73,9 @@ namespace ORT一键报告.Plans.Views
         /// 打开 SAP和BAP 回线工令维护窗口：工令=回线RT工令、线别/日期/数量按当前填写值预填，
         /// 机种名称作为「查料号」的提示带过去。
         /// </summary>
-        private void Btn_Mes_Click(object sender, RoutedEventArgs e)
+        private void Btn_Sap_Click(object sender, RoutedEventArgs e)
         {
-            MesService service = App.ServiceProvider.GetRequiredService<MesService>();
+            SapService service = App.ServiceProvider.GetRequiredService<SapService>();
             DateTime date = dp_returnDate.SelectedDate ?? DateTime.Today;
             string qty = txt_returnQty.Text?.Trim();
             if (string.IsNullOrEmpty(qty))
@@ -93,7 +93,7 @@ namespace ORT一键报告.Plans.Views
             window.ShowDialog();
             if (window.AnyChangeSaved)
             {
-                txt_mesState.Text = LanguageService.Get("ReqReturn_MesSaved");
+                txt_sapState.Text = LanguageService.Get("ReqReturn_SapSaved");
                 _logger.Info($"回线：{_req?.RequisitionNo} 已同步登记 SAP和BAP 工令 {prefill.MoNo}");
             }
         }

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.OracleClient;
 
-namespace MesBridge
+namespace SapBridge
 {
     /// <summary>
     /// 生产排程（IVM540）查询：还原自 C_IVI540_BL「小工令查询 / 月排程」。

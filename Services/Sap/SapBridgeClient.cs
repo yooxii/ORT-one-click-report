@@ -8,16 +8,16 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace ORT一键报告.Services.Mes
+namespace ORT一键报告.Services.Sap
 {
     /// <summary>
     /// SIM44 桥接进程客户端。
     /// 为什么要多一个进程：SAP和BAP 的 Oracle 8.1.7 客户端（C:\oracle\ora81）只有 32 位，
     /// 而本程序是 AnyCPU（64 位 Windows 上跑 64 位），进程内根本加载不了 32 位 OCI。
-    /// 所以把「连 Oracle」这件事交给随程序发布的 MesBridge.exe（x86，模块 sim44），
+    /// 所以把「连 Oracle」这件事交给随程序发布的 SapBridge.exe（x86，模块 sim44），
     /// 双方用 stdin/stdout 一行一条 JSON 通信。
     /// </summary>
-    public sealed class MesBridgeClient : IDisposable
+    public sealed class SapBridgeClient : IDisposable
     {
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly object _gate = new();
@@ -26,8 +26,8 @@ namespace ORT一键报告.Services.Mes
         private StreamWriter _stdin;
         private StreamReader _stdout;
 
-        /// <summary>桥接程序文件名（随主程序发布在 MesBridge 子目录）</summary>
-        public const string BridgeFileName = "MesBridge.exe";
+        /// <summary>桥接程序文件名（随主程序发布在 SapBridge 子目录）</summary>
+        public const string BridgeFileName = "SapBridge.exe";
 
         /// <summary>桥接模块名：sim44 = SAP和BAP 回线工令（同一支 exe 里以后还会加别的模块）</summary>
         public const string BridgeArguments = "sim44";
@@ -42,14 +42,14 @@ namespace ORT一键报告.Services.Mes
         public string BridgePath => ResolveBridgePath();
 
         /// <summary>
-        /// 按「程序目录\MesBridge\、程序目录\、本机设置里的覆盖路径」顺序找桥接程序。
+        /// 按「程序目录\SapBridge\、程序目录\、本机设置里的覆盖路径」顺序找桥接程序。
         /// </summary>
         private static string ResolveBridgePath()
         {
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             string[] candidates =
             [
-                Path.Combine(baseDir, "MesBridge", BridgeFileName),
+                Path.Combine(baseDir, "SapBridge", BridgeFileName),
                 Path.Combine(baseDir, BridgeFileName),
             ];
             foreach (string candidate in candidates)
@@ -126,8 +126,8 @@ namespace ORT一键报告.Services.Mes
             string path = ResolveBridgePath();
             if (!File.Exists(path))
             {
-                throw new MesException("nobridge",
-                    "找不到 SAP和BAP 桥接程序（MesBridge.exe）。请确认安装包完整，或重新解压发布包。路径：" + path);
+                throw new SapException("nobridge",
+                    "找不到 SAP和BAP 桥接程序（SapBridge.exe）。请确认安装包完整，或重新解压发布包。路径：" + path);
             }
             ProcessStartInfo psi = new()
             {
@@ -145,7 +145,7 @@ namespace ORT一键报告.Services.Mes
             _process = Process.Start(psi);
             if (_process == null)
             {
-                throw new MesException("nobridge", "无法启动 SIM44 桥接程序：" + path);
+                throw new SapException("nobridge", "无法启动 SIM44 桥接程序：" + path);
             }
             // .NET Framework 的 ProcessStartInfo 没有 StandardInputEncoding，
             // 直接包一层 UTF-8 写入器，保证中文在两端一致（桥接进程读 stdin 也用 UTF-8）。
@@ -162,7 +162,7 @@ namespace ORT一键报告.Services.Mes
                     string line;
                     while ((line = _process.StandardError.ReadLine()) != null)
                     {
-                        _logger.Debug("[MesBridge] " + line);
+                        _logger.Debug("[SapBridge] " + line);
                     }
                 }
                 catch
@@ -190,7 +190,7 @@ namespace ORT一键报告.Services.Mes
                 if (!readTask.Wait(timeoutMs))
                 {
                     Kill();
-                    throw new MesException("timeout", "数据库无响应（超时 " + timeoutMs / 1000 + " 秒），请检查网络后重试");
+                    throw new SapException("timeout", "数据库无响应（超时 " + timeoutMs / 1000 + " 秒），请检查网络后重试");
                 }
                 string response = readTask.Result;
                 watch.Stop();
@@ -199,7 +199,7 @@ namespace ORT一键报告.Services.Mes
                     int exitCode = -1;
                     try { exitCode = _process.HasExited ? _process.ExitCode : -1; } catch { }
                     Kill();
-                    throw new MesException("crashed", "SIM44 桥接程序异常退出（exit=" + exitCode + "）");
+                    throw new SapException("crashed", "SIM44 桥接程序异常退出（exit=" + exitCode + "）");
                 }
                 JObject reply;
                 try
@@ -208,7 +208,7 @@ namespace ORT一键报告.Services.Mes
                 }
                 catch (Exception ex)
                 {
-                    throw new MesException("badreply", "桥接程序返回了无法解析的内容：" + ex.Message);
+                    throw new SapException("badreply", "桥接程序返回了无法解析的内容：" + ex.Message);
                 }
                 if (reply.Value<bool?>("ok") != true)
                 {
@@ -217,7 +217,7 @@ namespace ORT一键报告.Services.Mes
                     string sql = reply.Value<string>("sql") ?? "";
                     _logger.Warn($"← 失败〔{code}〕{watch.ElapsedMilliseconds}ms：{message}"
                                  + (string.IsNullOrWhiteSpace(sql) ? "" : "｜SQL：" + sql));
-                    throw new MesException(code, message) { Detail = sql };
+                    throw new SapException(code, message) { Detail = sql };
                 }
                 _logger.Debug($"← 成功 {watch.ElapsedMilliseconds}ms：" + MaskSecrets(reply.ToString(Newtonsoft.Json.Formatting.None)));
                 return reply;
@@ -651,7 +651,7 @@ namespace ORT一键报告.Services.Mes
 
         /// <summary>
         /// 呈核：调库里的 SEND_ORT_SIM621。过程里抛的原话（例如「該單據已簽核!」）
-        /// 会以 MesException 抛上来，Message 里带 ORA- 码，调用方原样显示即可。
+        /// 会以 SapException 抛上来，Message 里带 ORA- 码，调用方原样显示即可。
         /// </summary>
         public void OrtSignOff(string rowId, string partNo, string product, int timeoutMs = 30000)
         {
@@ -727,9 +727,9 @@ namespace ORT一键报告.Services.Mes
     }
 
     /// <summary>SIM44 访问异常（Code 对应桥接程序给出的分类：auth / net / expired / dup / notfound …）</summary>
-    public sealed class MesException : Exception
+    public sealed class SapException : Exception
     {
-        public MesException(string code, string message) : base(message)
+        public SapException(string code, string message) : base(message)
         {
             Code = code ?? "";
         }

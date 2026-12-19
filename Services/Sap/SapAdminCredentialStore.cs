@@ -8,12 +8,12 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 
-namespace ORT一键报告.Services.Mes
+namespace ORT一键报告.Services.Sap
 {
     /// <summary>
     /// SAP和BAP「读写共用账号」的唯一存储：本机所有 Windows 用户共用，只有管理员能改。
     ///
-    /// 位置：%ProgramData%\ORT实验室管理系统\mes-admin.json
+    /// 位置：%ProgramData%\ORT实验室管理系统\sap-admin.json（上一版的 mes-admin.json 仍会兜底读取）
     /// 目录/文件 ACL：Administrators、SYSTEM 完全控制；Users 只读。
     /// 密码：DPAPI LocalMachine 加密——同一台电脑上普通用户通过本程序也能使用这个共用账号，
     /// 配置文件不含明文密码；管理员更换后立即对本机所有用户生效。
@@ -21,18 +21,19 @@ namespace ORT一键报告.Services.Mes
     /// 这里的“管理员”指以管理员身份运行（已提升权限）的 Windows 账户，
     /// 不是本程序里的管理员角色。普通用户点「管理员配置共用账号…」会触发 UAC。
     /// </summary>
-    public static class MesAdminCredentialStore
+    public static class SapAdminCredentialStore
     {
         private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
         private static readonly object Gate = new();
-        private const string FileName = "mes-admin.json";
+        private const string FileName = "sap-admin.json";
+        private const string LegacyFileName = "mes-admin.json";
 
         private static readonly string AppFolderName =
-            Attribute.GetCustomAttribute(typeof(MesAdminCredentialStore).Assembly,
+            Attribute.GetCustomAttribute(typeof(SapAdminCredentialStore).Assembly,
                 typeof(System.Reflection.AssemblyProductAttribute)) is System.Reflection.AssemblyProductAttribute p
                 && !string.IsNullOrWhiteSpace(p.Product)
                 ? p.Product
-                : typeof(MesAdminCredentialStore).Assembly.GetName().Name;
+                : typeof(SapAdminCredentialStore).Assembly.GetName().Name;
 
         /// <summary>所有用户共用配置的目录（管理员可写，普通用户只读）</summary>
         public static string DirectoryPath => Path.Combine(
@@ -40,6 +41,19 @@ namespace ORT一键报告.Services.Mes
 
         /// <summary>管理员配置的共用账号文件</summary>
         public static string FilePath => Path.Combine(DirectoryPath, FileName);
+
+        /// <summary>改名前的旧文件（读不到 sap-admin.json 时兜底）</summary>
+        private static string LegacyFilePath => Path.Combine(DirectoryPath, LegacyFileName);
+
+        /// <summary>读取时优先新的 sap-admin.json，没有再找旧的 mes-admin.json</summary>
+        private static string ResolveReadPath()
+        {
+            if (File.Exists(FilePath))
+            {
+                return FilePath;
+            }
+            return File.Exists(LegacyFilePath) ? LegacyFilePath : null;
+        }
 
         /// <summary>当前进程是否以提升权限的管理员身份运行</summary>
         public static bool IsElevatedAdministrator()
@@ -57,20 +71,21 @@ namespace ORT一键报告.Services.Mes
         }
 
         /// <summary>读取管理员配置的共用账号；未配置/读不到/读坏返回 null（不会抛异常）</summary>
-        public static MesAdminCredential Read()
+        public static SapAdminCredential Read()
         {
             lock (Gate)
             {
                 try
                 {
-                    if (!File.Exists(FilePath))
+                    string path = ResolveReadPath();
+                    if (path == null)
                     {
                         return null;
                     }
-                    string text = File.ReadAllText(FilePath);
+                    string text = File.ReadAllText(path);
                     return string.IsNullOrWhiteSpace(text)
                         ? null
-                        : JsonConvert.DeserializeObject<MesAdminCredential>(text);
+                        : JsonConvert.DeserializeObject<SapAdminCredential>(text);
                 }
                 catch (Exception ex)
                 {
@@ -97,7 +112,7 @@ namespace ORT一键报告.Services.Mes
                 {
                     throw new ArgumentException("请填写共用账号。");
                 }
-                MesAdminCredential existing = ReadNoLock();
+                SapAdminCredential existing = ReadNoLock();
                 string encrypted;
                 if (!string.IsNullOrEmpty(plainPassword))
                 {
@@ -126,7 +141,7 @@ namespace ORT一键报告.Services.Mes
                 {
                     throw new InvalidOperationException("已保存的共用账号密码无法读取，请重新输入密码。");
                 }
-                MesAdminCredential cred = new()
+                SapAdminCredential cred = new()
                 {
                     BusinessUser = user,
                     BusinessPasswordEnc = encrypted,
@@ -170,18 +185,19 @@ namespace ORT一键报告.Services.Mes
             return Encoding.UTF8.GetString(plain);
         }
 
-        private static MesAdminCredential ReadNoLock()
+        private static SapAdminCredential ReadNoLock()
         {
             try
             {
-                if (!File.Exists(FilePath))
+                string path = ResolveReadPath();
+                if (path == null)
                 {
                     return null;
                 }
-                string text = File.ReadAllText(FilePath);
+                string text = File.ReadAllText(path);
                 return string.IsNullOrWhiteSpace(text)
                     ? null
-                    : JsonConvert.DeserializeObject<MesAdminCredential>(text);
+                    : JsonConvert.DeserializeObject<SapAdminCredential>(text);
             }
             catch
             {
@@ -189,7 +205,7 @@ namespace ORT一键报告.Services.Mes
             }
         }
 
-        private static void WriteNoLock(MesAdminCredential cred)
+        private static void WriteNoLock(SapAdminCredential cred)
         {
             Directory.CreateDirectory(DirectoryPath);
             ApplyDirectoryAcl();

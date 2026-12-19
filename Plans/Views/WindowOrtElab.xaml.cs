@@ -1,4 +1,4 @@
-using ORT一键报告.Services.Mes;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Windows;
 
@@ -12,10 +12,10 @@ namespace ORT一键报告.Plans.Views
     {
         private static WindowOrtElab _instance;
 
-        public WindowOrtElab(MesService mes)
+        public WindowOrtElab(SapService sap)
         {
             InitializeComponent();
-            OrtElabPage page = new(mes);
+            OrtElabPage page = new(sap);
             page.CloseRequested += (_, _) => Close();
             Content = page;
             Closed += (_, _) =>
@@ -28,7 +28,7 @@ namespace ORT一键报告.Plans.Views
         }
 
         /// <summary>打开（或聚焦）唯一的 ORT e-Lab 主窗口。</summary>
-        public static void ShowSingle(Window owner, MesService mes)
+        public static void ShowSingle(Window owner, SapService sap)
         {
             if (_instance != null)
             {
@@ -39,7 +39,7 @@ namespace ORT一键报告.Plans.Views
                 _instance.Activate();
                 return;
             }
-            _instance = new WindowOrtElab(mes) { Owner = owner };
+            _instance = new WindowOrtElab(sap) { Owner = owner };
             _instance.Show();
         }
     }

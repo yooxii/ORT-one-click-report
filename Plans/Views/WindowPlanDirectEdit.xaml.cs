@@ -68,7 +68,7 @@ namespace ORT一键报告.Plans.Views
             btn_convertToRequisition.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
             // 「同时登记 SAP和BAP 测试记录」同样只在新增时给（编辑不该顺手再建一条 SAP和BAP 记录）
             chk_registerOrt.Visibility = editTarget == null ? Visibility.Visible : Visibility.Collapsed;
-            chk_registerOrt.IsChecked = editTarget == null && Services.Mes.MesService.ReadSettings().OrtRegisterByDefault;
+            chk_registerOrt.IsChecked = editTarget == null && Services.Sap.SapService.ReadSettings().OrtRegisterByDefault;
 
             cb_testItem.ItemsSource = _admin.GetTestItems().Select(t => t.Name).ToList();
             cb_stage.ItemsSource = _admin.GetStages().Select(s => s.Name).ToList();

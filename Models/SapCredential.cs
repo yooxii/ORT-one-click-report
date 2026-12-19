@@ -6,9 +6,9 @@ namespace ORT一键报告.Models
     /// SAP和BAP 个人数据库凭据：只用来验证「你是谁」，密码由本人保管。
     /// 密码用 DPAPI（当前 Windows 用户）加密后存在用户目录，只有同一台电脑的同一个 Windows 用户能解；
     /// <see cref="LastChangedAt"/> 用来算「公司要求 90 天变更一次」的到期日。
-    /// 查表/写表用的共用账号不存这里，见 <see cref="MesAdminCredential"/>（管理员配置）。
+    /// 查表/写表用的共用账号不存这里，见 <see cref="SapAdminCredential"/>（管理员配置）。
     /// </summary>
-    public class MesCredential
+    public class SapCredential
     {
         /// <summary>个人数据库账号（用来验证「你是谁」）</summary>
         public string Username { get; set; }
@@ -29,7 +29,7 @@ namespace ORT一键报告.Models
     /// 真正查表/写表统一使用这个共用账号。文件放在 ProgramData、只有管理员能改；
     /// 密码用 DPAPI LocalMachine 加密，本机所有用户都能通过程序使用，但不需要各自知道密码。
     /// </summary>
-    public class MesAdminCredential
+    public class SapAdminCredential
     {
         /// <summary>读写的共用账号（数据库账号）</summary>
         public string BusinessUser { get; set; }
