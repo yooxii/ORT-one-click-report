@@ -8,8 +8,9 @@ namespace ORT一键报告.Models
     /// 用途：登录不再只认本地密码，改用公司平台账号验证；登录成功后平台会返回真实姓名，
     /// 这里把「账号（工号）→ 姓名 → 本程序身份组」的对应关系留档，
     /// 用来判断这个账号是不是本部门的人、以及进来以后是本程序的哪个身份。
-    /// 密码是这台机器的开机密码（公司同步到各平台，含邮箱），按当前 Windows 用户 DPAPI 加密后留在本机库里，
-    /// 供「免密进入」和邮箱发件（账号@acbel.com）复用，不会明文落库。
+    /// 注意：这个表在共享业务库里，只保留账号登记（工号/姓名/身份/最近登录时间）。
+    /// 平台密码不再写进来——改存当前 Windows 用户的本机目录（PortalLoginStore，DPAPI CurrentUser 加密）。
+    /// 下面的 PasswordEnc 列只为兼容旧库结构而保留，旧值不再读取，下次该账号登录时会清空。
     /// </summary>
     [Table(Name = "portal_accounts")]
     [Index("uk_portal_account", nameof(Account), true)]
@@ -44,7 +45,7 @@ namespace ORT一键报告.Models
         /// <summary>是否允许登录（取消勾选即可停用某人，不动历史数据）</summary>
         public bool IsActive { get; set; } = true;
 
-        /// <summary>平台密码（DPAPI 加密；仅本机本用户可解）</summary>
+        /// <summary>【旧版遗留】以前存进共享库的平台密码（DPAPI 加密）；现在不再写入/读取，仅用于升级时迁移当前 Windows 用户自己的那条</summary>
         [Column(StringLength = 512, IsNullable = true)]
         public string PasswordEnc { get; set; }
 

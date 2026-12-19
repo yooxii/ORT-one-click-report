@@ -32,8 +32,8 @@ namespace ORT一键报告.Main.Views
         /// <summary>cookie 对应的平台账号（不是平台账号则为 null，走本地登录继续）</summary>
         private PortalAccount _cookiePortalAccount;
 
-        /// <summary>最近登录过的账号（快捷入口，选中即填账号）</summary>
-        private List<PortalAccount> _recentAccounts = [];
+        /// <summary>这台电脑、当前 Windows 用户保存过的平台账号（快捷入口；绝不从共享数据库读别人的账号）</summary>
+        private List<SavedPortalLogin> _recentAccounts = [];
 
         /// <summary>是否正在登录（避免重复点击）</summary>
         private bool _busy;
@@ -60,18 +60,28 @@ namespace ORT一键报告.Main.Views
 
         /* ###############################  载入  ################################ */
 
-        /// <summary>最近登录过的平台账号填进下拉框（只列启用中的）</summary>
+        /// <summary>
+        /// 把当前 Windows 用户在本机保存过的平台账号填进下拉框。
+        /// 共享数据库里的 portal_accounts 是所有电脑共用的部门账号登记，不能拿来当「已保存的账号」显示；
+        /// 新电脑 / 别的 Windows 用户本机没有保存记录时这一行自动隐藏，必须自己输入账号和密码。
+        /// </summary>
         private void LoadRecentAccounts()
         {
             try
             {
-                _recentAccounts = _portal.RecentAccounts(8);
+                // 旧版本把（DPAPI 加密的）密码存在共享库里：只把当前 Windows 用户能解开的那条搬到本机清单
+                _portal.MigrateSavedLoginsToLocal();
+                _recentAccounts = PortalLoginStore.ReadAll()
+                    .Where(a => !string.IsNullOrWhiteSpace(a.Account))
+                    .OrderByDescending(a => a.LastLoginAt ?? DateTime.MinValue)
+                    .Take(8)
+                    .ToList();
             }
             catch (Exception)
             {
                 _recentAccounts = [];
             }
-            foreach (PortalAccount account in _recentAccounts)
+            foreach (SavedPortalLogin account in _recentAccounts)
             {
                 if (string.IsNullOrWhiteSpace(account.DisplayName))
                 {
@@ -141,14 +151,14 @@ namespace ORT一键报告.Main.Views
         /// <summary>选中「已保存的账号」：填账号 + 密码框留空（有保存的密码会提示可免密进入）</summary>
         private void Cb_SavedAccounts_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (cb_savedAccounts.SelectedItem is not PortalAccount account)
+            if (cb_savedAccounts.SelectedItem is not SavedPortalLogin account)
             {
                 return;
             }
             txt_account.Text = account.Account;
             txt_portalPassword.Clear();
             txt_error.Text = "";
-            string stored = PortalAccountService.GetStoredPassword(account);
+            string stored = PortalLoginStore.GetPassword(account.Account);
             if (!string.IsNullOrEmpty(stored))
             {
                 txt_portalPassword.Password = stored;

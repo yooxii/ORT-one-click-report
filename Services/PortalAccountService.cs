@@ -137,7 +137,8 @@ namespace ORT一键报告.Services
                 stored.DisplayName = displayName;
                 stored.Region = region;
                 stored.Email = _settings.BuildEmail(account);
-                stored.PasswordEnc = Protect(password);
+                // 平台密码绝不写进共享数据库：只存当前 Windows 用户的本机目录（PortalLoginStore）
+                stored.PasswordEnc = null;
                 stored.LastLoginAt = DateTime.Now;
                 stored.Role = NormalizeRole(stored.Role);
                 User user = EnsureUser(stored);
@@ -153,6 +154,9 @@ namespace ORT一键报告.Services
                         Message = "程序账号不可用（可能被停用），请联系管理员"
                     };
                 }
+                // 登录成功后在当前 Windows 用户的本机目录记住这个账号（密码 DPAPI 加密），
+                // 换电脑 / 换 Windows 用户不共享，也不会出现在别人登录窗口的「已保存的账号」里。
+                PortalLoginStore.Save(stored.Account, stored.DisplayName, password, stored.LastLoginAt);
 
                 _logger.Info($"平台账号登录成功：{account}（{displayName}）→ 程序账号 {user.Username}，身份 {stored.Role}");
                 if (string.IsNullOrWhiteSpace(session.FineToken))
@@ -381,43 +385,54 @@ namespace ORT一键报告.Services
             _logger.Info($"删除部门账号登记：{account.Account}");
         }
 
-        /* ###############################  密码（DPAPI）  ################################ */
+        /* ###############################  密码（本机、当前 Windows 用户）  ################################ */
 
-        /// <summary>取已保存的平台密码（解不开返回 null）</summary>
+        /// <summary>
+        /// 取某个平台账号在当前 Windows 用户本机保存的密码（解不开/没保存返回 null）。
+        /// 以前密码跟着 portal_accounts 记录存在共享库里，现在改存本机 <see cref="PortalLoginStore"/>。
+        /// </summary>
         public static string GetStoredPassword(PortalAccount account)
-        {
-            if (account == null || string.IsNullOrWhiteSpace(account.PasswordEnc))
-            {
-                return null;
-            }
-            try
-            {
-                byte[] data = ProtectedData.Unprotect(Convert.FromBase64String(account.PasswordEnc), null,
-                    DataProtectionScope.CurrentUser);
-                return Encoding.UTF8.GetString(data);
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
+            => PortalLoginStore.GetPassword(account?.Account);
 
-        /// <summary>DPAPI 加密（当前 Windows 用户）</summary>
-        public static string Protect(string plain)
+        /// <summary>
+        /// 升级兼容：旧版本把平台账号的密码（DPAPI CurrentUser 加密）写进了共享库的 portal_accounts.PasswordEnc。
+        /// 启动登录窗口时试解一次——只有当前这台电脑、这个 Windows 用户自己加密的那条能解开，
+        /// 解开后搬进本机保存清单；别人的密码解不开也不会搬。之后共享库不再读写这个字段。
+        /// </summary>
+        public void MigrateSavedLoginsToLocal()
         {
-            if (string.IsNullOrEmpty(plain))
-            {
-                return null;
-            }
             try
             {
-                byte[] encrypted = ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), null,
-                    DataProtectionScope.CurrentUser);
-                return Convert.ToBase64String(encrypted);
+                foreach (PortalAccount account in RecentAccounts(50))
+                {
+                    if (string.IsNullOrWhiteSpace(account.Account) || string.IsNullOrWhiteSpace(account.PasswordEnc))
+                    {
+                        continue;
+                    }
+                    if (PortalLoginStore.GetPassword(account.Account) != null)
+                    {
+                        continue;
+                    }
+                    string plain;
+                    try
+                    {
+                        byte[] data = ProtectedData.Unprotect(Convert.FromBase64String(account.PasswordEnc), null,
+                            DataProtectionScope.CurrentUser);
+                        plain = Encoding.UTF8.GetString(data);
+                    }
+                    catch (Exception)
+                    {
+                        continue;   // 不是当前 Windows 用户/这台电脑加密的，跳过
+                    }
+                    if (!string.IsNullOrEmpty(plain))
+                    {
+                        PortalLoginStore.Save(account.Account, account.DisplayName, plain, account.LastLoginAt);
+                    }
+                }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                return null;
+                _logger.Warn($"迁移旧版平台账号保存密码失败（忽略）：{ex.Message}");
             }
         }
 

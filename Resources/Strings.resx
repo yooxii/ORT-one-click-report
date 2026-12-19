@@ -3919,7 +3919,7 @@
     <value>已保存的账号</value>
   </data>
   <data name="WindowLogin_SavedAccountsTip" xml:space="preserve">
-    <value>选一个以前登录成功的账号：密码按本机（DPAPI）保存，选中后可直接登录</value>
+    <value>选一个在这台电脑、当前 Windows 用户保存过的账号：密码只存本机（DPAPI），选中后自动填入；换电脑或换 Windows 用户不会显示别人的账号</value>
   </data>
   <data name="WindowLogin_PortalHint" xml:space="preserve">
     <value>用公司平台账号登录：平台验证通过即代表本人，登录成功后会取回你的姓名作为本程序用户名，身份组按部门账号登记走。</value>

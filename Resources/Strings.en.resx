@@ -3919,7 +3919,7 @@ This cannot be restored directly but is logged; prefer Undo import if you only p
     <value>Saved accounts</value>
   </data>
   <data name="WindowLogin_SavedAccountsTip" xml:space="preserve">
-    <value>Pick an account that logged in before: its password is kept on this PC (DPAPI)</value>
+    <value>Pick an account saved on this PC for the current Windows user: the password is stored locally (DPAPI) and filled in when selected. Other PCs or Windows users will not see it.</value>
   </data>
   <data name="WindowLogin_PortalHint" xml:space="preserve">
     <value>Sign in with your company account: the portal verifies it, the returned name becomes your user name here, and your role group comes from the department account list.</value>
