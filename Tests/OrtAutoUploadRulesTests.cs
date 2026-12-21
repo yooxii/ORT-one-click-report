@@ -226,5 +226,21 @@ namespace ORT一键报告.Tests
             Assert.That(item.Message, Does.Contain("未找到报告文件夹"));
             Assert.That(item.Result.Ok, Is.False);
         }
+
+        [Test]
+        public void SIM621更新人员_优先用SAP和BAP个人工号而不是门户显示名()
+        {
+            // 门户登录后本程序账号名会是 "Lucas Li(B 李志斌)"（18 个字节），不能写进 VARCHAR2(8) 的 UPD_USER
+            Assert.That(OrtRegistrationService.ResolveUpdUser("22400616", "Lucas Li(B 李志斌)", "APITECH"),
+                Is.EqualTo("22400616"));
+        }
+
+        [Test]
+        public void SIM621更新人员_没有个人工号时退到本地登录账号再退到共用账号()
+        {
+            Assert.That(OrtRegistrationService.ResolveUpdUser("", "22400616", "APITECH"), Is.EqualTo("22400616"));
+            Assert.That(OrtRegistrationService.ResolveUpdUser("", "Lucas Li(B 李志斌)", "APITECH"), Is.EqualTo("APITECH"));
+            Assert.That(OrtRegistrationService.ResolveUpdUser("", "李志斌", "共用账号太长"), Is.EqualTo(""));
+        }
     }
 }

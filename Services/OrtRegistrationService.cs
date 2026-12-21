@@ -91,10 +91,28 @@ namespace ORT一键报告.Services
                     : ResolveTester(plan?.Owner, settings),
                 DivisionCode = string.IsNullOrWhiteSpace(settings.OrtDivisionCode) ? "H" : settings.OrtDivisionCode,
                 PartVer = requisition?.Rev ?? "",
-                UpdUser = _permission.CurrentUser ?? ""
+                UpdUser = ResolveUpdUser(_sap.IdentityUser, _permission.CurrentUser, _sap.CurrentUser)
             };
             request.DateCode = start.HasValue ? OrtRecordRules.WeekCodeOf(start.Value) : "";
             return request;
+        }
+
+        /// <summary>
+        /// SIM621.UPD_USER 是 VARCHAR2(8)，原程式写的是个人工号（例如 22400616）。
+        /// 程序登录名经门户登录后可能是显示名（例如 "Lucas Li(B 李志斌)"），直接写会超长（ORA-12899）。
+        /// 所以优先用 SAP和BAP 登录验证通过的个人工号，其次才是本地登录账号 / 共用账号里不超过 8 个 ASCII 字符的值。
+        /// </summary>
+        internal static string ResolveUpdUser(string sapIdentity, string operatorName, string dbUser)
+        {
+            foreach (string candidate in new[] { sapIdentity, operatorName, dbUser })
+            {
+                string value = (candidate ?? "").Trim();
+                if (value.Length > 0 && value.Length <= 8 && value.All(c => c <= 127))
+                {
+                    return value;
+                }
+            }
+            return "";
         }
 
         /// <summary>

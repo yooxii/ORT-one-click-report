@@ -417,11 +417,10 @@ namespace SapBridge
             string custName = Get(row, "custName");
             string prodType = Get(row, "prodType");
 
-            // 主程序没给更新人员时用当前登录账号（SAP和BAP 一贯口径，避免 UPD_USER 空着）
-            if (updUser.Length == 0)
-            {
-                updUser = _owner.CurrentUser ?? "";
-            }
+            // 主程序没给更新人员时用当前登录账号（SAP和BAP 一贯口径，避免 UPD_USER 空着）。
+            // SIM621.UPD_USER 是 VARCHAR2(8)：若送来的是登录显示名（可能十几个字节），
+            // 不能直接截断成半个名字，先退到当前数据库登录账号（例如 APITECH），再退到 ASCII 前缀。
+            updUser = FitUpdUser(updUser, _owner.CurrentUser);
 
             int seqNo = 0;
             bool hasSeq = seqText.Length > 0;
@@ -460,7 +459,7 @@ namespace SapBridge
                 cmd.Parameters.Add("pallet_no", OracleType.VarChar).Value = Nullable(palletNo, 30);
                 cmd.Parameters.Add("division_code", OracleType.VarChar).Value = Nullable(divisionCode, 10);
                 cmd.Parameters.Add("part_ver", OracleType.VarChar).Value = Nullable(partVer, 10);
-                cmd.Parameters.Add("upd_user", OracleType.VarChar).Value = Nullable(updUser, 20);
+                cmd.Parameters.Add("upd_user", OracleType.VarChar).Value = Nullable(updUser, 8);
                 cmd.Parameters.Add("product", OracleType.VarChar).Value = Nullable(product, 20);
                 cmd.Parameters.Add("test_type", OracleType.VarChar).Value = Nullable(testType, 20);
                 cmd.Parameters.Add("test_project", OracleType.VarChar).Value = Nullable(testProject, 30);
@@ -501,6 +500,7 @@ namespace SapBridge
                 throw new BridgeException("badarg", "缺少 ROWID，无法定位这笔记录");
             }
             string table = _owner.ResolveTable("SIM621");
+            updUser = FitUpdUser(updUser, _owner.CurrentUser);
             const string sqlTemplate = @"UPDATE {0}
                    SET INTERNAL_SR=:internal_sr,
                        BAR_CODE=:bar_code,
@@ -519,7 +519,7 @@ namespace SapBridge
                 _owner.SetLastSql(cmd.CommandText);
                 cmd.Parameters.Add("internal_sr", OracleType.VarChar).Value = Nullable(internalSr, 30);
                 cmd.Parameters.Add("bar_code", OracleType.VarChar).Value = Nullable(barCode, 40);
-                cmd.Parameters.Add("upd_user", OracleType.VarChar).Value = Nullable(updUser, 20);
+                cmd.Parameters.Add("upd_user", OracleType.VarChar).Value = Nullable(updUser, 8);
                 cmd.Parameters.Add("dispose", OracleType.VarChar).Value = Nullable(dispose, 20);
                 cmd.Parameters.Add("qty", OracleType.VarChar).Value = Nullable(qty, 20);
                 cmd.Parameters.Add("start_date", OracleType.VarChar).Value = Nullable(startDate, 8);
@@ -820,6 +820,56 @@ namespace SapBridge
                 return DBNull.Value;
             }
             return value.Length > maxLength ? value.Substring(0, maxLength) : value;
+        }
+
+        /// <summary>
+        /// SIM621.UPD_USER 只能放 8 个字节（例如个人工号 22400616）。
+        /// 优先保留主程序送来的、符合 8 个 ASCII 字符以内的值；不合规（例如门户登录显示名）时先退回数据库登录账号
+        /// （共用账号 APITECH），仍不合规才取原值的 ASCII 前缀，避免 ORA-12899 或把中文截成乱码。
+        /// </summary>
+        private static string FitUpdUser(string value, string fallback)
+        {
+            string text = (value ?? "").Trim();
+            if (FitsUpdUser(text))
+            {
+                return text;
+            }
+            string dbUser = (fallback ?? "").Trim();
+            if (FitsUpdUser(dbUser))
+            {
+                return dbUser;
+            }
+            char[] buffer = new char[8];
+            int count = 0;
+            foreach (char c in text)
+            {
+                if (c > 127 || count >= buffer.Length)
+                {
+                    break;
+                }
+                buffer[count++] = c;
+            }
+            if (count > 0)
+            {
+                return new string(buffer, 0, count);
+            }
+            return "";
+        }
+
+        private static bool FitsUpdUser(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.Length > 8)
+            {
+                return false;
+            }
+            foreach (char c in value)
+            {
+                if (c > 127)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         /// <summary>模糊查询一律 %值%</summary>
