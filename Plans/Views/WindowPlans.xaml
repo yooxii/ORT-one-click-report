@@ -292,6 +292,7 @@
                             <!--转到计划表：按 回线RT工令/WorkOrder/机种+日期 匹配后切 Tab 定位-->
                             <MenuItem Header="{lex:Loc Plans_Menu_GoToPlan}" Click="Menu_GoToPlan_Click"
                                       ToolTip="{lex:Loc Plans_ToolTip_GoToPlan}"/>
+                            <MenuItem Header="检查完成情况" Click="Menu_CheckRequisitionCompletion_Click"/>
                             <MenuItem Header="自动上传报告" Click="Menu_AutoUploadRequisition_Click"/>
                             <Separator/>
                             <MenuItem Header="{lex:Loc Common_CopyRow}" Click="Menu_CopyReqRow_Click"/>
@@ -458,6 +459,7 @@
                             <!--转到领退表：按 回线RT工令/WorkOrder/机种+日期 匹配后切 Tab 定位-->
                             <MenuItem Header="{lex:Loc Plans_Menu_GoToReq}" Click="Menu_GoToReq_Click"
                                       ToolTip="{lex:Loc Plans_ToolTip_GoToReq}"/>
+                            <MenuItem Header="检查完成情况" Click="Menu_CheckPlanCompletion_Click"/>
                             <MenuItem Header="自动上传报告" Click="Menu_AutoUploadPlan_Click"/>
                             <Separator/>
                             <MenuItem Header="{lex:Loc Common_CopyRow}" Click="Menu_CopyPlanRow_Click"/>

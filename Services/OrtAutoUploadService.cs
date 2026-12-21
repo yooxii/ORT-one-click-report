@@ -559,13 +559,7 @@ namespace ORT一键报告.Services
                     outcome.Message = "未找到报告文件夹，请先更新报告索引";
                     return outcome;
                 }
-                // report_links.ReportDir 保存的是报告根目录下的 Report 子目录，检查/打包需要它的上一级
-                // （主表 * ORT Test Report*.xlsx 在上一级）。如果历史数据直接存了根目录则保持原样。
-                string reportFolder = link.ReportDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                if (string.Equals(Path.GetFileName(reportFolder), "Report", StringComparison.OrdinalIgnoreCase))
-                {
-                    reportFolder = Path.GetDirectoryName(reportFolder) ?? reportFolder;
-                }
+                string reportFolder = OrtReportCheckService.ResolveReportFolder(link);
                 if (!Directory.Exists(reportFolder))
                 {
                     outcome.Message = "未找到报告文件夹，请先更新报告索引";

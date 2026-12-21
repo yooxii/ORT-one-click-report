@@ -54,6 +54,7 @@ namespace ORT一键报告.Plans.Views
         private readonly OrtAutoUploadService _autoUpload;
         private readonly SapService _sap;
         private readonly HashSet<long> _silentAutoRunning = new();
+        private readonly HashSet<string> _checkCompletionRunning = new();
 
         /// <summary>
         /// 界面完全就绪（首次 Loaded 之后）才执行的一次性动作：托盘菜单让本窗口「新增领用 / 批量回线…」时用。
@@ -2372,6 +2373,92 @@ namespace ORT一键报告.Plans.Views
         /* ###############################  右键菜单：报告对应  ################################ */
 
         private Plan CurrentPlan => (dg_plans.CurrentCell.Item as Plan) ?? dg_plans.SelectedItem as Plan;
+
+        private async void Menu_CheckPlanCompletion_Click(object sender, RoutedEventArgs e)
+        {
+            if (_vm.HasPendingChanges)
+            {
+                ToastService.Show("请先提交保存，再检查报告完成情况", ToastType.Warning);
+                return;
+            }
+            Plan plan = CurrentPlan;
+            if (plan == null)
+            {
+                ToastService.Show("请先右键选中一条计划记录", ToastType.Warning);
+                return;
+            }
+            await RunCompletionCheckAsync(new[] { plan }, $"计划 {plan.JobNo} / {plan.ModelName}");
+        }
+
+        private async void Menu_CheckRequisitionCompletion_Click(object sender, RoutedEventArgs e)
+        {
+            if (_vm.HasPendingChanges)
+            {
+                ToastService.Show("请先提交保存，再检查报告完成情况", ToastType.Warning);
+                return;
+            }
+            Requisition current = CurrentRequisition;
+            if (current == null)
+            {
+                ToastService.Show("请先右键选中一条领退记录", ToastType.Warning);
+                return;
+            }
+            List<Plan> plans = _autoUpload.LoadPlans();
+            List<Requisition> reqs = _autoUpload.LoadRequisitions();
+            Requisition req = reqs.FirstOrDefault(r => r.Id == current.Id);
+            if (req == null)
+            {
+                ToastService.Show("领退记录已不存在", ToastType.Warning);
+                return;
+            }
+            List<Plan> matches = OrtPlanPairRules.PlansForRequisition(req, plans);
+            if (matches.Count == 0)
+            {
+                ToastService.Show("这条领退没有对应计划，无法检查报告完成情况", ToastType.Warning);
+                return;
+            }
+            await RunCompletionCheckAsync(matches,
+                $"领退 {req.RequisitionNo} / {req.ModelName}" + (matches.Count > 1 ? $"（{matches.Count} 条计划）" : ""));
+        }
+
+        private async Task RunCompletionCheckAsync(IReadOnlyList<Plan> plans, string sourceLabel)
+        {
+            if (plans == null || plans.Count == 0)
+            {
+                return;
+            }
+            string key = string.Join(",", plans.Select(p => p.Id));
+            if (!_checkCompletionRunning.Add(key))
+            {
+                ToastService.Show("这条记录正在检查报告完成情况，请稍候", ToastType.Info);
+                return;
+            }
+            try
+            {
+                var snapshots = plans.Select(p => new
+                {
+                    Plan = new Plan { Id = p.Id, JobNo = p.JobNo, ModelName = p.ModelName, TestItem = p.TestItem },
+                    Link = _vm.FindReportLink(p.JobNo)
+                }).ToList();
+                ToastService.Show("正在检查报告完成情况…", ToastType.Info);
+                List<OrtReportCompletionItem> items = await Task.Run(() =>
+                    snapshots.Select(x => OrtReportCheckService.CheckCompletion(x.Plan, x.Link)).ToList());
+                WindowOrtReportCompletion window = new(items, sourceLabel)
+                {
+                    Owner = this
+                };
+                window.ShowDialog();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "检查报告完成情况失败");
+                ToastService.Show("检查报告完成情况失败：" + ex.Message, ToastType.Warning);
+            }
+            finally
+            {
+                _ = _checkCompletionRunning.Remove(key);
+            }
+        }
 
         private async void Menu_AutoUploadPlan_Click(object sender, RoutedEventArgs e)
         {

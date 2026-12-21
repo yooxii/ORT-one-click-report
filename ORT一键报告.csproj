@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.20.0</ApplicationVersion>
+    <ApplicationVersion>0.6.20.1</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -256,6 +256,7 @@
     <Compile Include="Services\PermissionService.cs" />
     <Compile Include="Services\PlanExcelService.cs" />
     <Compile Include="Models\OrtReportUpload.cs" />
+    <Compile Include="Models\OrtReportCompletion.cs" />
     <Compile Include="Services\OrtReportExcelService.cs" />
     <Compile Include="Services\OrtReportPackageService.cs" />
     <Compile Include="Plans\ViewModels\PlansViewModel.cs" />
@@ -311,6 +312,9 @@
     </Compile>
     <Compile Include="Plans\Views\WindowOrtUploadSettings.xaml.cs">
       <DependentUpon>WindowOrtUploadSettings.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\WindowOrtReportCompletion.xaml.cs">
+      <DependentUpon>WindowOrtReportCompletion.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowRequisitionStockIn.xaml.cs">
       <DependentUpon>WindowRequisitionStockIn.xaml</DependentUpon>
@@ -719,6 +723,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Plans\Views\WindowOrtUploadSettings.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Plans\Views\WindowOrtReportCompletion.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

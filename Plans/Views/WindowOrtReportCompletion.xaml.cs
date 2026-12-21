@@ -1,0 +1,108 @@
+using ORT一键报告.Models;
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+
+namespace ORT一键报告.Plans.Views
+{
+    /// <summary>
+    /// 计划表/领退表右键「检查完成情况」的结果窗口：只显示该记录的报告文件夹和
+    /// 报告检查明细，不打包、不写数据库、不改报告状态。
+    /// </summary>
+    public partial class WindowOrtReportCompletion : Window
+    {
+        private readonly List<OrtReportCompletionItem> _items;
+
+        public WindowOrtReportCompletion(IEnumerable<OrtReportCompletionItem> items, string sourceLabel)
+        {
+            InitializeComponent();
+            _items = items == null ? new List<OrtReportCompletionItem>() : items.ToList();
+            txt_source.Text = sourceLabel ?? string.Empty;
+            grid_results.ItemsSource = _items;
+            if (_items.Count > 0)
+            {
+                grid_results.SelectedIndex = 0;
+            }
+            else
+            {
+                ShowSelected();
+            }
+        }
+
+        private void Grid_Results_SelectionChanged(object sender, SelectionChangedEventArgs e) => ShowSelected();
+
+        private void ShowSelected()
+        {
+            OrtReportCompletionItem item = grid_results.SelectedItem as OrtReportCompletionItem;
+            grid_items.ItemsSource = item?.Result?.Items ?? new List<OrtReportTestItem>();
+            txt_details.Text = BuildDetails(item);
+            btn_openFolder.IsEnabled = item != null && item.FolderExists;
+        }
+
+        private static string BuildDetails(OrtReportCompletionItem item)
+        {
+            if (item == null)
+            {
+                return "没有检查结果";
+            }
+            var sb = new StringBuilder();
+            sb.AppendLine("工令：" + item.JobNo + "    机种：" + item.Model
+                          + (string.IsNullOrWhiteSpace(item.TestProject) ? "" : "    测试项目：" + item.TestProject));
+            sb.AppendLine("报告文件夹：" + (string.IsNullOrWhiteSpace(item.ReportFolder)
+                ? "（未找到）"
+                : item.ReportFolder));
+            OrtReportCheckResult result = item.Result;
+            if (result != null)
+            {
+                if (item.FolderExists)
+                {
+                    sb.AppendLine("报告名：" + (result.Name ?? "") + "    S/N：" + (result.Sn ?? ""));
+                    sb.AppendLine("机种：" + (result.Model ?? "") + "    测试日期：" + (result.TestDate ?? "")
+                                  + "    开始：" + item.StartDate + "    结束：" + item.EndDate
+                                  + "    测试结果：" + (string.IsNullOrWhiteSpace(item.TestResult) ? "未知" : item.TestResult));
+                }
+                sb.AppendLine("检查判定：" + item.Verdict);
+                if (result.Issues != null && result.Issues.Count > 0)
+                {
+                    sb.AppendLine("问题：");
+                    foreach (string issue in result.Issues)
+                    {
+                        sb.AppendLine("  - " + issue);
+                    }
+                }
+                if (result.Warnings != null && result.Warnings.Count > 0)
+                {
+                    sb.AppendLine("提示：");
+                    foreach (string warning in result.Warnings)
+                    {
+                        sb.AppendLine("  - " + warning);
+                    }
+                }
+            }
+            return sb.ToString();
+        }
+
+        private void Btn_OpenFolder_Click(object sender, RoutedEventArgs e)
+        {
+            OrtReportCompletionItem item = grid_results.SelectedItem as OrtReportCompletionItem;
+            if (item == null || string.IsNullOrWhiteSpace(item.ReportFolder) || !System.IO.Directory.Exists(item.ReportFolder))
+            {
+                return;
+            }
+            try
+            {
+                Process.Start("explorer.exe", $"\"{item.ReportFolder}\"");
+            }
+            catch (Exception ex)
+            {
+                MessageBoxEx.Show("打开报告文件夹失败：" + ex.Message, "检查完成情况");
+            }
+        }
+
+        private void Btn_Close_Click(object sender, RoutedEventArgs e) => Close();
+    }
+}

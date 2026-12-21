@@ -185,5 +185,28 @@ namespace ORT一键报告.Tests
             Assert.That(settings.OrtReportVersion, Is.EqualTo("A01"));
             Assert.That(OrtUploadService.ReportShareRoot, Is.EqualTo(@"\\bnt56\e-lab$\"));
         }
+
+        [Test]
+        public void 报告完成检查_Report子目录要上提一级()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "ort-completion-root");
+            ReportLink link = new ReportLink { ReportDir = Path.Combine(root, "Report") };
+            Assert.That(OrtReportCheckService.ResolveReportFolder(link), Is.EqualTo(root));
+            ReportLink rootLink = new ReportLink { ReportDir = root };
+            Assert.That(OrtReportCheckService.ResolveReportFolder(rootLink), Is.EqualTo(root));
+        }
+
+        [Test]
+        public void 报告完成检查_缺文件夹返回未找到且不写库()
+        {
+            string missing = Path.Combine(Path.GetTempPath(), "ort-completion-missing-" + Guid.NewGuid().ToString("N"));
+            var item = OrtReportCheckService.CheckCompletion(
+                new Plan { JobNo = "RT-TEST", ModelName = "MODEL-A", TestItem = "Burn In" },
+                new ReportLink { ReportDir = Path.Combine(missing, "Report") });
+            Assert.That(item.FolderExists, Is.False);
+            Assert.That(item.Verdict, Is.EqualTo("未找到文件夹"));
+            Assert.That(item.Message, Does.Contain("未找到报告文件夹"));
+            Assert.That(item.Result.Ok, Is.False);
+        }
     }
 }
