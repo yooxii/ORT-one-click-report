@@ -9,6 +9,9 @@ namespace ORT一键报告.Models
     /// </summary>
     public sealed class OrtReportCompletionItem
     {
+        /// <summary>对应的计划行 Id（自动上传时按它回查计划/领退）</summary>
+        public long PlanId { get; set; }
+
         public string JobNo { get; set; } = string.Empty;
 
         public string Model { get; set; } = string.Empty;

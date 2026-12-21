@@ -2450,6 +2450,12 @@ namespace ORT一键报告.Plans.Views
                     Owner = this
                 };
                 window.ShowDialog();
+                if (window.AutoUploadItem != null)
+                {
+                    // 「检查完成情况」窗口里点了「自动上传」：对选中的那条计划走与右键自动上传相同的流程
+                    OrtReportCompletionItem upload = window.AutoUploadItem;
+                    await RunSilentAutoAsync(upload.PlanId, null, _vm.FindReportLink(upload.JobNo));
+                }
             }
             catch (Exception ex)
             {

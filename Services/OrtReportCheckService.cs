@@ -77,6 +77,7 @@ namespace ORT一键报告.Services
         {
             var item = new OrtReportCompletionItem
             {
+                PlanId = plan?.Id ?? 0,
                 JobNo = plan?.JobNo ?? string.Empty,
                 Model = plan?.ModelName ?? string.Empty,
                 TestProject = plan?.TestItem ?? string.Empty,

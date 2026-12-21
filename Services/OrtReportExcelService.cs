@@ -424,6 +424,50 @@ namespace ORT一键报告.Services
                 item.ReportFile = fileName;
                 string fullPath = Path.Combine(reportDir, fileName);
 
+                // Burn-In 报告现场有两种格式：Excel 和 PDF。只有 PDF 时无法读 Excel 的 F6，
+                // 但 PDF 本身是有效报告文件，按通过处理（不比对 F6 开始日），并保留一条提示。
+                if (string.Equals(Path.GetExtension(fileName), ".pdf", StringComparison.OrdinalIgnoreCase))
+                {
+                    long pdfLength;
+                    try
+                    {
+                        pdfLength = new FileInfo(fullPath).Length;
+                    }
+                    catch (Exception ex)
+                    {
+                        pdfLength = 0;
+                        Logger.Warn($"读取 PDF 报告文件信息失败（{fullPath}）: {ex.Message}");
+                    }
+                    if (pdfLength <= 0)
+                    {
+                        item.Status = "NG";
+                        item.Reason = AppendReason(item.Reason, "PDF 报告文件为空或读不到");
+                        result.Issues.Add($"第二层 {label} 的 PDF 报告文件为空或读不到: {fileName}");
+                        continue;
+                    }
+
+                    string pdfKey = NormKey(item.Name);
+                    List<DateTime> pdfWaterfallDates = null;
+                    waterfall.DatesByItem.TryGetValue(pdfKey, out pdfWaterfallDates);
+                    item.WaterfallDate = pdfWaterfallDates != null && pdfWaterfallDates.Count > 0
+                        ? FmtDate(pdfWaterfallDates[0])
+                        : string.Empty;
+                    if (pdfWaterfallDates == null || pdfWaterfallDates.Count == 0)
+                    {
+                        item.Status = "NG";
+                        item.Reason = AppendReason(item.Reason, "Waterfall 找不到该项目日期");
+                        result.Issues.Add($"第二层 {label} 在 Waterfall 中找不到对应项目");
+                        continue;
+                    }
+
+                    string notice = $"第二层 {label} 的报告为 PDF（{fileName}），按有效报告文件接受，未比对 F6 开始日";
+                    if (!result.Warnings.Contains(notice))
+                    {
+                        result.Warnings.Add(notice);
+                    }
+                    continue;
+                }
+
                 DateTime? start;
                 object rawStart;
                 try
@@ -1365,6 +1409,7 @@ namespace ORT一键报告.Services
                 return null;
             }
 
+            bool allowPdf = IsPdfAllowedReportItem(itemName);
             string[] files = all
                 .Select(Path.GetFileName)
                 .Where(name => !string.IsNullOrEmpty(name))
@@ -1372,9 +1417,12 @@ namespace ORT一键报告.Services
                 .Where(name =>
                 {
                     string extension = Path.GetExtension(name).ToLowerInvariant();
-                    return extension == ".xlsx" || extension == ".xls";
+                    return extension == ".xlsx" || extension == ".xls"
+                           || (allowPdf && extension == ".pdf");
                 })
-                .OrderBy(name => name.Length)
+                // 同一项目如果 Excel 和 PDF 都在，优先选 Excel（才能读 F6 做日期比对）
+                .OrderBy(name => string.Equals(Path.GetExtension(name), ".pdf", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                .ThenBy(name => name.Length)
                 .ToArray();
 
             if (files.Length == 0)
@@ -1441,6 +1489,16 @@ namespace ORT一键报告.Services
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 哪些测试项目允许用 PDF 当报告文件：目前只有 Burn-In（现场常只提供 PDF 版 Burn-In Report）。
+        /// 用项目名的字母数字归一化判断（"Burn In Test" / "Burn-In" / "BurnIn" 都能识别）。
+        /// </summary>
+        internal static bool IsPdfAllowedReportItem(string itemName)
+        {
+            string key = NonKeyChar.Replace((itemName ?? string.Empty).ToLowerInvariant(), string.Empty);
+            return key.Contains("burnin");
         }
 
         /* ##################################  日期 / 数值工具  ################################## */

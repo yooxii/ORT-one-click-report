@@ -81,6 +81,7 @@
     <Compile Include="SnVerificationTests.cs" />
     <Compile Include="StartupManagerTests.cs" />
     <Compile Include="SapBapCatalogTests.cs" />
+    <Compile Include="OrtReportPdfTests.cs" />
     <Compile Include="PortalLoginStoreTests.cs" />
     <Compile Include="PortalBackupLoginTests.cs" />
   </ItemGroup>

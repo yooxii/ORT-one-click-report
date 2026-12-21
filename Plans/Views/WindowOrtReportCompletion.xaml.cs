@@ -17,6 +17,9 @@ namespace ORT一键报告.Plans.Views
     {
         private readonly List<OrtReportCompletionItem> _items;
 
+        /// <summary>点「自动上传」后带出的选中项；窗口关闭后由调用方执行真正的自动补录+上传</summary>
+        public OrtReportCompletionItem AutoUploadItem { get; private set; }
+
         public WindowOrtReportCompletion(IEnumerable<OrtReportCompletionItem> items, string sourceLabel)
         {
             InitializeComponent();
@@ -43,6 +46,7 @@ namespace ORT一键报告.Plans.Views
             btn_openFolder.IsEnabled = item != null && item.FolderExists;
             btn_openPackage.IsEnabled = item != null && !string.IsNullOrWhiteSpace(item.PackagePath)
                                         && System.IO.File.Exists(item.PackagePath);
+            btn_autoUpload.IsEnabled = item != null && item.PlanId > 0 && item.FolderExists;
         }
 
         private static string BuildDetails(OrtReportCompletionItem item)
@@ -124,6 +128,28 @@ namespace ORT一键报告.Plans.Views
             {
                 MessageBoxEx.Show("打开压缩包位置失败：" + ex.Message, "检查完成情况");
             }
+        }
+
+        private void Btn_AutoUpload_Click(object sender, RoutedEventArgs e)
+        {
+            OrtReportCompletionItem item = grid_results.SelectedItem as OrtReportCompletionItem;
+            if (item == null)
+            {
+                MessageBoxEx.Show(this, "请先选中一条计划记录。", "自动上传");
+                return;
+            }
+            if (item.PlanId <= 0)
+            {
+                MessageBoxEx.Show(this, "这条记录没有关联到计划，无法自动上传。", "自动上传");
+                return;
+            }
+            if (!item.FolderExists)
+            {
+                MessageBoxEx.Show(this, "未找到报告文件夹，请先更新报告索引。", "自动上传");
+                return;
+            }
+            AutoUploadItem = item;
+            DialogResult = true;
         }
 
         private void Btn_Close_Click(object sender, RoutedEventArgs e) => Close();

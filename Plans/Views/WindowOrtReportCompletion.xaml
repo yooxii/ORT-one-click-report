@@ -20,7 +20,7 @@
         <TextBlock x:Name="txt_source" Grid.Row="0" FontSize="15" FontWeight="SemiBold"
                    TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-        <TextBlock Grid.Row="1" Text="报告检查并按设置打包（检查通过生成 zip，供随后上传；不写数据库）"
+        <TextBlock Grid.Row="1" Text="报告检查并按设置打包（检查通过生成 zip；点「自动上传」会重新检查打包，补录 eLab 并上传报告）"
                    Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
 
         <DataGrid x:Name="grid_results" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
@@ -72,6 +72,9 @@
                     Click="Btn_OpenFolder_Click"/>
             <Button x:Name="btn_openPackage" Content="打开压缩包位置" Padding="14,3" Margin="0,0,8,0"
                     Click="Btn_OpenPackage_Click"/>
+            <Button x:Name="btn_autoUpload" Content="自动上传" Padding="18,3" Margin="0,0,12,0"
+                    FontWeight="SemiBold" Click="Btn_AutoUpload_Click"
+                    ToolTip="对选中的计划自动检查并打包报告、补录 eLab 记录并上传；测试人员/上传人员取「ORT 上传预设」"/>
             <Button Content="关闭" Padding="18,3" IsCancel="True" Click="Btn_Close_Click"/>
         </StackPanel>
     </Grid>
