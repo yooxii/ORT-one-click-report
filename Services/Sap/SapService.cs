@@ -716,35 +716,79 @@ namespace ORT一键报告.Services.Sap
         }
 
         /// <summary>
-        /// 在指定业务域的库上跑一次查询：旧程式是各连各的库（月排程/准备领用在 BMRP2），
-        /// 跑完再切回默认库，避免影响后面的 SIM621/SIM44 查询。
+        /// 在指定业务域的库上跑一次查询：旧程式是各连各的库（月排程/准备领用/成品庫存主查詢在 BMRP2），
+        /// 跑完（即使查询失败）必须切回进来之前实际所在的库，否则后面的 SIM621/SIM44 查询会留在 BMRP2 上
+        /// 报「访问不到 SIM621 表」。
         /// </summary>
         private T RunOnSource<T>(string domain, Func<T> action)
         {
             SapSettings settings = ReadSettings();
             string target = settings.DataSourceFor(domain);
-            string current = _client.CurrentSource;
+            string original = _client.CurrentSource;
+            bool restoreFailed = false;
             try
             {
-                if (!string.IsNullOrWhiteSpace(target)
-                    && !string.Equals(target, current, System.StringComparison.OrdinalIgnoreCase))
+                return RunOnSourceCore(original, target,
+                    source => _ = _client.SwitchSource(source),
+                    action,
+                    ex =>
+                    {
+                        restoreFailed = true;
+                        _logger.Warn($"切回原数据源 {original} 失败：{ex.Message}");
+                    });
+            }
+            finally
+            {
+                if (restoreFailed)
                 {
-                    _ = _client.SwitchSource(target);
+                    // 切不回去就别继续留着错误的库连接（否则后面 SIM621 会报误导性的权限/表不存在），
+                    // 清掉登录态，后续需要时会自动重新登录回默认库。
+                    try
+                    {
+                        _client.Logout();
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Warn($"恢复数据源失败后清理会话也失败：{ex.Message}");
+                    }
+                    IdentityUser = "";
+                    LastLoginWarning = "";
                 }
+            }
+        }
+
+        /// <summary>
+        /// 切库执行的核心逻辑（独立出来方便单元测试）：
+        /// 只有确实切过去了才切回「进来之前实际所在的库 original」，跟 original 是不是默认库无关；
+        /// 无论 action 成功还是抛异常都要恢复；恢复失败交给 onRestoreFailed 处理（不吞掉 action 的原始异常）。
+        /// </summary>
+        internal static T RunOnSourceCore<T>(string original, string target,
+            Action<string> switchSource, Func<T> action, Action<Exception> onRestoreFailed)
+        {
+            if (switchSource == null) throw new ArgumentNullException(nameof(switchSource));
+            if (action == null) throw new ArgumentNullException(nameof(action));
+            bool switched = false;
+            if (!string.IsNullOrWhiteSpace(target)
+                && !string.Equals(target, original ?? "", StringComparison.OrdinalIgnoreCase))
+            {
+                switchSource(target);
+                switched = true;
+            }
+            try
+            {
                 return action();
             }
             finally
             {
-                if (!string.IsNullOrWhiteSpace(current)
-                    && !string.Equals(current, settings.DataSource, System.StringComparison.OrdinalIgnoreCase))
+                if (switched && !string.IsNullOrWhiteSpace(original))
                 {
                     try
                     {
-                        _ = _client.SwitchSource(current);
+                        switchSource(original);
                     }
-                    catch (SapException ex)
+                    catch (Exception ex)
                     {
-                        _logger.Warn($"切回默认数据源失败：{ex.Message}");
+                        onRestoreFailed?.Invoke(ex);
                     }
                 }
             }
