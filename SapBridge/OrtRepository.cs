@@ -80,24 +80,77 @@ namespace SapBridge
                         cmd.Parameters.Add("barc", OracleType.VarChar).Value = barc;
                         using (OracleDataReader reader = cmd.ExecuteReader())
                         {
-                            // 一个外控条码理论上只对应一行，取第一行就够
-                            if (reader.Read())
+                            // 同一个外控条码在 SIM94 里可能有多行：原生产记录（RW_YN='N'，MO 为 AH…）
+                            // 与回线重工记录（RW_YN='Y'，MO 为 RTAH…，原工令放在 N_MO_NO）共用条码。
+                            // 旧程式 CHKSIM94 用 UNION（会按 PALLET_NO 等列排序去重）取第一行，拿到的正是原生产
+                            // 记录；这里不能无条件取 SELECT 返回的第一行（Oracle 可能先返回重工行），要显式按
+                            // 原来的语义选：优先非重工行（RW_YN<>'Y' 且工令不是 RT 开头），同优先级再按
+                            // PALLET_NO / SEQ_NO 升序（对应 UNION 的排序结果）。
+                            bool hasRw = HasColumn(reader, "RW_YN");
+                            bool hasSeq = HasColumn(reader, "SEQ_NO");
+                            bool found = false;
+                            bool bestRework = false;
+                            string bestPallet = "";
+                            string bestSeq = "";
+                            bool firstRow = true;
+                            bool missingInternalSr = false;
+                            while (reader.Read())
                             {
-                                palletNo = Cell(reader, "PALLET_NO");
-                                moNo = Cell(reader, "MO_NO");
-                                if (part.Length == 0)
+                                string rowPallet = Cell(reader, "PALLET_NO");
+                                string rowMo = Cell(reader, "MO_NO");
+                                string rowPart = Cell(reader, "PART_NO");
+                                string rowRw = hasRw ? Cell(reader, "RW_YN") : "";
+                                bool rework = string.Equals(rowRw, "Y", StringComparison.OrdinalIgnoreCase)
+                                              || rowMo.StartsWith("RT", StringComparison.OrdinalIgnoreCase);
+                                bool better;
+                                if (!found)
                                 {
-                                    // 调用方没给机种时用 SIM94 带出来的（给了就以调用方为准）
-                                    part = Cell(reader, "PART_NO");
+                                    better = true;
                                 }
-                                if (HasColumn(reader, "INTERNAL_SR"))
+                                else if (rework != bestRework)
                                 {
-                                    internalSr = Cell(reader, "INTERNAL_SR");
+                                    better = !rework;
                                 }
                                 else
                                 {
-                                    Warn(warnings, "SIM94 没有 INTERNAL_SR 列，内控未带出");
+                                    int cmp = string.Compare(rowPallet, bestPallet, StringComparison.OrdinalIgnoreCase);
+                                    if (cmp == 0 && hasSeq)
+                                    {
+                                        cmp = string.Compare(Cell(reader, "SEQ_NO"), bestSeq, StringComparison.OrdinalIgnoreCase);
+                                    }
+                                    better = cmp < 0;
                                 }
+                                if (firstRow)
+                                {
+                                    firstRow = false;
+                                    missingInternalSr = !HasColumn(reader, "INTERNAL_SR");
+                                }
+                                if (better)
+                                {
+                                    found = true;
+                                    bestRework = rework;
+                                    bestPallet = rowPallet;
+                                    bestSeq = hasSeq ? Cell(reader, "SEQ_NO") : "";
+                                    palletNo = rowPallet;
+                                    moNo = rowMo;
+                                    if (part.Length == 0)
+                                    {
+                                        // 调用方没给机种时用 SIM94 带出来的（给了就以调用方为准）
+                                        part = rowPart;
+                                    }
+                                    if (missingInternalSr)
+                                    {
+                                        internalSr = "";
+                                    }
+                                    else
+                                    {
+                                        internalSr = Cell(reader, "INTERNAL_SR");
+                                    }
+                                }
+                            }
+                            if (found && missingInternalSr)
+                            {
+                                Warn(warnings, "SIM94 没有 INTERNAL_SR 列，内控未带出");
                             }
                         }
                     }
