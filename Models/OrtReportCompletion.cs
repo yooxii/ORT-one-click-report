@@ -24,7 +24,9 @@ namespace ORT一键报告.Models
 
         public OrtReportCheckResult Result { get; set; } = new OrtReportCheckResult();
 
-        public string Verdict => !FolderExists ? "未找到文件夹" : (Result?.Ok == true ? "通过" : "未通过");
+        public string Verdict => !FolderExists
+            ? "未找到文件夹"
+            : (Result?.ManualPass == true ? "人工通过" : (Result?.Ok == true ? "通过" : "未通过"));
 
         public string ReportName => Result?.Name ?? string.Empty;
 
@@ -55,7 +57,10 @@ namespace ORT一键报告.Models
                     string packed = string.IsNullOrWhiteSpace(Result.Zip)
                         ? "未生成 zip"
                         : "已打包：" + Result.Zip;
-                    string baseText = $"检查通过（{Result.Items.Count} 项）｜{packed}";
+                    string headline = Result.ManualPass ? "人工判定通过" : "检查通过";
+                    string manualText = Result.ManualPass && !string.IsNullOrWhiteSpace(Result.ManualPassNote)
+                        ? $"｜{Result.ManualPassNote}" : "";
+                    string baseText = $"{headline}（{Result.Items.Count} 项）{manualText}｜{packed}";
                     return Result.Warnings.Count > 0
                         ? baseText + $"；{Result.Warnings.Count} 条提示"
                         : baseText;

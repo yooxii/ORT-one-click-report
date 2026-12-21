@@ -189,6 +189,8 @@ namespace ORT一键报告.Services
 
             result.Ok = result.Issues.Count == 0;
             result.TestResult = ReportVerdictRules.TestResultOf(result.Items);
+            // 人工判定 PASS：自动检查未通过但该报告文件夹在记录里有当前内容对应的人工通过记录时放行
+            OrtReportManualPassStore.ApplyTo(result, opts.ManualPassStorePath);
             return result;
         }
 

@@ -106,6 +106,8 @@ namespace ORT一键报告.Plans.Views
                 _vm.Refresh();
                 RefreshHeaderStyles();
                 RunPendingActionOnce();
+                // 打开计划表时如果还没登录 SAP和BAP，用本机保存的个人凭据在后台自动登录一次（不弹框打断）
+                _ = TryAutoLoginOnOpenAsync();
             };
             // 右键菜单同理：在打开前构建子项
             dg_plans.ContextMenuOpening += (s, e) =>
@@ -142,6 +144,38 @@ namespace ORT一键报告.Plans.Views
             // 新增窗口保存后：把这条「待提交」的新记录滚动到可见处并选中（提交前的预览）
             _vm.RequisitionStaged += OnRequisitionStaged;
             _vm.PlanStaged += OnPlanStaged;
+        }
+
+        /// <summary>
+        /// 首次打开计划表（或程序重启后）：若当前未登录 SAP和BAP，用本机保存的个人凭据自动登录一次。
+        /// 成功只记日志；失败/没有凭据也只记日志，等实际用到需要登录的功能时再按原方式提示或弹登录框。
+        /// </summary>
+        private async Task TryAutoLoginOnOpenAsync()
+        {
+            if (_sap.IsLoggedIn)
+            {
+                return;
+            }
+            try
+            {
+                (bool ok, string message) = await Task.Run(() =>
+                {
+                    bool result = _sap.TryAutoLogin(out string error);
+                    return (result, error ?? string.Empty);
+                });
+                if (ok)
+                {
+                    _logger.Info($"打开计划表：已自动登录 SAP和BAP（{_sap.IdentityUser} @ {_sap.CurrentSource}）");
+                }
+                else if (!string.IsNullOrWhiteSpace(message))
+                {
+                    _logger.Warn("打开计划表：SAP和BAP 自动登录未成功：" + message);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "打开计划表：SAP和BAP 自动登录异常");
+            }
         }
 
         /* ###############################  新增暂存后的定位预览  ################################ */
@@ -2532,8 +2566,13 @@ namespace ORT一键报告.Plans.Views
             }
             if (!_autoUpload.IsLoggedIn)
             {
-                ToastService.Show("请先登录 SAP和BAP，再自动上传报告", ToastType.Warning);
-                return;
+                // 首次打开计划表时后台自动登录可能还没完成/被跳过：真正上传前再试一次本机凭据
+                bool autoLoggedIn = await Task.Run(() => _sap.TryAutoLogin(out _));
+                if (!autoLoggedIn)
+                {
+                    ToastService.Show("请先登录 SAP和BAP，再自动上传报告", ToastType.Warning);
+                    return;
+                }
             }
             SapSettings settings = SapService.ReadSettings();
             if (string.IsNullOrWhiteSpace(settings.OrtTestUser) || string.IsNullOrWhiteSpace(settings.OrtUploadUser))
@@ -2870,7 +2909,7 @@ namespace ORT一键报告.Plans.Views
         /// </summary>
         private async void Menu_RefreshReportLinks_Click(object sender, RoutedEventArgs e)
         {
-            if (!_sap.IsLoggedIn && !_sap.TryAutoLogin(out _))
+            if (!_sap.IsLoggedIn && !await Task.Run(() => _sap.TryAutoLogin(out _)))
             {
                 ToastService.Show("请先登录 SAP和BAP，再从 eLab 更新报告状态", ToastType.Warning);
                 return;

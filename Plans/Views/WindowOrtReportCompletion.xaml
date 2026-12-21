@@ -20,7 +20,7 @@
         <TextBlock x:Name="txt_source" Grid.Row="0" FontSize="15" FontWeight="SemiBold"
                    TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-        <TextBlock Grid.Row="1" Text="报告检查并按设置打包（检查通过生成 zip；点「自动上传」会重新检查打包，补录 eLab 并上传报告）"
+        <TextBlock Grid.Row="1" Text="报告检查并按设置打包（自动检查不通过但人工确认 OK 时可点「人工判定 PASS」放行；点「自动上传」会重新检查打包，补录 eLab 并上传报告）"
                    Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
 
         <DataGrid x:Name="grid_results" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
@@ -68,6 +68,9 @@
         </Grid>
 
         <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button x:Name="btn_manualPass" Content="人工判定 PASS" Padding="18,3" Margin="0,0,8,0"
+                    Click="Btn_ManualPass_Click"
+                    ToolTip="自动检查不通过但人工确认报告 OK 时使用：忽略当前检查问题并允许打包/上传；报告文件之后被修改则自动失效"/>
             <Button x:Name="btn_openFolder" Content="打开报告文件夹" Padding="14,3" Margin="0,0,8,0"
                     Click="Btn_OpenFolder_Click"/>
             <Button x:Name="btn_openPackage" Content="打开压缩包位置" Padding="14,3" Margin="0,0,8,0"

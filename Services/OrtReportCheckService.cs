@@ -46,7 +46,10 @@ namespace ORT一键报告.Services
             {
                 log?.Invoke("  ! " + warning);
             }
-            result.TestResult = ReportVerdictRules.TestResultOf(result.Items);
+            if (!result.ManualPass)
+            {
+                result.TestResult = ReportVerdictRules.TestResultOf(result.Items);
+            }
             return result;
         }
 
@@ -130,7 +133,10 @@ namespace ORT一键报告.Services
             {
                 log?.Invoke("  ! " + warning);
             }
-            result.TestResult = ReportVerdictRules.TestResultOf(result.Items);
+            if (!result.ManualPass)
+            {
+                result.TestResult = ReportVerdictRules.TestResultOf(result.Items);
+            }
             if (!result.Ok)
             {
                 return result;

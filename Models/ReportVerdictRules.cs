@@ -33,6 +33,10 @@ namespace ORT一键报告.Models
 
             if (result.Ok)
             {
+                if (result.ManualPass)
+                {
+                    return $"人工判定通过：已放行 {result.WaivedIssues.Count} 条自动检查问题";
+                }
                 return $"两层校验通过：{result.Items.Count} 个测试项目，Report 齐全且 F6 不早于 Waterfall";
             }
 

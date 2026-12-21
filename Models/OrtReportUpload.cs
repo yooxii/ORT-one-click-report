@@ -36,6 +36,9 @@ namespace ORT一键报告.Models
 
         /// <summary>zip 与清单的输出目录；留空 = 报告文件夹同级 / 第一个搜索路径</summary>
         public string OutDir { get; set; }
+
+        /// <summary>人工判定 PASS 记录文件路径；仅测试/隔离用，生产留空走数据文件夹里的默认记录</summary>
+        internal string ManualPassStorePath { get; set; }
     }
 
     /// <summary>
@@ -120,8 +123,17 @@ namespace ORT一键报告.Models
         /// <summary>由 TestStatus 的 FAIL 数量推出来的报告测试结果：PASS / FAIL / 空（解析不到不猜）</summary>
         public string TestResult { get; set; } = string.Empty;
 
+        /// <summary>是否由人工判定 PASS（自动检查原本未通过）</summary>
+        public bool ManualPass { get; set; }
+
+        /// <summary>人工判定的说明（操作人/时间）</summary>
+        public string ManualPassNote { get; set; } = string.Empty;
+
         /// <summary>不通过的原因</summary>
         public List<string> Issues { get; } = new List<string>();
+
+        /// <summary>被人工判定 PASS 放行的自动检查问题（原始自动检查结论）</summary>
+        public List<string> WaivedIssues { get; } = new List<string>();
 
         /// <summary>提示（不算失败，比如检测到 Excel 锁文件）</summary>
         public List<string> Warnings { get; } = new List<string>();

@@ -1,9 +1,12 @@
 using ORT一键报告.Models;
+using ORT一键报告.Services;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -47,6 +50,10 @@ namespace ORT一键报告.Plans.Views
             btn_openPackage.IsEnabled = item != null && !string.IsNullOrWhiteSpace(item.PackagePath)
                                         && System.IO.File.Exists(item.PackagePath);
             btn_autoUpload.IsEnabled = item != null && item.PlanId > 0 && item.FolderExists;
+            OrtReportCheckResult result = item?.Result;
+            btn_manualPass.IsEnabled = item != null && item.FolderExists && result != null
+                                       && (result.ManualPass || (!result.Ok && result.Issues.Count > 0));
+            btn_manualPass.Content = result?.ManualPass == true ? "取消人工判定" : "人工判定 PASS";
         }
 
         private static string BuildDetails(OrtReportCompletionItem item)
@@ -75,6 +82,20 @@ namespace ORT一键报告.Plans.Views
                 sb.AppendLine("打包输出：" + (string.IsNullOrWhiteSpace(item.PackagePath)
                     ? "（未生成）"
                     : item.PackagePath));
+                if (result.ManualPass)
+                {
+                    sb.AppendLine("人工判定：" + (string.IsNullOrWhiteSpace(result.ManualPassNote)
+                        ? "人工判定 PASS"
+                        : result.ManualPassNote));
+                    if (result.WaivedIssues != null && result.WaivedIssues.Count > 0)
+                    {
+                        sb.AppendLine("已人工放行的自动检查问题：");
+                        foreach (string waived in result.WaivedIssues)
+                        {
+                            sb.AppendLine("  - " + waived);
+                        }
+                    }
+                }
                 if (result.Issues != null && result.Issues.Count > 0)
                 {
                     sb.AppendLine("问题：");
@@ -150,6 +171,120 @@ namespace ORT一键报告.Plans.Views
             }
             AutoUploadItem = item;
             DialogResult = true;
+        }
+
+        /// <summary>操作人名称：优先当前程序登录人的显示名 + 账号，取不到留空。</summary>
+        private static string CurrentOperator()
+        {
+            try
+            {
+                AuthService auth = App.ServiceProvider?.GetService(typeof(AuthService)) as AuthService;
+                User user = auth?.CurrentUser;
+                if (user == null)
+                {
+                    return string.Empty;
+                }
+                string name = (user.DisplayName ?? string.Empty).Trim();
+                string account = (user.Username ?? string.Empty).Trim();
+                if (name.Length > 0 && account.Length > 0)
+                {
+                    return name + "（" + account + "）";
+                }
+                return name.Length > 0 ? name : account;
+            }
+            catch
+            {
+                return string.Empty;
+            }
+        }
+
+        /// <summary>
+        /// 人工判定 PASS / 取消人工判定：登记（或删除）人工判定后，对同一条计划重新检查并打包。
+        /// 登记后右键/窗口的自动上传都会通过报告检查；报告文件改过则原人工判定自动失效。
+        /// </summary>
+        private async void Btn_ManualPass_Click(object sender, RoutedEventArgs e)
+        {
+            OrtReportCompletionItem item = grid_results.SelectedItem as OrtReportCompletionItem;
+            if (item == null || item.Result == null || item.PlanId <= 0)
+            {
+                return;
+            }
+            OrtReportCheckResult result = item.Result;
+            string folder = string.IsNullOrWhiteSpace(result.Folder) ? item.ReportFolder : result.Folder;
+            int index = grid_results.SelectedIndex;
+            if (result.ManualPass)
+            {
+                if (MessageBoxEx.Show(this, "确定取消这份报告的人工判定 PASS 吗？\n取消后会恢复自动检查结果。",
+                        "人工判定 PASS", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+                try
+                {
+                    OrtReportManualPassStore.Remove(folder);
+                }
+                catch (Exception ex)
+                {
+                    MessageBoxEx.Show(this, "取消人工判定失败：" + ex.Message, "人工判定 PASS");
+                    return;
+                }
+            }
+            else
+            {
+                string issues = result.Issues == null || result.Issues.Count == 0
+                    ? "（无）"
+                    : string.Join("\n", result.Issues.Select(i => "· " + i));
+                string confirm = "自动检查有以下问题：\n" + issues
+                    + "\n\n确认人工判断这份报告为 PASS 吗？\n判定通过后会允许打包并自动上传；若报告文件之后被修改，本次人工判定会自动失效。";
+                if (MessageBoxEx.Show(this, confirm, "人工判定 PASS", MessageBoxButton.YesNo, MessageBoxImage.Warning)
+                    != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+                try
+                {
+                    OrtReportManualPassStore.MarkPassed(folder, result.Issues, CurrentOperator(), "人工判定 PASS");
+                }
+                catch (Exception ex)
+                {
+                    MessageBoxEx.Show(this, "登记人工判定失败：" + ex.Message, "人工判定 PASS");
+                    return;
+                }
+            }
+
+            btn_manualPass.IsEnabled = false;
+            btn_autoUpload.IsEnabled = false;
+            btn_openFolder.IsEnabled = false;
+            btn_openPackage.IsEnabled = false;
+            try
+            {
+                SapSettings settings = SapService.ReadSettings();
+                Plan plan = new Plan
+                {
+                    Id = item.PlanId,
+                    JobNo = item.JobNo,
+                    ModelName = item.Model,
+                    TestItem = item.TestProject,
+                };
+                ReportLink link = new ReportLink { ReportDir = folder };
+                OrtReportCompletionItem refreshed = await Task.Run(() =>
+                    OrtReportCheckService.CheckCompletion(plan, link, settings));
+                if (index >= 0 && index < _items.Count && grid_results.SelectedIndex == index)
+                {
+                    _items[index] = refreshed;
+                    grid_results.ItemsSource = null;
+                    grid_results.ItemsSource = _items;
+                    grid_results.SelectedIndex = index;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBoxEx.Show(this, "重新检查报告失败：" + ex.Message, "人工判定 PASS");
+            }
+            finally
+            {
+                ShowSelected();
+            }
         }
 
         private void Btn_Close_Click(object sender, RoutedEventArgs e) => Close();
