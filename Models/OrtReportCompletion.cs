@@ -4,8 +4,8 @@ using System.Linq;
 namespace ORT一键报告.Models
 {
     /// <summary>
-    /// 右键「检查完成情况」的一条结果：计划行对应的报告文件夹和检查结论。
-    /// 只做只读检查，不打包、不写库、不改报告状态。
+    /// 右键「检查完成情况」的一条结果：计划行对应的报告文件夹、检查结论和打包结果。
+    /// 检查通过时 zip 会落到打包输出目录，供随后的上传使用；本身不写数据库、不改报告状态。
     /// </summary>
     public sealed class OrtReportCompletionItem
     {
@@ -33,6 +33,8 @@ namespace ORT一键报告.Models
             ? string.Empty
             : Result.TestResult.Trim().ToUpperInvariant();
 
+        public string PackagePath => Result?.Zip ?? string.Empty;
+
         public string Message
         {
             get
@@ -47,9 +49,13 @@ namespace ORT一键报告.Models
                 }
                 if (Result.Ok)
                 {
+                    string packed = string.IsNullOrWhiteSpace(Result.Zip)
+                        ? "未生成 zip"
+                        : "已打包：" + Result.Zip;
+                    string baseText = $"检查通过（{Result.Items.Count} 项）｜{packed}";
                     return Result.Warnings.Count > 0
-                        ? $"检查通过（{Result.Items.Count} 项，{Result.Warnings.Count} 条提示）"
-                        : $"检查通过（{Result.Items.Count} 项）";
+                        ? baseText + $"；{Result.Warnings.Count} 条提示"
+                        : baseText;
                 }
                 List<string> issues = Result.Issues ?? new List<string>();
                 if (issues.Count == 0)

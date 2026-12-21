@@ -1,8 +1,10 @@
 using NLog;
 using ORT一键报告.Models;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace ORT一键报告.Services
 {
@@ -13,6 +15,17 @@ namespace ORT一键报告.Services
     public static class OrtReportCheckService
     {
         private static readonly Logger Log = LogManager.GetCurrentClassLogger();
+
+        /// <summary>没有单独配置时，检查通过的报告统一打包到这里，供随后的右键/批量上传使用。</summary>
+        public const string DefaultPackageOutDir =
+            @"\\bnt56\品保部\ORT實驗資料\2. Reliability Test Report\1. 初始報告 (待審核)";
+
+        /// <summary>取实际使用的打包输出目录：设置有值用设置，空/空白回退到默认待审核目录。</summary>
+        public static string ResolvePackageOutDir(SapSettings settings)
+        {
+            string configured = (settings?.OrtPackageOutDir ?? string.Empty).Trim();
+            return configured.Length > 0 ? configured : DefaultPackageOutDir;
+        }
 
         /// <summary>
         /// 只检查、不打包：给右键「检查完成情况」用。规则和报告检查窗口一致（两层检查都开），
@@ -55,8 +68,12 @@ namespace ORT一键报告.Services
             return folder;
         }
 
-        /// <summary>右键单条检查：找到该计划的报告文件夹并跑一次只读检查。</summary>
-        public static OrtReportCompletionItem CheckCompletion(Plan plan, ReportLink link)
+        /// <summary>
+        /// 右键单条「检查完成情况」：找到该计划的报告文件夹，跑完整检查和两层校验，
+        /// 通过后按设置（或默认待审核目录）打包 zip，为随后的上传报告做好准备；不写数据库。
+        /// </summary>
+        public static OrtReportCompletionItem CheckCompletion(Plan plan, ReportLink link,
+            SapSettings settings = null, Action<string> log = null)
         {
             var item = new OrtReportCompletionItem
             {
@@ -76,7 +93,12 @@ namespace ORT一键报告.Services
             item.FolderExists = true;
             try
             {
-                item.Result = CheckOnly(item.ReportFolder, new OrtReportCheckOptions());
+                settings ??= SapService.ReadSettings();
+                var options = new OrtReportCheckOptions
+                {
+                    OutDir = ResolvePackageOutDir(settings)
+                };
+                item.Result = CheckAndPack(item.ReportFolder, options, log);
             }
             catch (Exception ex)
             {
@@ -107,6 +129,7 @@ namespace ORT一键报告.Services
             {
                 log?.Invoke("  ! " + warning);
             }
+            result.TestResult = ReportVerdictRules.TestResultOf(result.Items);
             if (!result.Ok)
             {
                 return result;
@@ -115,12 +138,20 @@ namespace ORT一键报告.Services
             try
             {
                 string target = OrtReportPackageService.ZipTarget(folder, options.OutDir, options.ZipKeepRoot);
-                List<string> skipped = OrtReportPackageService.ZipFolder(folder, target,
-                    flat: !options.ZipKeepRoot, overwrite: true);
-                result.Zip = target;
-                if (skipped.Count > 0)
+                if (IsZipUpToDate(folder, target))
                 {
-                    log?.Invoke($"  跳过 {skipped.Count} 个压缩包内文件");
+                    result.Zip = target;
+                    log?.Invoke("  复用已有且最新的压缩包：" + target);
+                }
+                else
+                {
+                    List<string> skipped = OrtReportPackageService.ZipFolder(folder, target,
+                        flat: !options.ZipKeepRoot, overwrite: true);
+                    result.Zip = target;
+                    if (skipped.Count > 0)
+                    {
+                        log?.Invoke($"  跳过 {skipped.Count} 个压缩包内文件");
+                    }
                 }
             }
             catch (Exception ex)
@@ -129,8 +160,28 @@ namespace ORT一键报告.Services
                 result.Issues.Add("打包失败：" + ex.Message);
                 Log.Warn(ex, "单份报告打包失败：{0}", folder);
             }
-            result.TestResult = ReportVerdictRules.TestResultOf(result.Items);
             return result;
+        }
+
+        private static bool IsZipUpToDate(string folder, string zipPath)
+        {
+            try
+            {
+                if (!File.Exists(zipPath))
+                {
+                    return false;
+                }
+                DateTime zipTime = File.GetLastWriteTimeUtc(zipPath);
+                DateTime newest = Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+                    .Select(File.GetLastWriteTimeUtc)
+                    .DefaultIfEmpty(DateTime.MinValue)
+                    .Max();
+                return zipTime >= newest;
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }

@@ -183,7 +183,25 @@ namespace ORT一键报告.Tests
             SapSettings settings = new SapSettings();
             Assert.That(settings.OrtTestUser, Is.Empty);
             Assert.That(settings.OrtReportVersion, Is.EqualTo("A01"));
+            Assert.That(settings.OrtPackageOutDir, Is.EqualTo(OrtReportCheckService.DefaultPackageOutDir));
             Assert.That(OrtUploadService.ReportShareRoot, Is.EqualTo(@"\\bnt56\e-lab$\"));
+        }
+
+        [Test]
+        public void 报告打包输出目录_未设置时用待审核初始报告目录()
+        {
+            Assert.That(OrtReportCheckService.ResolvePackageOutDir(new SapSettings { OrtPackageOutDir = "" }),
+                Is.EqualTo(@"\\bnt56\品保部\ORT實驗資料\2. Reliability Test Report\1. 初始報告 (待審核)"));
+            Assert.That(OrtReportCheckService.ResolvePackageOutDir(new SapSettings { OrtPackageOutDir = "   " }),
+                Is.EqualTo(OrtReportCheckService.DefaultPackageOutDir));
+        }
+
+        [Test]
+        public void 报告打包输出目录_有设置时优先用设置()
+        {
+            string custom = Path.Combine(Path.GetTempPath(), "ort-package-out");
+            Assert.That(OrtReportCheckService.ResolvePackageOutDir(new SapSettings { OrtPackageOutDir = "  " + custom + "  " }),
+                Is.EqualTo(custom));
         }
 
         [Test]

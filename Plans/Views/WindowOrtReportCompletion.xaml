@@ -20,7 +20,7 @@
         <TextBlock x:Name="txt_source" Grid.Row="0" FontSize="15" FontWeight="SemiBold"
                    TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-        <TextBlock Grid.Row="1" Text="报告检查结果（只读检查，不打包、不写库）"
+        <TextBlock Grid.Row="1" Text="报告检查并按设置打包（检查通过生成 zip，供随后上传；不写数据库）"
                    Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
 
         <DataGrid x:Name="grid_results" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
@@ -70,6 +70,8 @@
         <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
             <Button x:Name="btn_openFolder" Content="打开报告文件夹" Padding="14,3" Margin="0,0,8,0"
                     Click="Btn_OpenFolder_Click"/>
+            <Button x:Name="btn_openPackage" Content="打开压缩包位置" Padding="14,3" Margin="0,0,8,0"
+                    Click="Btn_OpenPackage_Click"/>
             <Button Content="关闭" Padding="18,3" IsCancel="True" Click="Btn_Close_Click"/>
         </StackPanel>
     </Grid>

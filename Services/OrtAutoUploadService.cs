@@ -602,9 +602,17 @@ namespace ORT一键报告.Services
                 OrtReportRecord existing = strong.Count == 1 ? strong[0] : null;
 
                 // 检查/打包报告，并做写库前的预检（机种、开始日期、共享、目标冲突）。
-                string cacheDir = CacheDir(_db);
-                Directory.CreateDirectory(cacheDir);
-                OrtReportCheckOptions options = new() { OutDir = cacheDir };
+                string packageOutDir = OrtReportCheckService.ResolvePackageOutDir(settings);
+                try
+                {
+                    Directory.CreateDirectory(packageOutDir);
+                }
+                catch (Exception ex)
+                {
+                    outcome.Message = $"报告打包目录不可用：{packageOutDir}（{ex.Message}）";
+                    return outcome;
+                }
+                OrtReportCheckOptions options = new() { OutDir = packageOutDir };
                 OrtReportCheckResult check = OrtReportCheckService.CheckAndPack(reportFolder, options, log);
                 if (!check.Ok)
                 {

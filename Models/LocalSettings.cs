@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ORT一键报告.Services;
 
 namespace ORT一键报告.Models
 {
@@ -124,6 +125,12 @@ namespace ORT一键报告.Models
 
         /// <summary>自动上传报告时写入 SIM621.FILE_VER 的默认版本（老程式默认 A01）</summary>
         public string OrtReportVersion { get; set; } = "A01";
+
+        /// <summary>
+        /// 报告检查通过后的 zip 打包输出目录（检查完成情况、右键自动上传和报告检查窗口共用）；
+        /// 留空时使用 OrtReportCheckService.DefaultPackageOutDir（当前现场的「初始報告(待審核)」目录）。
+        /// </summary>
+        public string OrtPackageOutDir { get; set; } = OrtReportCheckService.DefaultPackageOutDir;
 
         /// <summary>登记测试记录时默认的事业部代码（原程式下拉是 H/P/E）</summary>
         public string OrtDivisionCode { get; set; } = "H";

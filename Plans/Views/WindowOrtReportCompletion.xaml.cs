@@ -10,8 +10,8 @@ using System.Windows.Controls;
 namespace ORT一键报告.Plans.Views
 {
     /// <summary>
-    /// 计划表/领退表右键「检查完成情况」的结果窗口：只显示该记录的报告文件夹和
-    /// 报告检查明细，不打包、不写数据库、不改报告状态。
+    /// 计划表/领退表右键「检查完成情况」的结果窗口：显示该记录的报告文件夹、
+    /// 报告检查明细与打包结果；检查通过时已生成供上传的 zip，但本窗口不写数据库、不改报告状态。
     /// </summary>
     public partial class WindowOrtReportCompletion : Window
     {
@@ -41,6 +41,8 @@ namespace ORT一键报告.Plans.Views
             grid_items.ItemsSource = item?.Result?.Items ?? new List<OrtReportTestItem>();
             txt_details.Text = BuildDetails(item);
             btn_openFolder.IsEnabled = item != null && item.FolderExists;
+            btn_openPackage.IsEnabled = item != null && !string.IsNullOrWhiteSpace(item.PackagePath)
+                                        && System.IO.File.Exists(item.PackagePath);
         }
 
         private static string BuildDetails(OrtReportCompletionItem item)
@@ -66,6 +68,9 @@ namespace ORT一键报告.Plans.Views
                                   + "    测试结果：" + (string.IsNullOrWhiteSpace(item.TestResult) ? "未知" : item.TestResult));
                 }
                 sb.AppendLine("检查判定：" + item.Verdict);
+                sb.AppendLine("打包输出：" + (string.IsNullOrWhiteSpace(item.PackagePath)
+                    ? "（未生成）"
+                    : item.PackagePath));
                 if (result.Issues != null && result.Issues.Count > 0)
                 {
                     sb.AppendLine("问题：");
@@ -100,6 +105,24 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 MessageBoxEx.Show("打开报告文件夹失败：" + ex.Message, "检查完成情况");
+            }
+        }
+
+        private void Btn_OpenPackage_Click(object sender, RoutedEventArgs e)
+        {
+            OrtReportCompletionItem item = grid_results.SelectedItem as OrtReportCompletionItem;
+            if (item == null || string.IsNullOrWhiteSpace(item.PackagePath)
+                || !System.IO.File.Exists(item.PackagePath))
+            {
+                return;
+            }
+            try
+            {
+                Process.Start("explorer.exe", $"/select,\"{item.PackagePath}\"");
+            }
+            catch (Exception ex)
+            {
+                MessageBoxEx.Show("打开压缩包位置失败：" + ex.Message, "检查完成情况");
             }
         }
 

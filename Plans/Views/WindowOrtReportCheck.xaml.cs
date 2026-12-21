@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Services;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -46,6 +47,7 @@ namespace ORT一键报告.Plans.Views
             InitializeComponent();
             grid_results.ItemsSource = _rows;
             grid_items.ItemsSource = _items;
+            txt_outDir.Text = OrtReportCheckService.ResolvePackageOutDir(SapService.ReadSettings());
             Loaded += (s, e) => txt_paths.Focus();
         }
 

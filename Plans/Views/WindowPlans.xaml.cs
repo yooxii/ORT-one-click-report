@@ -2440,9 +2440,11 @@ namespace ORT一键报告.Plans.Views
                     Plan = new Plan { Id = p.Id, JobNo = p.JobNo, ModelName = p.ModelName, TestItem = p.TestItem },
                     Link = _vm.FindReportLink(p.JobNo)
                 }).ToList();
-                ToastService.Show("正在检查报告完成情况…", ToastType.Info);
+                var completionSettings = SapService.ReadSettings();
+                ToastService.Show("正在检查并打包报告…", ToastType.Info);
                 List<OrtReportCompletionItem> items = await Task.Run(() =>
-                    snapshots.Select(x => OrtReportCheckService.CheckCompletion(x.Plan, x.Link)).ToList());
+                    snapshots.Select(x => OrtReportCheckService.CheckCompletion(
+                        x.Plan, x.Link, completionSettings)).ToList());
                 WindowOrtReportCompletion window = new(items, sourceLabel)
                 {
                     Owner = this
