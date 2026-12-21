@@ -240,7 +240,11 @@ namespace ORT一键报告.Main.Views
             SetBusy(true, LanguageService.Get("WindowLogin_SigningIn"));
             try
             {
-                PortalLoginOutcome outcome = await _portal.SignInAsync(account, password).ConfigureAwait(true);
+                PortalLoginOutcome outcome = await SignInWithBackupPromptAsync(account, password).ConfigureAwait(true);
+                if (outcome == null)
+                {
+                    return;   // 用户关闭了备用验证弹窗：留在登录窗口，不当作登录失败
+                }
                 if (outcome.Success)
                 {
                     DialogResult = true;
@@ -295,8 +299,13 @@ namespace ORT一键报告.Main.Views
             SetBusy(true, LanguageService.Get("WindowLogin_SigningIn"));
             try
             {
-                PortalLoginOutcome outcome = await _portal.SignInAsync(_cookiePortalAccount.Account,
+                PortalLoginOutcome outcome = await SignInWithBackupPromptAsync(_cookiePortalAccount.Account,
                     _cookie.Value.Password).ConfigureAwait(true);
+                if (outcome == null)
+                {
+                    txt_account.Text = _cookiePortalAccount.Account;
+                    return;
+                }
                 if (outcome.Success)
                 {
                     DialogResult = true;
@@ -313,6 +322,32 @@ namespace ORT一键报告.Main.Views
             {
                 SetBusy(false, null);
             }
+        }
+
+        /// <summary>
+        /// 平台登录（含备用验证网址降级）：主平台暂时不可用且备用网址要求图形验证码时，
+        /// 弹出小窗口显示验证码图片与输入框，验证通过后返回成功结果；用户在弹窗内取消返回 null。
+        /// </summary>
+        private async Task<PortalLoginOutcome> SignInWithBackupPromptAsync(string account, string password)
+        {
+            PortalLoginOutcome outcome = await _portal.SignInAsync(account, password).ConfigureAwait(true);
+            if (outcome.Status != PortalLoginStatus.BackupCaptchaRequired || outcome.Challenge == null)
+            {
+                return outcome;
+            }
+            SetBusy(true, LanguageService.Get("WindowLogin_BackupWaiting"));
+            WindowBackupCaptcha dialog = new(_portal, outcome.Challenge) { Owner = this };
+            bool? accepted = dialog.ShowDialog();
+            if (accepted == true && dialog.Outcome != null && dialog.Outcome.Success)
+            {
+                return dialog.Outcome;
+            }
+            if (dialog.Outcome != null && dialog.Outcome.Status != PortalLoginStatus.BackupCaptchaRequired)
+            {
+                return dialog.Outcome;
+            }
+            _portal.CancelBackupSignIn(outcome.Challenge.Id);
+            return null;
         }
 
         private void SetBusy(bool busy, string message)

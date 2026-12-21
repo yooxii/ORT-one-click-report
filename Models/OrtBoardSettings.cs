@@ -127,6 +127,12 @@ namespace ORT一键报告.Models
         /// <summary>门户 Origin（发请求头用）</summary>
         public string PortalOrigin { get; set; } = "https://eip.acbel.com";
 
+        /// <summary>
+        /// 备用验证网址：公司主平台连不上/服务异常时，改用这个网址的登录表单验证账号密码。
+        /// 网址要求图形验证码时会弹窗让人输入；留空表示不启用备用验证。
+        /// </summary>
+        public string BackupLoginUrl { get; set; } = "https://pnt16.apitech.com.tw/WebAgenda/index.do";
+
         /// <summary>看板入口路径（{0}=TargetEntryId，{1}=宽度，{2}=高度）</summary>
         public string EntryAccessPath { get; set; } = "/decision/v10/entry/access/{0}?dashboardType=5&width={1}&height={2}";
 

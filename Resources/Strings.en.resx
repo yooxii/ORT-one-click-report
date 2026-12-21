@@ -5341,4 +5341,55 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="Sap_Settings_ProductionDivisionHint" xml:space="preserve">
     <value>DIVISION_CODE for production plan / model / monthly schedule queries (the old DIV parameter), default H</value>
   </data>
+  <data name="Ort_Settings_BackupLoginUrl" xml:space="preserve">
+    <value>Backup verification URL</value>
+  </data>
+  <data name="Ort_Settings_BackupLoginHint" xml:space="preserve">
+    <value>Verification site used when the main company portal cannot sign in (already filled in for the current backup site; clear it to disable backup verification)</value>
+  </data>
+  <data name="WindowLogin_BackupTitle" xml:space="preserve">
+    <value>Backup site verification</value>
+  </data>
+  <data name="WindowLogin_BackupHint" xml:space="preserve">
+    <value>The main company portal is temporarily unavailable. Please verify your identity through the backup site by entering the characters shown below.</value>
+  </data>
+  <data name="WindowLogin_BackupDomain" xml:space="preserve">
+    <value>Login domain</value>
+  </data>
+  <data name="WindowLogin_BackupDomainDefault" xml:space="preserve">
+    <value>(Default)</value>
+  </data>
+  <data name="WindowLogin_BackupCaptchaLabel" xml:space="preserve">
+    <value>Verification code</value>
+  </data>
+  <data name="WindowLogin_BackupCaptchaTip" xml:space="preserve">
+    <value>Enter the characters shown in the image. Click the image or "New code" to refresh it.</value>
+  </data>
+  <data name="WindowLogin_BackupCaptchaRefresh" xml:space="preserve">
+    <value>New code</value>
+  </data>
+  <data name="WindowLogin_BackupConfirm" xml:space="preserve">
+    <value>Verify</value>
+  </data>
+  <data name="WindowLogin_BackupCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="WindowLogin_BackupVerifying" xml:space="preserve">
+    <value>Verifying…</value>
+  </data>
+  <data name="WindowLogin_BackupRefreshing" xml:space="preserve">
+    <value>Refreshing the code…</value>
+  </data>
+  <data name="WindowLogin_BackupWaiting" xml:space="preserve">
+    <value>The main company portal is temporarily unavailable. Please complete backup verification in the pop-up window…</value>
+  </data>
+  <data name="WindowLogin_BackupCaptchaEmpty" xml:space="preserve">
+    <value>Please enter the verification code</value>
+  </data>
+  <data name="WindowLogin_BackupCaptchaRetry" xml:space="preserve">
+    <value>Incorrect verification code. Please try again.</value>
+  </data>
+  <data name="WindowLogin_BackupRefreshFailed" xml:space="preserve">
+    <value>Could not refresh the verification code. Please try again later.</value>
+  </data>
 </root>

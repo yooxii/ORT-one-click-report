@@ -105,6 +105,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <Label Grid.Row="0" Content="{lex:Loc Ort_Settings_LoginUrl}" VerticalContentAlignment="Center"/>
                             <TextBox x:Name="txt_ortLoginUrl" Grid.Row="0" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
@@ -120,6 +121,9 @@
                             <TextBox x:Name="txt_ortConfigPath" Grid.Row="5" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
                             <Label Grid.Row="6" Content="{lex:Loc Ort_Settings_LoadPath}" VerticalContentAlignment="Center"/>
                             <TextBox x:Name="txt_ortLoadPath" Grid.Row="6" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+                            <Label Grid.Row="7" Content="{lex:Loc Ort_Settings_BackupLoginUrl}" VerticalContentAlignment="Center"/>
+                            <TextBox x:Name="txt_ortBackupLoginUrl" Grid.Row="7" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"
+                                     ToolTip="{lex:Loc Ort_Settings_BackupLoginHint}"/>
                         </Grid>
 
                         <TextBlock Text="{lex:Loc Ort_Settings_RequestGroup}" FontWeight="SemiBold"

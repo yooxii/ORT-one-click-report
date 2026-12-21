@@ -26,17 +26,33 @@ namespace ORT一键报告.Services
         private readonly AuthService _auth;
         private readonly OrtBoardSettingsService _settings;
         private readonly FineReportClient _client;
+        private readonly PortalBackupClient _backup;
 
         /// <summary>本次运行内缓存已登录的会话（同一账号不重复登录；token 快过期会自动重登）</summary>
         private readonly Dictionary<string, FineReportSession> _sessions = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>正在等待用户输入验证码的备用网址验证（账号/密码只留在内存里，不写日志、不落库）</summary>
+        private readonly object _backupGate = new();
+        private PendingBackupLogin _pendingBackup;
+
+        private sealed class PendingBackupLogin
+        {
+            public string Id { get; set; }
+            public PortalBackupLoginAttempt Attempt { get; set; }
+            public string Account { get; set; }
+            public string Password { get; set; }
+            /// <summary>主平台为什么没登进去（给用户看的原因）</summary>
+            public string MainErrorMessage { get; set; }
+        }
+
         public PortalAccountService(DatabaseService db, AuthService auth, OrtBoardSettingsService settings,
-            FineReportClient client)
+            FineReportClient client, PortalBackupClient backup = null)
         {
             _db = db;
             _auth = auth;
             _settings = settings;
             _client = client;
+            _backup = backup ?? new PortalBackupClient();
         }
 
         /* ###############################  登录  ################################ */
@@ -68,6 +84,13 @@ namespace ORT一键报告.Services
             }
             catch (PortalAuthException ex)
             {
+                if (ex.Status == PortalLoginStatus.ServiceError)
+                {
+                    // 主平台连不上 / 服务异常（不是账号密码被拒）：改用备用验证网址
+                    _logger.Warn($"公司主平台暂时无法登录（{ex.Message}），改走备用网址验证");
+                    return await BeginBackupSignInAsync(account, password, current.Endpoints, ex.Message, ct)
+                        .ConfigureAwait(false);
+                }
                 _logger.Warn($"平台登录失败（{ex.Status}）：{ex.Message}");
                 return new PortalLoginOutcome { Status = ex.Status, Message = ex.Message };
             }
@@ -85,12 +108,367 @@ namespace ORT一键报告.Services
                 };
             }
 
-            _sessions[account] = session;
-            string displayName = string.IsNullOrWhiteSpace(session.DisplayName) ? account : session.DisplayName.Trim();
-            string region = session.Region ?? "";
+            return CompleteSignIn(account, password, session, false, null);
+        }
 
+        /// <summary>
+        /// 备用网址验证入口（主平台确认连不上/服务异常时才会走到这里）：
+        /// 打开备用网址登录页；需要图形验证码就取一张图、把挑战交给界面弹窗；不需要就直接提交。
+        /// </summary>
+        private async Task<PortalLoginOutcome> BeginBackupSignInAsync(string account, string password,
+            OrtBoardEndpoints ep, string mainError, CancellationToken ct)
+        {
+            string prefix = $"公司主平台暂时无法登录（{mainError}）";
+            string backupUrl = ep?.BackupLoginUrl?.Trim() ?? "";
+            if (backupUrl.Length == 0)
+            {
+                return new PortalLoginOutcome
+                {
+                    Status = PortalLoginStatus.ServiceError,
+                    Message = prefix + "，且没有配置备用验证网址。"
+                };
+            }
+
+            PortalBackupLoginAttempt attempt = null;
+            try
+            {
+                attempt = await _backup.ConnectAsync(backupUrl, ct).ConfigureAwait(false);
+                if (attempt.RequiresCaptcha)
+                {
+                    BackupCaptchaImage captcha = await _backup.LoadCaptchaAsync(attempt, ct).ConfigureAwait(false);
+                    return StoreBackupChallenge(attempt, account, password, mainError, captcha, mainError);
+                }
+
+                // 网址当前不要求验证码：直接提交，不弹窗
+                BackupLoginResult result = await _backup.SubmitAsync(attempt, account, password, "",
+                    attempt.DefaultDomain, ct).ConfigureAwait(false);
+                if (result.Kind == BackupLoginResultKind.CaptchaRequired)
+                {
+                    BackupCaptchaImage captcha = await _backup.LoadCaptchaAsync(attempt, ct).ConfigureAwait(false);
+                    return StoreBackupChallenge(attempt, account, password, mainError, captcha,
+                        string.IsNullOrWhiteSpace(result.Message) ? mainError : result.Message);
+                }
+                attempt.Dispose();
+                if (result.Kind == BackupLoginResultKind.Success)
+                {
+                    return CompleteSignIn(account, password, CreateBackupSession(account), true, mainError);
+                }
+                return BackupFailureOutcome(mainError, result);
+            }
+            catch (OperationCanceledException)
+            {
+                attempt?.Dispose();
+                return new PortalLoginOutcome { Status = PortalLoginStatus.ServiceError, Message = "登录已取消" };
+            }
+            catch (PortalAuthException ex)
+            {
+                attempt?.Dispose();
+                _logger.Warn($"备用网址无法完成验证：{ex.Message}");
+                return new PortalLoginOutcome
+                {
+                    Status = PortalLoginStatus.ServiceError,
+                    Message = $"{prefix}，备用网址也无法完成验证：{ex.Message}"
+                };
+            }
+            catch (Exception ex)
+            {
+                attempt?.Dispose();
+                _logger.Error(ex, "尝试备用网址验证时出错");
+                return new PortalLoginOutcome
+                {
+                    Status = PortalLoginStatus.ServiceError,
+                    Message = $"{prefix}，尝试备用网址验证时出错：{ex.Message}"
+                };
+            }
+        }
+
+        /// <summary>界面弹窗点了「换一张」：用同一个备用验证会话取新图</summary>
+        public async Task<PortalLoginOutcome> RefreshBackupCaptchaAsync(string challengeId, CancellationToken ct = default)
+        {
+            PendingBackupLogin pending = FindPending(challengeId);
+            if (pending == null)
+            {
+                return BackupExpiredOutcome();
+            }
+            try
+            {
+                BackupCaptchaImage captcha = await _backup.LoadCaptchaAsync(pending.Attempt, ct).ConfigureAwait(false);
+                if (!ReferenceEquals(FindPending(challengeId), pending))
+                {
+                    return BackupExpiredOutcome();
+                }
+                return new PortalLoginOutcome
+                {
+                    Status = PortalLoginStatus.BackupCaptchaRequired,
+                    Challenge = BuildChallenge(pending, captcha)
+                };
+            }
+            catch (OperationCanceledException)
+            {
+                return new PortalLoginOutcome { Status = PortalLoginStatus.ServiceError, Message = "登录已取消" };
+            }
+            catch (PortalAuthException ex)
+            {
+                _logger.Warn($"刷新备用网址验证码失败：{ex.Message}");
+                return new PortalLoginOutcome { Status = PortalLoginStatus.ServiceError, Message = "刷新验证码失败：" + ex.Message };
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "刷新备用网址验证码出错");
+                return new PortalLoginOutcome { Status = PortalLoginStatus.ServiceError, Message = "刷新验证码失败：" + ex.Message };
+            }
+        }
+
+        /// <summary>
+        /// 用户在弹窗里输入验证码后继续备用网址验证。
+        /// 验证码错误/会话超时：回显站点提示并换一张新图（状态仍是 BackupCaptchaRequired，可在弹窗里重试）；
+        /// 账号密码错误或服务异常：弹窗关闭，回到登录窗口显示原因；验证通过：按已登记身份完成程序登录。
+        /// </summary>
+        public async Task<PortalLoginOutcome> ContinueBackupSignInAsync(string challengeId, string captcha,
+            string domainName, CancellationToken ct = default)
+        {
+            PendingBackupLogin pending = FindPending(challengeId);
+            if (pending == null)
+            {
+                return BackupExpiredOutcome();
+            }
+            if (string.IsNullOrWhiteSpace(captcha))
+            {
+                return new PortalLoginOutcome
+                {
+                    Status = PortalLoginStatus.BackupCaptchaRequired,
+                    Message = "请输入验证码"
+                };
+            }
+
+            try
+            {
+                BackupLoginResult result = await _backup.SubmitAsync(pending.Attempt, pending.Account,
+                    pending.Password, captcha, domainName, ct).ConfigureAwait(false);
+                if (result.Kind == BackupLoginResultKind.CaptchaRequired)
+                {
+                    BackupCaptchaImage fresh = await _backup.LoadCaptchaAsync(pending.Attempt, ct).ConfigureAwait(false);
+                    if (!ReferenceEquals(FindPending(challengeId), pending))
+                    {
+                        return BackupExpiredOutcome();
+                    }
+                    return new PortalLoginOutcome
+                    {
+                        Status = PortalLoginStatus.BackupCaptchaRequired,
+                        Message = string.IsNullOrWhiteSpace(result.Message) ? "验证码不正确，请重新输入" : result.Message,
+                        Challenge = BuildChallenge(pending, fresh)
+                    };
+                }
+
+                if (!TryRemovePending(pending))
+                {
+                    return BackupExpiredOutcome();
+                }
+                pending.Attempt.Dispose();
+                if (result.Kind == BackupLoginResultKind.Success)
+                {
+                    return CompleteSignIn(pending.Account, pending.Password, CreateBackupSession(pending.Account),
+                        true, pending.MainErrorMessage);
+                }
+                return BackupFailureOutcome(pending.MainErrorMessage, result);
+            }
+            catch (OperationCanceledException)
+            {
+                return new PortalLoginOutcome { Status = PortalLoginStatus.ServiceError, Message = "登录已取消" };
+            }
+            catch (PortalAuthException ex)
+            {
+                RemoveAndDispose(pending);
+                _logger.Warn($"备用网址验证失败：{ex.Message}");
+                return new PortalLoginOutcome
+                {
+                    Status = PortalLoginStatus.ServiceError,
+                    Message = $"公司主平台暂时无法登录（{pending.MainErrorMessage}）；备用网址验证失败：{ex.Message}"
+                };
+            }
+            catch (Exception ex)
+            {
+                RemoveAndDispose(pending);
+                _logger.Error(ex, "备用网址验证出错");
+                return new PortalLoginOutcome
+                {
+                    Status = PortalLoginStatus.ServiceError,
+                    Message = $"公司主平台暂时无法登录（{pending.MainErrorMessage}）；备用网址验证出错：{ex.Message}"
+                };
+            }
+        }
+
+        /// <summary>用户关闭/取消了验证码弹窗：释放这次备用验证会话</summary>
+        public void CancelBackupSignIn(string challengeId)
+        {
+            PendingBackupLogin pending = null;
+            lock (_backupGate)
+            {
+                if (_pendingBackup != null && string.Equals(_pendingBackup.Id, challengeId, StringComparison.Ordinal))
+                {
+                    pending = _pendingBackup;
+                    _pendingBackup = null;
+                }
+            }
+            pending?.Attempt?.Dispose();
+        }
+
+        private PortalLoginOutcome StoreBackupChallenge(PortalBackupLoginAttempt attempt, string account,
+            string password, string mainError, BackupCaptchaImage captcha, string message)
+        {
+            PendingBackupLogin pending = new()
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Attempt = attempt,
+                Account = account,
+                Password = password,
+                MainErrorMessage = mainError
+            };
+            BackupLoginChallenge challenge = BuildChallenge(pending, captcha);
+            PendingBackupLogin old;
+            lock (_backupGate)
+            {
+                old = _pendingBackup;
+                _pendingBackup = pending;
+            }
+            old?.Attempt?.Dispose();
+            return new PortalLoginOutcome
+            {
+                Status = PortalLoginStatus.BackupCaptchaRequired,
+                Message = message ?? mainError,
+                Challenge = challenge
+            };
+        }
+
+        private BackupLoginChallenge BuildChallenge(PendingBackupLogin pending, BackupCaptchaImage captcha)
+        {
+            string defaultDomain = pending.Attempt.DefaultDomain ?? "";
+            // 登录网域：账号在本程序登记过区域（如 DG），且备用网址正好有这个网域选项时，默认选它；用户仍可在弹窗里改
+            try
+            {
+                string region = FindByAccount(pending.Account)?.Region?.Trim();
+                if (!string.IsNullOrWhiteSpace(region))
+                {
+                    BackupLoginDomainOption match = pending.Attempt.Domains.FirstOrDefault(d =>
+                        !string.IsNullOrWhiteSpace(d.Value)
+                        && string.Equals(d.Value.Trim(), region, StringComparison.OrdinalIgnoreCase));
+                    if (match != null)
+                    {
+                        defaultDomain = match.Value;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"读取账号登记区域失败（登录网域用网页默认值）：{ex.Message}");
+            }
+            return new BackupLoginChallenge
+            {
+                Id = pending.Id,
+                CaptchaImage = captcha.Bytes,
+                CaptchaContentType = captcha.ContentType,
+                DefaultDomain = defaultDomain,
+                Domains = pending.Attempt.Domains
+                    .Select(d => new BackupLoginDomainOption { Value = d.Value, Text = d.Text }).ToList()
+            };
+        }
+
+        private PendingBackupLogin FindPending(string challengeId)
+        {
+            lock (_backupGate)
+            {
+                return _pendingBackup != null && string.Equals(_pendingBackup.Id, challengeId, StringComparison.Ordinal)
+                    ? _pendingBackup
+                    : null;
+            }
+        }
+
+        private bool TryRemovePending(PendingBackupLogin pending)
+        {
+            lock (_backupGate)
+            {
+                if (!ReferenceEquals(_pendingBackup, pending))
+                {
+                    return false;
+                }
+                _pendingBackup = null;
+                return true;
+            }
+        }
+
+        private void RemoveAndDispose(PendingBackupLogin pending)
+        {
+            if (TryRemovePending(pending))
+            {
+                pending.Attempt?.Dispose();
+            }
+        }
+
+        private static PortalLoginOutcome BackupExpiredOutcome() => new()
+        {
+            Status = PortalLoginStatus.ServiceError,
+            Message = "备用网址验证已失效，请重新点击登录。"
+        };
+
+        private static FineReportSession CreateBackupSession(string account) => new()
+        {
+            Account = account,
+            ReportTicketError = "本次通过备用网址验证，主平台恢复前暂时不能从平台取数"
+        };
+
+        private static PortalLoginOutcome BackupFailureOutcome(string mainError, BackupLoginResult result)
+        {
+            string detail = string.IsNullOrWhiteSpace(result.Message) ? "备用网址未通过验证" : result.Message;
+            return new PortalLoginOutcome
+            {
+                Status = result.Kind == BackupLoginResultKind.InvalidCredentials
+                    ? PortalLoginStatus.InvalidCredentials
+                    : PortalLoginStatus.ServiceError,
+                Message = $"公司主平台暂时无法登录（{mainError}）；备用网址验证失败：{detail}"
+            };
+        }
+
+        /// <summary>
+        /// 平台验证通过后的公共收尾：部门/身份把关 → 同步程序用户 → 记住本机登录 → 返回结果。
+        /// 主平台登录用平台返回的姓名/区域；备用网址登录不返回这些信息，只对已登记且启用的账号放行，并沿用登记资料。
+        /// </summary>
+        private PortalLoginOutcome CompleteSignIn(string account, string password, FineReportSession session,
+            bool usedBackup, string mainError)
+        {
+            _sessions[account] = session;
             PortalAccount stored = FindByAccount(account);
             PortalAuthSettings portal = _settings.GetPortal();
+            string displayName;
+            string region;
+
+            if (usedBackup)
+            {
+                if (stored == null)
+                {
+                    _logger.Warn($"备用网址验证通过，但账号 {account} 尚未在本程序登记部门身份，拒绝登录");
+                    return new PortalLoginOutcome
+                    {
+                        Status = PortalLoginStatus.BackupAccountNotRegistered,
+                        DisplayName = account,
+                        Message = $"备用网址验证已通过，但账号 {account} 还没有在本程序登记身份。\n\n"
+                            + "请先让管理员在「设置 → 登录与身份 → 部门账号」里登记这个账号并指定身份；"
+                            + "或者等公司主平台恢复后再登录一次。"
+                    };
+                }
+                // 备用网址只证明账号密码正确，不返回 EIP 的姓名/区域：沿用程序里已登记的资料，绝不拿空值覆盖
+                displayName = string.IsNullOrWhiteSpace(stored.DisplayName) ? account : stored.DisplayName.Trim();
+                region = stored.Region ?? "";
+                session.DisplayName = displayName;
+                if (!string.IsNullOrWhiteSpace(region))
+                {
+                    session.Regions = [region];
+                }
+            }
+            else
+            {
+                displayName = string.IsNullOrWhiteSpace(session.DisplayName) ? account : session.DisplayName.Trim();
+                region = session.Region ?? "";
+            }
 
             // ---- 部门/身份把关 ----
             if (stored == null)
@@ -158,7 +536,8 @@ namespace ORT一键报告.Services
                 // 换电脑 / 换 Windows 用户不共享，也不会出现在别人登录窗口的「已保存的账号」里。
                 PortalLoginStore.Save(stored.Account, stored.DisplayName, password, stored.LastLoginAt);
 
-                _logger.Info($"平台账号登录成功：{account}（{displayName}）→ 程序账号 {user.Username}，身份 {stored.Role}");
+                _logger.Info($"平台账号登录成功（{(usedBackup ? "备用网址验证" : "公司主平台验证")}）：{account}（{displayName}）"
+                    + $"→ 程序账号 {user.Username}，身份 {stored.Role}");
                 if (string.IsNullOrWhiteSpace(session.FineToken))
                 {
                     // 门户验证已通过就算登录成功；报表票据缺失只影响「从平台取数」
@@ -170,7 +549,9 @@ namespace ORT一键报告.Services
                     Account = stored,
                     DisplayName = displayName,
                     Region = region,
-                    Enrolled = true
+                    Enrolled = true,
+                    VerifiedByBackup = usedBackup,
+                    Message = usedBackup ? "已通过备用网址验证" : null
                 };
             }
             catch (Exception ex)

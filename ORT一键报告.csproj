@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.20.2</ApplicationVersion>
+    <ApplicationVersion>0.6.21.0</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -132,6 +132,7 @@
     <Compile Include="Services\FineReportClient.cs" />
     <Compile Include="Services\OrtBoardSettingsService.cs" />
     <Compile Include="Services\PortalAccountService.cs" />
+    <Compile Include="Services\PortalBackupClient.cs" />
     <Compile Include="Services\PortalLoginStore.cs" />
     <Compile Include="Services\OrtBoardService.cs" />
     <Compile Include="Models\Mail.cs" />
@@ -222,6 +223,9 @@
     </Compile>
     <Compile Include="Main\Views\WindowLogin.xaml.cs">
       <DependentUpon>WindowLogin.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Main\Views\WindowBackupCaptcha.xaml.cs">
+      <DependentUpon>WindowBackupCaptcha.xaml</DependentUpon>
     </Compile>
     <Compile Include="Main\Views\WindowPortalAccounts.xaml.cs">
       <DependentUpon>WindowPortalAccounts.xaml</DependentUpon>
@@ -799,6 +803,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Main\Views\WindowLogin.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Main\Views\WindowBackupCaptcha.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

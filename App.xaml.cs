@@ -132,6 +132,7 @@ namespace ORT一键报告
                 services.AddSingleton<FineReportClient>();
                 services.AddSingleton<OrtBoardSettingsService>();
                 services.AddSingleton<PortalAccountService>();
+                services.AddSingleton<PortalBackupClient>();
                 services.AddSingleton<OrtBoardService>();
                 services.AddSingleton<IPermissionService, PermissionService>();
                 services.AddSingleton<PlanExcelService>();

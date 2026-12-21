@@ -1,5 +1,6 @@
 using FreeSql.DataAnnotations;
 using System;
+using System.Collections.Generic;
 
 namespace ORT一键报告.Models
 {
@@ -81,6 +82,10 @@ namespace ORT一键报告.Models
         NotDepartment,
         /// <summary>登记过但被停用</summary>
         Disabled,
+        /// <summary>公司主平台暂时不可用，需要用户在弹出的窗口里完成备用网址的图形验证码验证</summary>
+        BackupCaptchaRequired,
+        /// <summary>备用网址验证已通过，但该账号还没有在本程序登记过部门身份（无法确定身份组，暂不放行）</summary>
+        BackupAccountNotRegistered,
         /// <summary>网络/服务端错误（连不上、超时、返回格式不对）</summary>
         ServiceError
     }
@@ -108,7 +113,45 @@ namespace ORT一键报告.Models
         /// <summary>本次登录是否顺带新建/更新了本程序账号</summary>
         public bool Enrolled { get; set; }
 
+        /// <summary>本次登录是否由备用验证网址验证通过（此时主平台暂时不可用，报表取数需等主平台恢复）</summary>
+        public bool VerifiedByBackup { get; set; }
+
+        /// <summary>需要用户输入备用网址验证码时的挑战信息（状态为 <see cref="PortalLoginStatus.BackupCaptchaRequired"/> 时非空）</summary>
+        public BackupLoginChallenge Challenge { get; set; }
+
         public bool Success => Status == PortalLoginStatus.Success;
+    }
+
+    /// <summary>
+    /// 备用验证网址的图形验证码挑战：交给界面弹窗显示图片、输入框与可选登录网域。
+    /// 账号/密码留在服务内部，不放进这个对象。
+    /// </summary>
+    public class BackupLoginChallenge
+    {
+        /// <summary>本次备用验证的标识</summary>
+        public string Id { get; set; }
+
+        /// <summary>验证码图片字节（服务端返回的是 JPEG）</summary>
+        public byte[] CaptchaImage { get; set; }
+
+        /// <summary>验证码图片的 MIME 类型</summary>
+        public string CaptchaContentType { get; set; }
+
+        /// <summary>登录页上的网域下拉选项（有的站点没有这一项，列表为空）</summary>
+        public List<BackupLoginDomainOption> Domains { get; set; } = [];
+
+        /// <summary>弹窗默认选中的网域值（可空字符串，表示网页默认的「---」）</summary>
+        public string DefaultDomain { get; set; } = "";
+    }
+
+    /// <summary>备用验证网址登录页上的一个登录网域选项</summary>
+    public class BackupLoginDomainOption
+    {
+        /// <summary>提交给站点的值（如 DG、TW，网页默认项为空字符串）</summary>
+        public string Value { get; set; } = "";
+
+        /// <summary>网页上显示的文本</summary>
+        public string Text { get; set; } = "";
     }
 
     /// <summary>

@@ -146,8 +146,11 @@ namespace ORT一键报告.Services
             if (!loginResp.IsSuccessStatusCode)
             {
                 _logger.Warn($"平台登录被拒：HTTP {(int)loginResp.StatusCode} {Truncate(loginText, 300)}");
-                throw new PortalAuthException(PortalLoginStatus.InvalidCredentials,
-                    (int)loginResp.StatusCode == 401 || (int)loginResp.StatusCode == 400
+                // 只有 400/401 是平台明确拒绝凭据；5xx 等属于服务暂时不可用，要能让登录改走备用验证网址
+                bool rejected = (int)loginResp.StatusCode == 401 || (int)loginResp.StatusCode == 400;
+                throw new PortalAuthException(
+                    rejected ? PortalLoginStatus.InvalidCredentials : PortalLoginStatus.ServiceError,
+                    rejected
                         ? "账号或密码不正确，或者账号已被锁定"
                         : $"公司平台返回 HTTP {(int)loginResp.StatusCode}，请稍后再试");
             }

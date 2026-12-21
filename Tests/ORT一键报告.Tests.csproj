@@ -82,6 +82,7 @@
     <Compile Include="StartupManagerTests.cs" />
     <Compile Include="SapBapCatalogTests.cs" />
     <Compile Include="PortalLoginStoreTests.cs" />
+    <Compile Include="PortalBackupLoginTests.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ORT一键报告.csproj">

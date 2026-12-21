@@ -66,6 +66,7 @@ namespace ORT一键报告.Main.Views
                 txt_ortRedirectUrl.Text = ep.RedirectUrl ?? "";
                 txt_ortReportHost.Text = ep.ReportHost ?? "";
                 txt_ortPortalOrigin.Text = ep.PortalOrigin ?? "";
+                txt_ortBackupLoginUrl.Text = ep.BackupLoginUrl ?? "";
                 txt_ortEntryPath.Text = ep.EntryAccessPath ?? "";
                 txt_ortConfigPath.Text = ep.ConfigPath ?? "";
                 txt_ortLoadPath.Text = ep.LoadContentPath ?? "";
@@ -113,6 +114,16 @@ namespace ORT一键报告.Main.Views
                         LanguageService.Get("Ort_Settings_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     return false;
                 }
+            }
+            string backupUrl = (data.Endpoints.BackupLoginUrl ?? "").Trim();
+            if (backupUrl.Length > 0
+                && (!Uri.TryCreate(backupUrl, UriKind.Absolute, out Uri backupUri)
+                    || (backupUri.Scheme != Uri.UriSchemeHttp && backupUri.Scheme != Uri.UriSchemeHttps)))
+            {
+                _ = MessageBoxEx.Show(string.Format(LanguageService.Get("Ort_Settings_UrlInvalidFormat"),
+                    LanguageService.Get("Ort_Settings_BackupLoginUrl")),
+                    LanguageService.Get("Ort_Settings_Title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
             }
             _store.Save(data);
             _settings = data;
@@ -267,6 +278,7 @@ namespace ORT一键报告.Main.Views
             ep.RedirectUrl = (txt_ortRedirectUrl.Text ?? "").Trim();
             ep.ReportHost = (txt_ortReportHost.Text ?? "").Trim();
             ep.PortalOrigin = (txt_ortPortalOrigin.Text ?? "").Trim();
+            ep.BackupLoginUrl = (txt_ortBackupLoginUrl.Text ?? "").Trim();
             ep.EntryAccessPath = (txt_ortEntryPath.Text ?? "").Trim();
             ep.ConfigPath = (txt_ortConfigPath.Text ?? "").Trim();
             ep.LoadContentPath = (txt_ortLoadPath.Text ?? "").Trim();

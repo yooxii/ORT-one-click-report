@@ -21,6 +21,7 @@ namespace ORT一键报告.Services
         private const string K_EpRedirectUrl = "ort.ep.redirectUrl";
         private const string K_EpReportHost = "ort.ep.reportHost";
         private const string K_EpPortalOrigin = "ort.ep.portalOrigin";
+        private const string K_EpBackupLoginUrl = "ort.ep.backupLoginUrl";
         private const string K_EpEntryAccessPath = "ort.ep.entryAccessPath";
         private const string K_EpConfigPath = "ort.ep.configPath";
         private const string K_EpLoadContentPath = "ort.ep.loadContentPath";
@@ -69,6 +70,7 @@ namespace ORT一键报告.Services
                 RedirectUrl = Text(K_EpRedirectUrl, def.RedirectUrl),
                 ReportHost = Text(K_EpReportHost, def.ReportHost),
                 PortalOrigin = Text(K_EpPortalOrigin, def.PortalOrigin),
+                BackupLoginUrl = BackupUrl(K_EpBackupLoginUrl, def.BackupLoginUrl),
                 EntryAccessPath = Text(K_EpEntryAccessPath, def.EntryAccessPath),
                 ConfigPath = Text(K_EpConfigPath, def.ConfigPath),
                 LoadContentPath = Text(K_EpLoadContentPath, def.LoadContentPath),
@@ -134,6 +136,7 @@ namespace ORT一键报告.Services
                 _settings.SetText(K_EpRedirectUrl, ep.RedirectUrl ?? "");
                 _settings.SetText(K_EpReportHost, (ep.ReportHost ?? "").TrimEnd('/'));
                 _settings.SetText(K_EpPortalOrigin, ep.PortalOrigin ?? "");
+                _settings.SetText(K_EpBackupLoginUrl, (ep.BackupLoginUrl ?? "").Trim());
                 _settings.SetText(K_EpEntryAccessPath, ep.EntryAccessPath ?? "");
                 _settings.SetText(K_EpConfigPath, ep.ConfigPath ?? "");
                 _settings.SetText(K_EpLoadContentPath, ep.LoadContentPath ?? "");
@@ -238,6 +241,13 @@ namespace ORT一键报告.Services
         {
             string value = _settings.GetText(key, null);
             return string.IsNullOrWhiteSpace(value) ? fallback : value;
+        }
+
+        /// <summary>备用验证网址允许留空（留空=不启用备用验证，不回退成默认网址）</summary>
+        private string BackupUrl(string key, string fallback)
+        {
+            string value = _settings.GetText(key, null);
+            return value == null ? fallback : value.Trim();
         }
 
         private int Int(string key, int fallback)
