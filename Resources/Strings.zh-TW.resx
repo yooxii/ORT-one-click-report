@@ -4732,4 +4732,10 @@
   <data name="Sap_Settings_ProductionDivisionHint" xml:space="preserve">
     <value>小工令 / 機種 / 月排程查詢用的 DIVISION_CODE（原 C_IVI540_BL 的 DIV 參數），預設 H</value>
   </data>
+  <data name="PreIssue_ImportFromSap" xml:space="preserve">
+    <value>匯入當月排程</value>
+  </data>
+  <data name="PreIssue_ImportFromSapTip" xml:space="preserve">
+    <value>從 SAP和BAP「小工令生產計劃查詢」的月排程表查詢取選定月份的機種生產計劃，確認後匯入月排程（會覆蓋該月舊排程，可用復原匯入還原）</value>
+  </data>
 </root>

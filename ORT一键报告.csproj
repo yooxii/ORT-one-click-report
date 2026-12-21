@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.21.7</ApplicationVersion>
+    <ApplicationVersion>0.6.21.8</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -162,6 +162,7 @@
     <Compile Include="Services\PlanIndexService.cs" />
     <Compile Include="Services\PlanIndexScheduler.cs" />
     <Compile Include="Services\PreIssueService.cs" />
+    <Compile Include="Services\Ivm540ScheduleImport.cs" />
     <Compile Include="Services\PreIssueExportService.cs" />
     <Compile Include="Services\PreIssueSeriesPriority.cs" />
     <Compile Include="Services\OrtBlacklistMatcher.cs" />
@@ -267,6 +268,7 @@
     <Compile Include="Services\OrtReportExcelService.cs" />
     <Compile Include="Services\OrtReportPackageService.cs" />
     <Compile Include="Plans\ViewModels\PlansViewModel.cs" />
+    <Compile Include="Plans\ViewModels\PlanJobNoComparer.cs" />
     <Compile Include="Plans\ViewModels\PreIssueViewModel.cs" />
     <Compile Include="Plans\ViewModels\FlowViewModel.cs" />
     <Compile Include="Plans\ViewModels\RequisitionBatchRules.cs" />

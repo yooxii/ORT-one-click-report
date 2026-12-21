@@ -5392,4 +5392,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
   <data name="WindowLogin_BackupRefreshFailed" xml:space="preserve">
     <value>Could not refresh the verification code. Please try again later.</value>
   </data>
+  <data name="PreIssue_ImportFromSap" xml:space="preserve">
+    <value>Import Monthly Schedule</value>
+  </data>
+  <data name="PreIssue_ImportFromSapTip" xml:space="preserve">
+    <value>Import the selected month's model production plan from SAP/BAP monthly schedule query (replaces that month's schedule; can be undone)</value>
+  </data>
 </root>

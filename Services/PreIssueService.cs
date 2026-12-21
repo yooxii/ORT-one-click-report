@@ -258,6 +258,99 @@ namespace ORT一键报告.Services
         }
 
         /// <summary>
+        /// 匯入前預覽（不寫庫）：來源是 SAP和BAP 小工令月排程查詢（圖一）解析好的明細。
+        /// 和 Excel 匯入共用同一套預覽文字與後續比對／變動記錄／快照。
+        /// </summary>
+        public PreIssueImportPreview PreviewScheduleItems(IList<PreScheduleItem> items, string month, string sourceName)
+        {
+            var preview = new PreIssueImportPreview
+            {
+                Source = PreIssueCodes.SourceSchedule,
+                File = sourceName ?? "",
+                Month = NormalizeMonth(month) ?? month,
+            };
+            try
+            {
+                string normalized = NormalizeMonth(month);
+                if (normalized == null)
+                {
+                    preview.Success = false;
+                    preview.Message = "月份格式不正確：" + month;
+                    return preview;
+                }
+                List<PreScheduleItem> valid = (items ?? new List<PreScheduleItem>())
+                    .Where(i => i != null && !string.IsNullOrWhiteSpace(i.Model))
+                    .ToList();
+                if (valid.Count == 0)
+                {
+                    preview.Success = false;
+                    preview.Message = "沒有讀到月排程資料";
+                    return preview;
+                }
+                preview.Items = valid.Count;
+                preview.Models = valid.Select(i => i.Model.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                preview.Existing = (int)_db.FreeSql.Select<PreScheduleItem>().Where(a => a.Month == normalized).Count();
+                preview.Sample = string.Join("\n", valid
+                    .OrderBy(i => i.Line, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Day)
+                    .Take(3)
+                    .Select(i => $"  {i.Line}  {i.Day}日  {i.Model}/{i.Qty}"));
+                return preview;
+            }
+            catch (Exception ex)
+            {
+                preview.Success = false;
+                preview.Message = $"讀取月排程失敗：{ex.Message}";
+                return preview;
+            }
+        }
+
+        /// <summary>
+        /// 直接匯入已經解析好的月排程明細（SAP和BAP 小工令月排程查詢用）：
+        /// 與 Excel 匯入完全同一套邏輯——比對舊資料、記錄變動、存快照（可撤銷）、整體替換該月。
+        /// </summary>
+        public PreIssueImportResult ImportScheduleItems(IList<PreScheduleItem> items, string month, string sourceName)
+        {
+            var result = new PreIssueImportResult
+            {
+                File = sourceName ?? "",
+                Source = PreIssueCodes.SourceSchedule,
+                Month = NormalizeMonth(month) ?? month,
+            };
+            string normalized = NormalizeMonth(month);
+            if (normalized == null)
+            {
+                result.Success = false;
+                result.Message = "月份格式不正確：" + month;
+                return result;
+            }
+            DateTime now = DateTime.Now;
+            string operatorName = _permission?.CurrentUser ?? "";
+            List<PreScheduleItem> fresh = (items ?? new List<PreScheduleItem>())
+                .Where(i => i != null && !string.IsNullOrWhiteSpace(i.Model) && i.Day >= 1 && i.Day <= 31)
+                .Select(i => new PreScheduleItem
+                {
+                    Month = normalized,
+                    Line = (i.Line ?? "").Trim(),
+                    Model = (i.Model ?? "").Trim(),
+                    Day = i.Day,
+                    Qty = i.Qty,
+                    RawText = string.IsNullOrWhiteSpace(i.RawText) ? i.Model.Trim() + "/" + i.Qty : i.RawText.Trim(),
+                    SourceFile = sourceName,
+                    ImportedAt = now,
+                    ImportedBy = operatorName,
+                })
+                .ToList();
+            if (fresh.Count == 0)
+            {
+                result.Success = false;
+                result.Message = "沒有讀到月排程資料";
+                return result;
+            }
+            ImportScheduleMonth(normalized, fresh, result);
+            return result;
+        }
+
+        /// <summary>
         /// 解析月排程文件（不落库）。校验很严格：
         /// 表头必须是「年月 / 線別 / 1日…」、第 1 列每行都得是年月、单元格必须是「機種/數量」；
         /// 认出是开单数据或看板数据时直接给出「该去哪儿导」的提示。

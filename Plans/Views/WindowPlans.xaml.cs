@@ -3270,9 +3270,9 @@ namespace ORT一键报告.Plans.Views
         private string _reqSortField;
         private ListSortDirection _reqSortDirection = ListSortDirection.Ascending;
 
-        /// <summary>计划表当前排序字段与方向（为空表示默认顺序）</summary>
+        /// <summary>计划表当前排序字段与方向（为空表示默认顺序：按 RT/工作编号数字部分降序）</summary>
         private string _planSortField;
-        private ListSortDirection _planSortDirection = ListSortDirection.Ascending;
+        private ListSortDirection _planSortDirection = ListSortDirection.Descending;
 
         /// <summary>右键菜单「排序」：只有计划表有（领退表的排序/列菜单已并入表头右键）</summary>
         private void Menu_ContextSort_SubmenuOpened(object sender, RoutedEventArgs e)

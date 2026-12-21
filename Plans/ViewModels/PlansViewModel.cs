@@ -737,7 +737,15 @@ namespace ORT一键报告.Plans.ViewModels
 
             PlansView = CollectionViewSource.GetDefaultView(Plans);
             PlansView.Filter = PlanFilter;
-            PlansView.SortDescriptions.Add(new SortDescription(nameof(Plan.Id), ListSortDirection.Descending));
+            // 计划表默认排序：按 RT/工作编号的数字部分（年月+序号）降序，忽略开头的 RT/QRT 等字母
+            if (PlansView is ListCollectionView planListView)
+            {
+                planListView.CustomSort = new PlanJobNoComparer(ListSortDirection.Descending);
+            }
+            else
+            {
+                PlansView.SortDescriptions.Add(new SortDescription(nameof(Plan.Id), ListSortDirection.Descending));
+            }
             RequisitionsView = CollectionViewSource.GetDefaultView(Requisitions);
             RequisitionsView.Filter = RequisitionFilter;
             RequisitionsView.SortDescriptions.Add(new SortDescription(nameof(Requisition.Id), ListSortDirection.Descending));
@@ -778,11 +786,37 @@ namespace ORT一键报告.Plans.ViewModels
 
         /// <summary>
         /// 计划表排序。列头点击排序已关闭，排序统一由右键菜单/窗口菜单触发；
-        /// propertyName 为空表示恢复默认顺序（按 Id 倒序，最新在前）。
+        /// propertyName 为空表示恢复默认顺序：按工作编号（RT/QRT）去掉字母后的数字部分降序（最新在前）；
+        /// 显式按 JobNo 排序也走同一套数字比较，其它字段按普通 SortDescription。
         /// </summary>
         public void SortPlans(string propertyName, ListSortDirection direction)
         {
-            ApplySort(PlansView, nameof(Plan.Id), propertyName, direction);
+            ICollectionView view = PlansView;
+            view.SortDescriptions.Clear();
+            if (view is ListCollectionView listView)
+            {
+                listView.CustomSort = null;
+            }
+            if (string.IsNullOrWhiteSpace(propertyName) || propertyName == nameof(Plan.JobNo))
+            {
+                // 默认（propertyName 为空）固定降序；显式选 RT/工作编号 时按调用方给的方向
+                ListSortDirection effective = string.IsNullOrWhiteSpace(propertyName)
+                    ? ListSortDirection.Descending
+                    : direction;
+                if (view is ListCollectionView numericView)
+                {
+                    numericView.CustomSort = new PlanJobNoComparer(effective);
+                }
+                else
+                {
+                    view.SortDescriptions.Add(new SortDescription(nameof(Plan.Id), effective));
+                }
+            }
+            else
+            {
+                view.SortDescriptions.Add(new SortDescription(propertyName, direction));
+            }
+            SafeRefresh(view);
         }
 
         /// <summary>

@@ -5394,4 +5394,10 @@
   <data name="WindowLogin_BackupRefreshFailed" xml:space="preserve">
     <value>更换验证码失败，请稍后再试</value>
   </data>
+  <data name="PreIssue_ImportFromSap" xml:space="preserve">
+    <value>导入当月排程</value>
+  </data>
+  <data name="PreIssue_ImportFromSapTip" xml:space="preserve">
+    <value>从 SAP和BAP「小工令生产计划查询」的月排程表查询取选定月份的机种生产计划，确认后导入月排程（会覆盖该月旧排程，可用撤销导入还原）</value>
+  </data>
 </root>

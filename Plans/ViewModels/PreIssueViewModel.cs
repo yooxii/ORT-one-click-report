@@ -1,11 +1,14 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using NLog;
 using ORT一键报告.Models;
+using ORT一键报告.Plans.Views;
 using ORT一键报告.Services;
+using ORT一键报告.Services.Sap;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Data;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
@@ -29,15 +32,18 @@ namespace ORT一键报告.Plans.ViewModels
         private readonly IPathService _pathService;
         private readonly OrtBoardService _board;
         private readonly PreIssueExportService _exportService;
+        private readonly SapService _sap;
+        private bool _importingFromSap;
 
         public PreIssueViewModel(PreIssueService service, IPermissionService permission, IPathService pathService,
-            OrtBoardService board, PreIssueExportService exportService)
+            OrtBoardService board, PreIssueExportService exportService, SapService sapService = null)
         {
             _service = service;
             _permission = permission;
             _pathService = pathService;
             _board = board;
             _exportService = exportService;
+            _sap = sapService;
             BoardView = CollectionViewSource.GetDefaultView(BoardRows);
             BoardView.Filter = FilterBoard;
             ReqView = CollectionViewSource.GetDefaultView(ReqRows);
@@ -712,6 +718,10 @@ namespace ORT一键报告.Plans.ViewModels
 
         private ICommand _importScheduleCommand;
         public ICommand ImportScheduleCommand => _importScheduleCommand ??= new RelayCommand(ImportSchedule, () => CanImport);
+
+        private ICommand _importFromSapScheduleCommand;
+        public ICommand ImportFromSapScheduleCommand => _importFromSapScheduleCommand ??=
+            new RelayCommand(() => _ = ImportFromSapScheduleAsync(), () => CanImport);
 
         private ICommand _importBoardCommand;
         public ICommand ImportBoardCommand => _importBoardCommand ??= new RelayCommand(ImportBoard, () => CanImport);
@@ -1468,6 +1478,117 @@ namespace ORT一键报告.Plans.ViewModels
                 return;
             }
             RunImport(() => _service.ImportSchedule(file), LanguageService.Get("PreIssue_ScheduleTab"));
+        }
+
+        /// <summary>
+        /// 從 SAP和BAP 匯入目前選定月份的機種生產計劃（資料來源＝小工令生產計劃查詢 C_IVI540_BL 的「月排程表查詢」）：
+        /// 取整個選定月份 → 轉成月排程明細 → 先預覽確認（會覆蓋該月舊排程、可撤銷）→ 走和 Excel 匯入相同的
+        /// 比對、變動記錄、快照、整體替換流程。匯入到目前選擇的月份（預設就是本月）。
+        /// </summary>
+        private async Task ImportFromSapScheduleAsync()
+        {
+            const string label = "导入当月排程";
+            if (_importingFromSap)
+            {
+                return;
+            }
+            if (_sap == null)
+            {
+                _ = MessageBoxEx.Show("尚未配置 SAP和BAP 服务，无法导入月排程。", label,
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            DateTime? monthStart = PreIssueService.MonthStart(Month);
+            if (monthStart == null)
+            {
+                _ = MessageBoxEx.Show("月份格式不正确，无法导入月排程。", label,
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            string month = Month;
+            string monthTitle = MonthTitle;
+            _importingFromSap = true;
+            try
+            {
+                StatusMessage = $"正在确认 SAP和BAP 登录（{monthTitle}）…";
+                if (!await EnsureSapLoginAsync())
+                {
+                    StatusMessage = "未登录 SAP和BAP，本次没有导入月排程";
+                    return;
+                }
+                string from = monthStart.Value.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                string to = monthStart.Value.AddMonths(1).AddDays(-1).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+                string sourceName = Ivm540ScheduleMapper.BuildSourceName(month);
+                StatusMessage = $"正在从 SAP和BAP 查询 {monthTitle} 的机种生产计划…";
+                DataTable table = await Task.Run(() => _sap.QueryIvm540Schedule(from, to, "", "",
+                    Ivm540ScheduleMapper.QueryLimit));
+                if (table.Rows.Count >= Ivm540ScheduleMapper.QueryLimit)
+                {
+                    string msg = $"SAP和BAP 的月排程达到查询上限 {Ivm540ScheduleMapper.QueryLimit} 笔，资料可能不完整，本次没有导入。";
+                    StatusMessage = msg;
+                    _ = MessageBoxEx.Show(msg, label, MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
+                List<PreScheduleItem> items = Ivm540ScheduleMapper.FromQuery(table, month,
+                    _permission?.CurrentUser, sourceName, DateTime.Now, out int skipped);
+                if (items.Count == 0)
+                {
+                    string msg = $"SAP和BAP 查无 {monthTitle} 的机种生产计划（月排程表为空），本次没有导入。";
+                    StatusMessage = msg;
+                    _ = MessageBoxEx.Show(msg, label, MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                StatusMessage = $"已从 SAP和BAP 取到 {items.Count} 条排程（合计 {items.Sum(i => (long)i.Qty):N0} pcs）"
+                    + (skipped > 0 ? $"，跳过 {skipped} 条无效/重复资料" : "") + "，请确认。";
+                PreIssueImportPreview preview = _service.PreviewScheduleItems(items, month, sourceName);
+                if (!ConfirmImport(preview, label))
+                {
+                    StatusMessage = "已取消导入（取到的数据没有写库）";
+                    return;
+                }
+                RunImport(() => _service.ImportScheduleItems(items, month, sourceName), label);
+            }
+            catch (SapException ex)
+            {
+                _logger.Warn($"从 SAP和BAP 导入月排程失败（{ex.Code}）：{ex.Message}");
+                StatusMessage = "导入月排程失败：" + ex.Message;
+                _ = MessageBoxEx.Show(ex.Message, label, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "从 SAP和BAP 导入月排程失败");
+                StatusMessage = "导入月排程失败：" + ex.Message;
+                _ = MessageBoxEx.Show(ex.Message, label, MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                _importingFromSap = false;
+            }
+        }
+
+        /// <summary>确保已登录 SAP和BAP：没登录先自动登录（本机保存的个人凭据），失败才弹登录框</summary>
+        private async Task<bool> EnsureSapLoginAsync()
+        {
+            if (_sap == null)
+            {
+                return false;
+            }
+            if (_sap.IsLoggedIn)
+            {
+                return true;
+            }
+            if (await Task.Run(() => _sap.TryAutoLogin(out _)))
+            {
+                return true;
+            }
+            Window owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive)
+                ?? Application.Current?.Windows.OfType<Window>().FirstOrDefault();
+            var dialog = new WindowSapLogin(_sap);
+            if (owner != null && !ReferenceEquals(owner, dialog))
+            {
+                dialog.Owner = owner;
+            }
+            return dialog.ShowDialog() == true;
         }
 
         private void ImportBoard()
