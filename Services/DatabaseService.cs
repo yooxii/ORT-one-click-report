@@ -82,6 +82,20 @@ namespace ORT一键报告.Services
         public bool IsUsingFallbackDataFolder { get; private set; }
 
         /// <summary>
+        /// 每条 SQLite 连接都要带的忙等待毫秒数：网络共享上多台电脑同时读写时，
+        /// 后到的连接先排队等待，而不是立刻抛 database is locked。
+        /// 必须写在连接字符串里——只执行一次 PRAGMA busy_timeout 只对当时那一条连接有效，
+        /// 连接池里新开出来的连接、以及启动时的首次验证都不受它保护。
+        /// </summary>
+        public const int SqliteBusyTimeoutMs = 30000;
+
+        /// <summary>拼 SQLite 连接字符串（测试可见）</summary>
+        internal static string BuildConnectionString(string dbPath, bool isNetworkFolder)
+        {
+            return $"Data Source={dbPath};Pooling=true;Min Pool Size=1;Max Pool Size=10;Default Timeout=60;BusyTimeout={SqliteBusyTimeoutMs}";
+        }
+
+        /// <summary>
         /// 回退到默认数据文件夹的原因（即配置路径初始化失败时抛出的错误信息，未回退时为 null）
         /// </summary>
         public string FallbackReason { get; private set; }
@@ -205,6 +219,9 @@ namespace ORT一键报告.Services
             }
             finally
             {
+                // 只 Dispose FreeSql 不会关闭连接池里已打开的物理连接（网络库上会一直占着文件句柄，
+                // 失败的首次尝试反而把原来的库锁住）；必须把 SQLite 连接池一起清掉
+                try { SQLiteConnection.ClearAllPools(); } catch { }
                 _freeSql = null;
                 _recoveryNeeded = false;
             }
@@ -242,26 +259,46 @@ namespace ORT一键报告.Services
         /// </summary>
         private void VerifyOpenable()
         {
-            try
+            for (int attempt = 0; ; attempt++)
             {
-                FreeSql.Ado.ExecuteScalar("SELECT COUNT(*) FROM sqlite_master;");
-            }
-            catch (Exception ex)
-            {
-                string wal = SqliteFileUtil.IsWalFile(DbPath) ? "是" : "否";
-                throw new DataFolderUnavailableException(
-                    $"数据文件夹里的数据库打不开：{ex.Message}{Environment.NewLine}{Environment.NewLine}" +
-                    $"数据库文件：{DbPath}{Environment.NewLine}" +
-                    $"网络共享：{(IsNetworkFolder ? "是" : "否")}；WAL 模式：{wal}{Environment.NewLine}{Environment.NewLine}" +
-                    "常见原因：库放在网络共享上且处于 WAL 模式（SQLite 的 WAL 依赖共享内存，共享文件夹上不可用）、" +
-                    "文件被别的程序独占、没有读写权限，或文件损坏。可确认该文件能否打开、" +
-                    "旁边是否有残留的 ort_plans.db-wal，或在设置里换回本地数据文件夹后重启。");
+                try
+                {
+                    FreeSql.Ado.ExecuteScalar("SELECT COUNT(*) FROM sqlite_master;");
+                    return;
+                }
+                catch (Exception ex) when (attempt == 0 && IsRecoverableSqliteError(ex))
+                {
+                    // 启动时第一次打开如果撞上失效的池内句柄/I/O 错误，清池重开再试一次；
+                    // database is locked 不在这里重试：连接字符串已有 30 秒忙等待，再失败说明别的电脑长时间占着写锁，
+                    // 继续无限等只会让用户以为程序卡死。
+                    _logger.Warn($"启动检查数据库遇到 I/O 错误，清理连接池后重试一次: {ex.Message}");
+                    DisposeFreeSqlQuietly();
+                    try { SQLiteConnection.ClearAllPools(); } catch { }
+                    _freeSql = CreateFreeSql();
+                }
+                catch (Exception ex)
+                {
+                    string wal = SqliteFileUtil.IsWalFile(DbPath) ? "是" : "否";
+                    bool locked = IsLockedSqliteError(ex);
+                    throw new DataFolderUnavailableException(
+                        $"数据文件夹里的数据库打不开：{ex.Message}{Environment.NewLine}{Environment.NewLine}" +
+                        $"数据库文件：{DbPath}{Environment.NewLine}" +
+                        $"网络共享：{(IsNetworkFolder ? "是" : "否")}；WAL 模式：{wal}{Environment.NewLine}{Environment.NewLine}" +
+                        (locked
+                            ? "数据库正被其它程序或其它电脑上的旧窗口占用：程序已经排队等待了 30 秒仍拿不到写锁。"
+                              + "请先关闭其它电脑上的旧程序窗口（或稍等它写完）后再打开本程序；" + Environment.NewLine
+                            : "常见原因：库放在网络共享上且处于 WAL 模式（SQLite 的 WAL 依赖共享内存，共享文件夹上不可用）、" +
+                              "文件被别的程序独占、没有读写权限，或文件损坏。可确认该文件能否打开、") +
+                        "旁边是否有残留的 ort_plans.db-journal / ort_plans.db-wal；" +
+                        "若残留日志被已断线的旧客户端锁住，需要让 IT 确认没有旧窗口占用后再重试。");
+                }
             }
         }
 
         private IFreeSql CreateFreeSql()
         {
-            string connStr = $"Data Source={DbPath};Pooling=true;Min Pool Size=1;Max Pool Size=10;Default Timeout=30";
+            // BusyTimeout 必须写在连接字符串里，池里每条连接（包括启动验证）才都有忙等待
+            string connStr = BuildConnectionString(DbPath, IsNetworkFolder);
             IFreeSql fsql = new FreeSqlBuilder()
                 .UseConnectionString(DataType.Sqlite, connStr)
                 .UseAutoSyncStructure(true) // 首次运行自动建表/同步结构
@@ -327,6 +364,31 @@ namespace ORT一键报告.Services
                     || msg.IndexOf("unable to open database file", StringComparison.OrdinalIgnoreCase) >= 0
                     || msg.IndexOf("SQLITE_IOERR", StringComparison.OrdinalIgnoreCase) >= 0
                     || msg.IndexOf("SQLITE_CANTOPEN", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>是否是锁等待超时类错误（database is locked / SQLITE_BUSY / SQLITE_LOCKED）</summary>
+        public static bool IsLockedSqliteError(Exception ex)
+        {
+            for (Exception cur = ex; cur != null; cur = cur.InnerException)
+            {
+                if (cur is SQLiteException sqlite)
+                {
+                    int code = ((int)sqlite.ErrorCode) & 0xFF;
+                    if (code == 5 || code == 6)
+                    {
+                        return true;
+                    }
+                }
+                string msg = cur.Message ?? "";
+                if (msg.IndexOf("database is locked", StringComparison.OrdinalIgnoreCase) >= 0
+                    || msg.IndexOf("database table is locked", StringComparison.OrdinalIgnoreCase) >= 0
+                    || msg.IndexOf("SQLITE_BUSY", StringComparison.OrdinalIgnoreCase) >= 0
+                    || msg.IndexOf("SQLITE_LOCKED", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     return true;
                 }
@@ -447,7 +509,7 @@ namespace ORT一键报告.Services
                 {
                     fsql.Ado.ExecuteNonQuery("PRAGMA journal_mode=WAL;");
                 }
-                fsql.Ado.ExecuteNonQuery("PRAGMA busy_timeout=30000;");
+                fsql.Ado.ExecuteNonQuery("PRAGMA busy_timeout=" + SqliteBusyTimeoutMs + ";");
             }
             catch (Exception ex)
             {

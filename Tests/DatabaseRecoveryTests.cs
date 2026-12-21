@@ -39,5 +39,26 @@ namespace ORT一键报告.Tests
             Assert.That(DatabaseService.IsRecoverableSqliteError(new Exception("no such table: plans")), Is.False);
             Assert.That(DatabaseService.IsRecoverableSqliteError(null), Is.False);
         }
+
+        [Test]
+        public void 连接字符串_每条连接都带30秒忙等待()
+        {
+            string cs = DatabaseService.BuildConnectionString(@"Z:\ORT\Data\ort_plans.db", true);
+            Assert.That(cs, Does.Contain(@"Data Source=Z:\ORT\Data\ort_plans.db"));
+            Assert.That(cs, Does.Contain("BusyTimeout=30000"));
+            Assert.That(cs, Does.Contain("Default Timeout=60"));
+            // 日志模式不能在连接字符串里强制：池里还有连接时切模式反而会立刻报 database is locked
+            Assert.That(cs, Does.Not.Contain("Journal Mode"));
+        }
+
+        [Test]
+        public void 锁等待类错误_与连接失效分开识别()
+        {
+            Assert.That(DatabaseService.IsLockedSqliteError(new Exception("database is locked database is locked")), Is.True);
+            Assert.That(DatabaseService.IsLockedSqliteError(new Exception("database table is locked")), Is.True);
+            Assert.That(DatabaseService.IsLockedSqliteError(new Exception("SQLite Error 5: 'database is locked'.")), Is.True);
+            Assert.That(DatabaseService.IsLockedSqliteError(new Exception("disk I/O error")), Is.False);
+            Assert.That(DatabaseService.IsRecoverableSqliteError(new Exception("database is locked")), Is.False);
+        }
     }
 }
