@@ -578,8 +578,11 @@ namespace ORT一键报告.Services
             bool hasUnits = TryFindCell(view, new[] { "UNITS", "UNDER" }, out unitRow, out unitCol);
             bool hasSub = TryFindCell(view, new[] { "SUB" }, out subRow, out subCol);
             bool hasItem = TryFindCell(view, new[] { "TEST", "ITEM" }, out itemRow, out itemCol);
-            bool hasTotal = TryFindCell(view, new[] { "TOTAL" }, out totalRow, out totalCol);
-            bool hasFail = TryFindCell(view, new[] { "FAIL" }, out failRow, out failCol);
+            // 不能用 Contains 找 TOTAL / FAIL：模板的列标题区里，
+            // 「UNITS UNTESTED (FAILED IN PRIOR TESTS)」「% OF FAIL」都出现在真正的「FAIL」列左边，
+            // 子串匹配会选中 H 列（先前失败未测数）或 J 列（失败率），把测试结果读成空或误判。
+            bool hasTotal = TryFindStatusHeader(view, "TOTAL", out totalRow, out totalCol);
+            bool hasFail = TryFindStatusHeader(view, "FAIL", out failRow, out failCol);
 
             var missing = new List<string>();
             if (!hasUnits)
@@ -2250,6 +2253,78 @@ namespace ORT一键报告.Services
                 Logger.Debug($"公式求值失败，按空值处理: {ex.Message}");
                 return null;
             }
+        }
+
+        /// <summary>
+        /// TestStatus 列标题文字判定：去首尾空白、合并换行/连续空格、转大写后，
+        /// 必须整格等于标题（如 "FAIL" / "TOTAL"），或标题后跟空格再接附加说明（如 "FAIL COUNT"）。
+        /// 不能把说明性的 "UNITS UNTESTED (FAILED IN PRIOR TESTS)"、"% OF FAIL" 当标题。
+        /// </summary>
+        internal static bool IsStatusHeaderMatch(string cellText, string header)
+        {
+            if (string.IsNullOrWhiteSpace(cellText) || string.IsNullOrWhiteSpace(header))
+            {
+                return false;
+            }
+            string normalized = NormalizeHeaderText(cellText);
+            string target = NormalizeHeaderText(header);
+            return normalized == target
+                   || normalized.StartsWith(target + " ", StringComparison.Ordinal);
+        }
+
+        private static string NormalizeHeaderText(string text)
+        {
+            string[] parts = (text ?? string.Empty).Trim().ToUpperInvariant()
+                .Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            return string.Join(" ", parts);
+        }
+
+        /// <summary>
+        /// 在 TestStatus 里找真正的列标题格：先整表找整格完全相等的（真正的 "FAIL" / "TOTAL"），
+        /// 找不到才退回接受「标题 + 附加文字」形式的格子；绝不把左侧说明文字当标题。
+        /// </summary>
+        private static bool TryFindStatusHeader(SheetView view, string header, out int row, out int col)
+        {
+            row = 0;
+            col = 0;
+            if (view == null || string.IsNullOrWhiteSpace(header))
+            {
+                return false;
+            }
+
+            int lastRow = Math.Min(view.MaxRow, 80);
+            int lastCol = Math.Min(view.MaxColumn, 40);
+            int fallbackRow = 0;
+            int fallbackCol = 0;
+            string target = NormalizeHeaderText(header);
+            for (int r = 1; r <= lastRow; r++)
+            {
+                for (int c = 1; c <= lastCol; c++)
+                {
+                    if (!(view.Value(r, c) is string text) || !IsStatusHeaderMatch(text, header))
+                    {
+                        continue;
+                    }
+                    if (NormalizeHeaderText(text) == target)
+                    {
+                        row = r;
+                        col = c;
+                        return true;
+                    }
+                    if (fallbackRow == 0)
+                    {
+                        fallbackRow = r;
+                        fallbackCol = c;
+                    }
+                }
+            }
+            if (fallbackRow > 0)
+            {
+                row = fallbackRow;
+                col = fallbackCol;
+                return true;
+            }
+            return false;
         }
 
         /// <summary>找第一个文本命中全部 needle 的单元格（不区分大小写），行数默认前 80 行、列数默认前 40 列</summary>

@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using ORT一键报告.Models;
+using ORT一键报告.Services;
 using ORT一键报告.Utils;
 using System;
 
@@ -97,6 +98,26 @@ namespace ORT一键报告.Tests
         public void 空结果_说明为空串()
         {
             Assert.That(ReportVerdictRules.NoteFor(null), Is.Empty);
+        }
+
+        [Test]
+        public void TestStatus列标题_FAIL不能被FAILED或百分比说明列误命中()
+        {
+            // 真实模板：H5 = UNITS UNTESTED (FAILED IN PRIOR TESTS)，J5 = % OF FAIL，真正的列标题是 G6 = FAIL
+            Assert.That(OrtReportExcelService.IsStatusHeaderMatch("FAIL", "FAIL"), Is.True);
+            Assert.That(OrtReportExcelService.IsStatusHeaderMatch(" fail ", "FAIL"), Is.True);
+            Assert.That(OrtReportExcelService.IsStatusHeaderMatch("FAIL COUNT", "FAIL"), Is.True);
+            Assert.That(OrtReportExcelService.IsStatusHeaderMatch("UNITS UNTESTED\n(FAILED IN PRIOR TESTS)", "FAIL"), Is.False);
+            Assert.That(OrtReportExcelService.IsStatusHeaderMatch("% OF\nFAIL", "FAIL"), Is.False);
+            Assert.That(OrtReportExcelService.IsStatusHeaderMatch("FAILED", "FAIL"), Is.False);
+        }
+
+        [Test]
+        public void TestStatus列标题_TOTAL只认整格或TOTAL开头()
+        {
+            Assert.That(OrtReportExcelService.IsStatusHeaderMatch("TOTAL", "TOTAL"), Is.True);
+            Assert.That(OrtReportExcelService.IsStatusHeaderMatch("TOTAL\nUNITS", "TOTAL"), Is.True);
+            Assert.That(OrtReportExcelService.IsStatusHeaderMatch("SUBTOTAL", "TOTAL"), Is.False);
         }
     }
 }
