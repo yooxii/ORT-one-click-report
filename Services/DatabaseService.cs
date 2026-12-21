@@ -1,9 +1,12 @@
 using FreeSql;
+using FreeSql.Aop;
 using NLog;
 using ORT一键报告.Models;
 using ORT一键报告.Utils;
 using System;
+using System.Data.SQLite;
 using System.IO;
+using System.Threading;
 
 namespace ORT一键报告.Services
 {
@@ -52,7 +55,26 @@ namespace ORT一键报告.Services
         /// <summary>
         /// FreeSql 实例
         /// </summary>
-        public IFreeSql FreeSql { get; private set; }
+        public IFreeSql FreeSql
+        {
+            get
+            {
+                if (_recoveryNeeded && !_disposed)
+                {
+                    RecoverIfNeeded(null);
+                }
+                return _freeSql;
+            }
+        }
+
+        private IFreeSql _freeSql;
+        private readonly object _freeSqlGate = new();
+        private volatile bool _recoveryNeeded;
+        private volatile bool _disposed;
+        private int _recoveryCount;
+
+        /// <summary>本次运行期间自动从 SQLite I/O 错误恢复连接池的次数（诊断用）</summary>
+        public int RecoveryCount => _recoveryCount;
 
         /// <summary>
         /// 是否已回退到程序目录下的默认 Data 文件夹（配置路径启动失败时才会为 true，仅本次运行生效）
@@ -103,6 +125,7 @@ namespace ORT一键报告.Services
         /// </summary>
         private void InitializeDataFolder(string folder)
         {
+            _recoveryNeeded = false;
             // SQLite 打不开 UNC 路径的库文件（unable to open database file），
             // 所以填 UNC 时先自动映射成网络驱动器，再用盘符路径访问
             if (NetworkDriveMapper.IsUncPath(folder))
@@ -143,15 +166,11 @@ namespace ORT一键报告.Services
                 EnsureRollbackJournalForNetworkFolder();
             }
 
-            string connStr = $"Data Source={DbPath};Pooling=true;Min Pool Size=1;Max Pool Size=10;Default Timeout=30";
-            FreeSql = new FreeSqlBuilder()
-                .UseConnectionString(DataType.Sqlite, connStr)
-                .UseAutoSyncStructure(true) // 首次运行自动建表/同步结构
-                .Build();
+            _freeSql = CreateFreeSql();
 
             // 确认真的打得开：打不开就明确报错（否则界面能起来但每次操作都失败，只留下 "unable to open database file"）
             VerifyOpenable();
-            ConfigureJournal();
+            ConfigureJournal(FreeSql);
             try
             {
                 // 管理员配置的 SAP和BAP 读写共用账号保存在共享数据库里；启动时确保这张表存在
@@ -172,13 +191,13 @@ namespace ORT一键报告.Services
         /// </summary>
         private void DisposeFreeSqlQuietly()
         {
-            if (FreeSql == null)
+            if (_freeSql == null)
             {
                 return;
             }
             try
             {
-                FreeSql.Dispose();
+                _freeSql.Dispose();
             }
             catch (Exception ex)
             {
@@ -186,7 +205,8 @@ namespace ORT一键报告.Services
             }
             finally
             {
-                FreeSql = null;
+                _freeSql = null;
+                _recoveryNeeded = false;
             }
         }
 
@@ -239,6 +259,157 @@ namespace ORT一键报告.Services
             }
         }
 
+        private IFreeSql CreateFreeSql()
+        {
+            string connStr = $"Data Source={DbPath};Pooling=true;Min Pool Size=1;Max Pool Size=10;Default Timeout=30";
+            IFreeSql fsql = new FreeSqlBuilder()
+                .UseConnectionString(DataType.Sqlite, connStr)
+                .UseAutoSyncStructure(true) // 首次运行自动建表/同步结构
+                .Build();
+            fsql.Aop.CommandAfter += (s, e) => OnCommandAfter(fsql, e);
+            return fsql;
+        }
+
+        /// <summary>
+        /// 数据库命令结束时检查是否有 SQLite I/O 错误。
+        /// 网络共享偶发中断、写一半断线或连接池里留着失效句柄时，SQLite 会留下「热回滚日志」；
+        /// 之后所有命令都只报 disk I/O error / unable to open database file。
+        /// 这时不把坏连接继续留在池子里：先标记，由下一次访问或上传重试统一清理连接池并重新打开，
+        /// 新连接会自动回滚热日志（数据不会丢）。
+        /// </summary>
+        private void OnCommandAfter(IFreeSql source, CommandAfterEventArgs e)
+        {
+            Exception error = e?.Exception;
+            if (error == null || !IsRecoverableSqliteError(error))
+            {
+                return;
+            }
+            bool first = false;
+            lock (_freeSqlGate)
+            {
+                // 已经换过新实例后，旧句柄再报错不能又把新连接重置掉
+                if (!ReferenceEquals(source, _freeSql))
+                {
+                    return;
+                }
+                first = !_recoveryNeeded;
+                _recoveryNeeded = true;
+            }
+            if (first)
+            {
+                _logger.Warn($"数据库命令遇到 I/O 错误：{error.Message}；将自动清理连接池并重新打开数据库");
+            }
+        }
+
+        /// <summary>
+        /// 是否是可以通过「清理连接池 + 重新打开」恢复的 SQLite I/O 错误。
+        /// 只认 IOERR(10) / CANTOPEN(14) 及对应提示；database is locked、数据库损坏等不在此列。
+        /// </summary>
+        public static bool IsRecoverableSqliteError(Exception ex)
+        {
+            for (Exception cur = ex; cur != null; cur = cur.InnerException)
+            {
+                if (cur is SQLiteException sqlite)
+                {
+                    int code = ((int)sqlite.ErrorCode) & 0xFF;
+                    if (code == 10 || code == 14)
+                    {
+                        return true;
+                    }
+                }
+                string msg = cur.Message ?? "";
+                if (msg.IndexOf("disk image is malformed", StringComparison.OrdinalIgnoreCase) >= 0
+                    || msg.IndexOf("SQLITE_CORRUPT", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return false;
+                }
+                if (msg.IndexOf("disk I/O error", StringComparison.OrdinalIgnoreCase) >= 0
+                    || msg.IndexOf("unable to open database file", StringComparison.OrdinalIgnoreCase) >= 0
+                    || msg.IndexOf("SQLITE_IOERR", StringComparison.OrdinalIgnoreCase) >= 0
+                    || msg.IndexOf("SQLITE_CANTOPEN", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 立即从 SQLite I/O 错误恢复：释放旧 FreeSql 与全部 SQLite 连接池句柄，再重新打开数据库
+        /// （新连接会自动回滚上次失败留下的热回滚日志，然后恢复默认 PRAGMA 设置）。
+        /// 自动上传在遇到这类错误时会调用它并重试一次；一般操作在下一次访问数据库时也会自动恢复。
+        /// </summary>
+        public bool TryRecoverFromIoError(string reason = null)
+        {
+            if (_disposed)
+            {
+                return false;
+            }
+            lock (_freeSqlGate)
+            {
+                _recoveryNeeded = true;
+                return RecoverLocked(reason);
+            }
+        }
+
+        private void RecoverIfNeeded(string reason)
+        {
+            lock (_freeSqlGate)
+            {
+                if (!_recoveryNeeded || _disposed)
+                {
+                    return;
+                }
+                RecoverLocked(reason);
+            }
+        }
+
+        /// <summary>调用方必须持有 _freeSqlGate</summary>
+        private bool RecoverLocked(string reason)
+        {
+            if (_disposed)
+            {
+                return false;
+            }
+            _recoveryNeeded = false;
+            string why = string.IsNullOrWhiteSpace(reason) ? "连接池里可能是失效句柄或上一次写入被中断" : reason;
+            _logger.Warn($"正在自动恢复数据库连接（{why}）：{DbPath}");
+            IFreeSql old = _freeSql;
+            try
+            {
+                old?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"释放旧数据库连接时出错（继续清理连接池）：{ex.Message}");
+            }
+            try
+            {
+                SQLiteConnection.ClearAllPools();
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"清理 SQLite 连接池失败：{ex.Message}");
+            }
+            try
+            {
+                // 新连接一打开，SQLite 就会自动把上次未完成写入留下的热回滚日志回滚掉
+                IFreeSql fresh = CreateFreeSql();
+                _freeSql = fresh;
+                fresh.Ado.ExecuteScalar("SELECT COUNT(*) FROM sqlite_master;");
+                ConfigureJournal(fresh);
+                _recoveryCount++;
+                _logger.Info($"数据库连接已自动恢复（本次运行累计恢复 {_recoveryCount} 次），当前日志模式: {CurrentJournalMode() ?? "未知"}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _recoveryNeeded = true;
+                _logger.Error(ex, $"数据库连接自动恢复失败（下次访问会再试）：{ex.Message}");
+                return false;
+            }
+        }
+
         /// <summary>
         /// 当前日志模式（诊断用）
         /// </summary>
@@ -260,20 +431,23 @@ namespace ORT一键报告.Services
         /// - 网络共享：SQLite 的 WAL 需要共享内存映射，在 SMB 上不可用，改用回滚日志（TRUNCATE）
         ///   并把同步级别提到 FULL；同时设置忙等待，多台电脑同时写时先排队重试而不是直接报 database is locked。
         /// </summary>
-        private void ConfigureJournal()
+        private void ConfigureJournal(IFreeSql fsql = null)
         {
             try
             {
+                fsql ??= FreeSql;
                 if (IsNetworkFolder)
                 {
-                    FreeSql.Ado.ExecuteNonQuery("PRAGMA journal_mode=TRUNCATE;");
-                    FreeSql.Ado.ExecuteNonQuery("PRAGMA synchronous=FULL;");
+                    // 网络共享上用 DELETE：每次提交后删掉回滚日志，避免 TRUNCATE 在 SMB 上
+                    // 留下未释放的日志句柄；万一写入被中断，新连接也能正常回滚热日志
+                    fsql.Ado.ExecuteNonQuery("PRAGMA journal_mode=DELETE;");
+                    fsql.Ado.ExecuteNonQuery("PRAGMA synchronous=FULL;");
                 }
                 else
                 {
-                    FreeSql.Ado.ExecuteNonQuery("PRAGMA journal_mode=WAL;");
+                    fsql.Ado.ExecuteNonQuery("PRAGMA journal_mode=WAL;");
                 }
-                FreeSql.Ado.ExecuteNonQuery("PRAGMA busy_timeout=30000;");
+                fsql.Ado.ExecuteNonQuery("PRAGMA busy_timeout=30000;");
             }
             catch (Exception ex)
             {
@@ -529,7 +703,31 @@ namespace ORT一键报告.Services
 
         public void Dispose()
         {
-            FreeSql?.Dispose();
+            lock (_freeSqlGate)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+                _disposed = true;
+                _recoveryNeeded = false;
+                try
+                {
+                    _freeSql?.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warn($"释放数据库连接时出错：{ex.Message}");
+                }
+                _freeSql = null;
+                try
+                {
+                    SQLiteConnection.ClearAllPools();
+                }
+                catch
+                {
+                }
+            }
             _logger.Info("数据库连接已释放");
         }
     }

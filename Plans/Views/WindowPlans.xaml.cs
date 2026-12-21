@@ -53,6 +53,7 @@ namespace ORT一键报告.Plans.Views
         /// <summary>自动上传报告（右键静默 / 批量窗口）</summary>
         private readonly OrtAutoUploadService _autoUpload;
         private readonly SapService _sap;
+        private readonly DatabaseService _db;
         private readonly HashSet<long> _silentAutoRunning = new();
         private readonly HashSet<string> _checkCompletionRunning = new();
 
@@ -84,6 +85,7 @@ namespace ORT一键报告.Plans.Views
             _adminService = App.ServiceProvider.GetRequiredService<AdminService>();
             _autoUpload = App.ServiceProvider.GetRequiredService<OrtAutoUploadService>();
             _sap = App.ServiceProvider.GetRequiredService<SapService>();
+            _db = App.ServiceProvider.GetRequiredService<DatabaseService>();
 
             // 看板平台配置：技术员及以上才可改；没权限就直接禁用入口（免得点了才发现不行）
             bool canOrtSettings = _permission.Can("ort.settings");
@@ -2583,16 +2585,35 @@ namespace ORT一键报告.Plans.Views
             _ = _silentAutoRunning.Add(planId);
             try
             {
-                OrtAutoRunOutcome outcome = await Task.Run(() =>
+                OrtAutoRunOutcome outcome = null;
+                for (int attempt = 0; ; attempt++)
                 {
-                    List<Plan> plans = _autoUpload.LoadPlans();
-                    List<Requisition> reqs = _autoUpload.LoadRequisitions();
-                    Plan plan = plans.FirstOrDefault(p => p.Id == planId);
-                    Requisition req = requisitionId.HasValue
-                        ? reqs.FirstOrDefault(r => r.Id == requisitionId.Value)
-                        : (plan == null ? null : OrtPlanPairRules.RequisitionsForPlan(plan, reqs).FirstOrDefault());
-                    return _autoUpload.RunSinglePlan(plan, req, link, settings);
-                });
+                    try
+                    {
+                        outcome = await Task.Run(() =>
+                        {
+                            List<Plan> plans = _autoUpload.LoadPlans();
+                            List<Requisition> reqs = _autoUpload.LoadRequisitions();
+                            Plan plan = plans.FirstOrDefault(p => p.Id == planId);
+                            Requisition req = requisitionId.HasValue
+                                ? reqs.FirstOrDefault(r => r.Id == requisitionId.Value)
+                                : (plan == null ? null : OrtPlanPairRules.RequisitionsForPlan(plan, reqs).FirstOrDefault());
+                            return _autoUpload.RunSinglePlan(plan, req, link, settings);
+                        });
+                        break;
+                    }
+                    catch (Exception ex) when (attempt == 0 && DatabaseService.IsRecoverableSqliteError(ex))
+                    {
+                        // 网络共享偶发中断会留下失效的数据库连接句柄：清理连接池、重新打开（会自动回滚热日志）后重试一次
+                        _logger.Warn(ex, $"右键自动上传遇到数据库 I/O 错误，正在恢复数据库连接并重试一次：planId={planId}");
+                        ToastService.Show("数据库连接刚被中断，正在自动重新连接并重试上传…", ToastType.Info);
+                        bool recovered = await Task.Run(() => _db.TryRecoverFromIoError(ex.Message));
+                        if (!recovered)
+                        {
+                            throw;
+                        }
+                    }
+                }
                 _logger.Info($"右键自动上传 {planId}：ok={outcome.Ok} inserted={outcome.Inserted} "
                              + $"uploaded={outcome.Uploaded}，{outcome.Message}");
                 ToastService.Show(outcome.Ok ? "自动上传完成：" + outcome.Message : "自动上传未完成：" + outcome.Message,
@@ -2602,7 +2623,10 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 _logger.Error(ex, "右键自动上传异常");
-                ToastService.Show("自动上传失败：" + ex.Message, ToastType.Warning);
+                string message = DatabaseService.IsRecoverableSqliteError(ex)
+                    ? "数据库连接暂时中断，已自动重新连接仍失败；请稍后重试，或关闭本程序重新打开。"
+                    : ex.Message;
+                ToastService.Show("自动上传失败：" + message, ToastType.Warning);
             }
             finally
             {
