@@ -152,6 +152,15 @@ namespace ORT一键报告.Services
             // 确认真的打得开：打不开就明确报错（否则界面能起来但每次操作都失败，只留下 "unable to open database file"）
             VerifyOpenable();
             ConfigureJournal();
+            try
+            {
+                // 管理员配置的 SAP和BAP 读写共用账号保存在共享数据库里；启动时确保这张表存在
+                FreeSql.CodeFirst.SyncStructure<SapAdminCredentialRow>();
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"同步 SAP和BAP 共用账号表失败（保存时会再尝试）：{ex.Message}");
+            }
             MigrateLegacyPlansToRequisitions();
             BackfillRequisitionDisposition();
             MigrateReportStatusText();

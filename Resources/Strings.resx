@@ -5239,7 +5239,7 @@
     <value>共用账号密码</value>
   </data>
   <data name="Sap_Settings_BusinessHint" xml:space="preserve">
-    <value>共用账号由管理员配置，本机所有 Windows 用户共用。普通用户只需用自己的工号和密码登录；配置或更换请联系管理员。</value>
+    <value>共用账号由管理员配置，保存在程序的共享数据库里，所有电脑共用。普通用户只需用自己的工号和密码登录；配置或更换请联系管理员。</value>
   </data>
   <data name="Sap_Login_BusinessHint" xml:space="preserve">
     <value>用自己的工号和密码登录；查表、写表由管理员配置的读写共用账号完成，不需要你自己输入。</value>
@@ -5275,7 +5275,7 @@
     <value>SAP和BAP 共用账号（管理员配置）</value>
   </data>
   <data name="Sap_Admin_Intro" xml:space="preserve">
-    <value>普通用户用自己的工号和密码验证身份；实际查表、写表统一使用这里配置的读写共用账号。本配置对本机所有 Windows 用户生效，只有管理员可以修改。</value>
+    <value>普通用户用自己的工号和密码验证身份；实际查表、写表统一使用这里配置的读写共用账号。本配置保存在程序的共享数据库里，所有电脑共用，只有管理员可以修改。</value>
   </data>
   <data name="Sap_Admin_BusinessUser" xml:space="preserve">
     <value>共用账号（读写）</value>
@@ -5284,7 +5284,7 @@
     <value>密码</value>
   </data>
   <data name="Sap_Admin_Hint" xml:space="preserve">
-    <value>密码用本机密钥加密保存。留空表示沿用已保存的密码；首次配置或更换账号时必须重新输入。</value>
+    <value>密码由程序加密后保存在共享数据库里（不存明文）。留空表示沿用已保存的密码；首次配置或更换账号时必须重新输入密码。</value>
   </data>
   <data name="Sap_Admin_Open" xml:space="preserve">
     <value>管理员配置共用账号…</value>

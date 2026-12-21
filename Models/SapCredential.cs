@@ -25,16 +25,16 @@ namespace ORT一键报告.Models
     }
 
     /// <summary>
-    /// 管理员在本机配置的 SAP和BAP 读写共用账号：普通用户只验证自己的身份，
-    /// 真正查表/写表统一使用这个共用账号。文件放在 ProgramData、只有管理员能改；
-    /// 密码用 DPAPI LocalMachine 加密，本机所有用户都能通过程序使用，但不需要各自知道密码。
+    /// 管理员配置的 SAP和BAP 读写共用账号：普通用户只验证自己的身份，
+    /// 真正查表/写表统一使用这个共用账号。保存在程序的共享数据库、只有管理员能改；
+    /// 密码加密保存，所有连同一个数据文件夹的电脑都能通过程序使用，但不需要各自知道密码。
     /// </summary>
     public class SapAdminCredential
     {
         /// <summary>读写的共用账号（数据库账号）</summary>
         public string BusinessUser { get; set; }
 
-        /// <summary>共用账号密码，DPAPI LocalMachine 加密后的 Base64</summary>
+        /// <summary>共用账号密码的加密密文（新格式为 aes1: 前缀，旧版本机配置可能仍是 DPAPI 密文）</summary>
         public string BusinessPasswordEnc { get; set; }
 
         /// <summary>上次由管理员保存的时间（界面只读展示）</summary>

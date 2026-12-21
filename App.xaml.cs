@@ -313,6 +313,7 @@ namespace ORT一键报告
                 WPFLocalizeExtension.Engine.LocalizeDictionary.Instance.DefaultProvider =
                     new ORT一键报告.Services.OrtLocalizationProvider();
                 ServiceCollection services = new();
+                services.AddSingleton<ORT一键报告.Services.DatabaseService>();
                 services.AddSingleton<ORT一键报告.Services.Sap.SapService>();
                 ServiceProvider = services.BuildServiceProvider();
                 ORT一键报告.Plans.Views.WindowSapAdminSettings dialog = new();

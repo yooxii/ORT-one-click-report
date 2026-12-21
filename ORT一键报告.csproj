@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.21.5</ApplicationVersion>
+    <ApplicationVersion>0.6.21.6</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -195,6 +195,7 @@
     <Compile Include="Models\LocalSettings.cs" />
     <Compile Include="Models\LoginCredential.cs" />
     <Compile Include="Models\SapCredential.cs" />
+    <Compile Include="Models\SapAdminCredentialRow.cs" />
     <Compile Include="Models\SpProgramCatalog.cs" />
     <Compile Include="Services\LocalSettingsStore.cs" />
     <Compile Include="Services\LoginCredentialStore.cs" />

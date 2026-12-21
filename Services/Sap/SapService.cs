@@ -37,7 +37,7 @@ namespace ORT一键报告.Services.Sap
 
         /// <summary>
         /// 管理员配置「读写共用账号」：个人账号只验证身份，查表/写表用它。
-        /// 写入 ProgramData 的共用配置文件，本机所有用户下次登录/切库时生效。
+        /// 写入程序的共享数据库，所有连同一个数据文件夹的电脑下次登录/切库时生效。
         /// 非管理员（未提升权限）调用会抛 <see cref="UnauthorizedAccessException"/>。
         /// </summary>
         public void SaveBusinessCredential(string businessUser, string plainPassword)
@@ -111,7 +111,7 @@ namespace ORT一键报告.Services.Sap
             string businessPassword = SapAdminCredentialStore.DecryptPassword(admin.BusinessPasswordEnc);
             if (string.IsNullOrEmpty(businessPassword))
             {
-                return (false, $"共用账号 {businessUser} 的密码无法解密（可能换了电脑或配置损坏），请管理员重新配置。");
+                return (false, $"共用账号 {businessUser} 的密码无法解密（配置损坏），请管理员重新配置。");
             }
             try
             {

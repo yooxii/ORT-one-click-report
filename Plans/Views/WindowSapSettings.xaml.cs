@@ -101,7 +101,7 @@ namespace ORT一键报告.Plans.Views
 
         /// <summary>
         /// 打开管理员配置窗口：通过 UAC 以管理员身份启动同一支程序（--sap-admin-settings），
-        /// 配置写到 ProgramData；普通用户的连接设置窗口只看状态。
+        /// 配置写到程序的共享数据库；普通用户的连接设置窗口只看状态。
         /// </summary>
         private void Btn_AdminShared_Click(object sender, RoutedEventArgs e)
         {

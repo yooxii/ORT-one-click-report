@@ -5237,7 +5237,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Shared account password</value>
   </data>
   <data name="Sap_Settings_BusinessHint" xml:space="preserve">
-    <value>Configured by an administrator and shared by all Windows users on this PC. Normal users only sign in with their own employee ID and password; contact the administrator to change it.</value>
+    <value>The shared account is configured by an administrator and stored in the program's shared database, shared by all computers. Regular users only need their own account and password to log in; contact an administrator to configure or change it.</value>
   </data>
   <data name="Sap_Login_BusinessHint" xml:space="preserve">
     <value>Sign in with your own employee ID and password. Table reads and writes use the admin-configured read/write shared account; you do not need to enter it.</value>
@@ -5273,7 +5273,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>SAP和BAP shared account (administrator)</value>
   </data>
   <data name="Sap_Admin_Intro" xml:space="preserve">
-    <value>Normal users verify their identity with their own employee ID and password; table reads and writes use the read/write shared account configured here. This machine-wide setting applies to all Windows users and can only be changed by an administrator.</value>
+    <value>Users verify their own identity with their personal account and password; table queries and writes use the shared read/write account configured here. This configuration is stored in the program's shared database, shared by all computers, and can only be changed by an administrator.</value>
   </data>
   <data name="Sap_Admin_BusinessUser" xml:space="preserve">
     <value>Shared account (read/write)</value>
@@ -5282,7 +5282,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Password</value>
   </data>
   <data name="Sap_Admin_Hint" xml:space="preserve">
-    <value>The password is encrypted with a machine key. Leave it blank to keep the saved password; a password is required for the first setup or when changing the account.</value>
+    <value>The password is encrypted by the program and stored in the shared database (never in plain text). Leave blank to keep the saved password; a password is required when configuring for the first time or changing the account.</value>
   </data>
   <data name="Sap_Admin_Open" xml:space="preserve">
     <value>Configure shared account as administrator…</value>
