@@ -527,6 +527,34 @@ namespace ORT一键报告.Services.Sap
             return reply["rows"] as JArray ?? [];
         }
 
+        /// <summary>成品庫存主畫面（C_IVI33 MasterFM）的廠別/倉別/庫別/物管員/倉管員/儲位選項與月結年月預設</summary>
+        public JObject QueryStockOptions()
+        {
+            JObject reply = Send(new JObject { ["op"] = "stockoptions" }, 90000);
+            return reply["options"] as JObject ?? new JObject();
+        }
+
+        /// <summary>成品庫存主查詢（IVM51 即時 / IVM61 月結，C_IVI33 MasterFM → TIVI332FM）</summary>
+        public JArray QueryStockBalances(StockBalanceFilter filter)
+        {
+            filter ??= new StockBalanceFilter();
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "stockbalance",
+                ["partNo"] = filter.PartNo ?? "",
+                ["stockYm"] = filter.StockYm ?? "",
+                ["rfq"] = filter.Rfq ? "true" : "false",
+                ["facCodes"] = new JArray(filter.FacCodes ?? new System.Collections.Generic.List<string>()),
+                ["wareCodes"] = new JArray(filter.WareCodes ?? new System.Collections.Generic.List<string>()),
+                ["invCodes"] = new JArray(filter.InvCodes ?? new System.Collections.Generic.List<string>()),
+                ["ctrls"] = new JArray(filter.Ctrls ?? new System.Collections.Generic.List<string>()),
+                ["keepers"] = new JArray(filter.Keepers ?? new System.Collections.Generic.List<string>()),
+                ["locations"] = new JArray(filter.Locations ?? new System.Collections.Generic.List<string>()),
+                ["limit"] = filter.Limit,
+            }, 90000);
+            return reply["rows"] as JArray ?? [];
+        }
+
         /* ------------------------------ ORT（SIM621）报告上传 ------------------------------ */
 
         /// <summary>

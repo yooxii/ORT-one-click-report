@@ -384,6 +384,32 @@ namespace SapBridge
                     return;
                 }
 
+                case "stockoptions":
+                {
+                    RequireLogin(repo);
+                    Dictionary<string, object> options = new InventoryRepository(repo).StockOptions();
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["options"] = options });
+                    return;
+                }
+
+                case "stockbalance":
+                {
+                    RequireLogin(repo);
+                    List<Dictionary<string, object>> rows = new InventoryRepository(repo).StockBalances(
+                        BridgeProtocol.Str(request, "partNo"),
+                        BridgeProtocol.Str(request, "stockYm"),
+                        StringList(request, "facCodes"),
+                        StringList(request, "wareCodes"),
+                        StringList(request, "invCodes"),
+                        StringList(request, "ctrls"),
+                        StringList(request, "keepers"),
+                        StringList(request, "locations"),
+                        string.Equals(BridgeProtocol.Str(request, "rfq"), "true", StringComparison.OrdinalIgnoreCase),
+                        BridgeProtocol.Int(request, "limit", 1000));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["rows"] = rows, ["count"] = rows.Count });
+                    return;
+                }
+
                 // ---- ORT（SIM621）报告上传：还原自 C_SIM529 的 Test Report 窗口，SQL 见 OrtRepository ----
                 case "ortlookup":
                 {
@@ -699,6 +725,29 @@ namespace SapBridge
                 payload["sql"] = sql;
             }
             Write(payload);
+        }
+
+        private static List<string> StringList(IDictionary<string, object> request, string key)
+        {
+            var list = new List<string>();
+            if (request == null || !request.TryGetValue(key, out object raw) || raw == null || raw is string)
+            {
+                return list;
+            }
+            System.Collections.IEnumerable items = raw as System.Collections.IEnumerable;
+            if (items == null)
+            {
+                return list;
+            }
+            foreach (object item in items)
+            {
+                string text = item == null ? "" : Convert.ToString(item).Trim();
+                if (text.Length > 0)
+                {
+                    list.Add(text);
+                }
+            }
+            return list;
         }
 
         private static void Write(Dictionary<string, object> payload)

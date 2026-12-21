@@ -6,7 +6,9 @@
         xmlns:lex="http://wpflocalizeextension.codeplex.com"
         mc:Ignorable="d"
         Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
-    <!-- 成品庫存查詢（還原自 C_IVI33） -->
+    <!-- 成品庫存查詢（還原自 C_IVI33）：
+         Tab1 = 原 MasterFM（TIVI331FM）主畫面的月結年月/RFQ/物料編號/廠別/倉別/庫別/物管員/倉管員/儲位 → IVM51/IVM61 庫存
+         Tab2 = 原 TFORM1「BY機種查詢庫存」的棧板明細（料號+入庫日期+棧板） -->
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -14,6 +16,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <!--登录状态-->
         <Border Grid.Row="0" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,0,8">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -35,42 +38,180 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <Border Padding="8" Margin="0,0,0,8"
-                    Background="{DynamicResource MenuBackgroundBrush}"
-                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4">
-                <StackPanel>
-                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Label Content="{lex:Loc Oqc_Field_PartNo}" VerticalAlignment="Center"/>
-                        <TextBox x:Name="txt_st_part" Width="190" Margin="4,3" VerticalContentAlignment="Center"
-                                 ToolTip="{lex:Loc ProdQuery_StockPartHint}"/>
-                        <Label Content="{lex:Loc ProdQuery_RecvDate}" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                        <DatePicker x:Name="dp_st_from" Width="125" Margin="4,3" VerticalContentAlignment="Center"/>
-                        <Label Content="~" VerticalAlignment="Center"/>
-                        <DatePicker x:Name="dp_st_to" Width="125" Margin="4,3" VerticalContentAlignment="Center"/>
-                        <Button x:Name="btn_st_query" Content="{lex:Loc Common_Query}" Padding="16,3"
-                                Margin="10,3,0,3" Click="Btn_StockQuery_Click" IsDefault="True"/>
-                        <TextBlock x:Name="txt_st_state" VerticalAlignment="Center" Margin="10,0,0,0"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                    </WrapPanel>
-                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0">
-                        <Label Content="{lex:Loc Oqc_Field_Pallet}" VerticalAlignment="Center"/>
-                        <TextBox x:Name="txt_st_pallet" Width="200" Margin="4,3" VerticalContentAlignment="Center"/>
-                        <TextBlock Text="{lex:Loc ProdQuery_StockHint}" TextWrapping="Wrap"
-                                   Margin="10,0,0,0" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
+        <TabControl x:Name="tabs" Grid.Row="1">
+            <!-- 庫存主查詢：原 C_IVI33 MasterFM（TIVI331FM）的篩選條件與 IVM51/IVM61 庫存 -->
+            <TabItem Header="庫存查詢（即時／月結）">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
 
-            <DataGrid x:Name="grid_stock" Grid.Row="1" AutoGenerateColumns="True"
-                      IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                      GridLinesVisibility="Horizontal"/>
-        </Grid>
+                    <Border Grid.Row="0" Padding="8" Margin="0,4,0,8"
+                            Background="{DynamicResource MenuBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4">
+                        <StackPanel>
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Label Content="月結年月" VerticalAlignment="Center"/>
+                                <TextBox x:Name="txt_st_ym" Width="82" MaxLength="6" Margin="4,3" VerticalContentAlignment="Center"
+                                         ToolTip="YYYYMM。留空或填目前尚未月結的月份 = 即時庫存（IVM51）；填已月結月份 = 月結庫存（IVM61）"/>
+                                <CheckBox x:Name="chk_st_rfq" Content="RFQ銷售數量相關資訊" VerticalAlignment="Center" Margin="10,0,16,0"
+                                          ToolTip="勾選時附加 RFQ 報價/客戶/銷售數量等欄位"/>
+                                <Label Content="物料編號" VerticalAlignment="Center"/>
+                                <TextBox x:Name="txt_st_part" Width="170" MaxLength="18" Margin="4,3" CharacterCasing="Upper"
+                                         VerticalContentAlignment="Center" ToolTip="前綴查詢（可只填前幾個字元，例如 ADC027）；留空 = 全部"/>
+                                <Button x:Name="btn_st_query" Content="查詢" Width="90" Padding="0,3" Margin="12,3,0,3"
+                                        Click="Btn_StockQuery_Click"/>
+                                <Button x:Name="btn_st_reset" Content="清空條件" Padding="12,3" Margin="8,3,0,3"
+                                        Click="Btn_StockReset_Click" ToolTip="清空勾選清單與物料編號，月結年月回到預設值"/>
+                                <TextBlock x:Name="txt_st_state" VerticalAlignment="Center" Margin="12,0,0,0"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </WrapPanel>
+
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="200"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="210"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Text="廠別" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                                <TextBlock Grid.Column="1" Text="倉別" FontWeight="SemiBold" Margin="8,0,0,2"/>
+                                <TextBlock Grid.Column="2" Text="庫別" FontWeight="SemiBold" Margin="8,0,0,2"/>
+
+                                <Border Grid.Row="1" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="4">
+                                    <ScrollViewer MaxHeight="92" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="ic_st_fac">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding Display}" IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="2,1"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                                <Border Grid.Row="1" Grid.Column="1" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                                        Padding="4" Margin="8,0,8,0">
+                                    <ScrollViewer MaxHeight="92" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="ic_st_ware">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding Display}" IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="2,1"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                                <Border Grid.Row="1" Grid.Column="2" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="4">
+                                    <ScrollViewer MaxHeight="92" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="ic_st_inv">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding Display}" IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="2,1"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+
+                                <TextBlock Grid.Row="2" Text="物管員" FontWeight="SemiBold" Margin="0,8,0,2"/>
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="倉管員" FontWeight="SemiBold" Margin="8,8,0,2"/>
+                                <TextBlock Grid.Row="2" Grid.Column="2" Text="儲位" FontWeight="SemiBold" Margin="8,8,0,2"/>
+
+                                <Border Grid.Row="3" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="4">
+                                    <ScrollViewer MaxHeight="86" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="ic_st_ctrl">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding Display}" IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="2,1"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                                <Border Grid.Row="3" Grid.Column="1" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                                        Padding="4" Margin="8,0,8,0">
+                                    <ScrollViewer MaxHeight="86" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="ic_st_keeper">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding Display}" IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="2,1"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                                <Border Grid.Row="3" Grid.Column="2" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="4">
+                                    <ScrollViewer MaxHeight="86" VerticalScrollBarVisibility="Auto">
+                                        <ItemsControl x:Name="ic_st_loc">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding Display}" IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="2,1"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                            </Grid>
+                            <TextBlock Text="勾選要篩選的廠別／倉別／庫別／物管員／倉管員／儲位（不勾＝全部）；只列可用庫存（BAL_QTY &gt; 0）。雙擊一列可把機種帶到「棧板明細」頁。"
+                                       TextWrapping="Wrap" Margin="0,6,0,0" FontSize="11"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <DataGrid x:Name="grid_stock_balance" Grid.Row="1" AutoGenerateColumns="True" IsReadOnly="True"
+                              CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                              SelectionMode="Single" SelectionUnit="FullRow"
+                              EnableColumnVirtualization="True" EnableRowVirtualization="True"
+                              MouseDoubleClick="Grid_StockBalance_MouseDoubleClick"/>
+                </Grid>
+            </TabItem>
+
+            <!-- 棧板明細：原 C_IVI33 TFORM1「BY機種查詢庫存」（料號 + 入庫日期 + 棧板） -->
+            <TabItem Header="棧板明細">
+                <Grid Margin="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Padding="8" Margin="0,4,0,8"
+                            Background="{DynamicResource MenuBackgroundBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4">
+                        <StackPanel>
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Label Content="{lex:Loc Oqc_Field_PartNo}" VerticalAlignment="Center"/>
+                                <TextBox x:Name="txt_st_detail_part" Width="190" Margin="4,3" VerticalContentAlignment="Center"
+                                         ToolTip="{lex:Loc ProdQuery_StockPartHint}"/>
+                                <Label Content="{lex:Loc ProdQuery_RecvDate}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                <DatePicker x:Name="dp_st_from" Width="138" Margin="4,3" VerticalContentAlignment="Center"/>
+                                <Label Content="~" VerticalAlignment="Center"/>
+                                <DatePicker x:Name="dp_st_to" Width="138" Margin="4,3" VerticalContentAlignment="Center"/>
+                                <Button x:Name="btn_st_query_detail" Content="{lex:Loc Common_Query}" Padding="16,3"
+                                        Margin="10,3,0,3" Click="Btn_StockQuery_Click"/>
+                                <TextBlock x:Name="txt_st_detail_state" VerticalAlignment="Center" Margin="10,0,0,0"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </WrapPanel>
+                            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0">
+                                <Label Content="{lex:Loc Oqc_Field_Pallet}" VerticalAlignment="Center"/>
+                                <TextBox x:Name="txt_st_pallet" Width="200" Margin="4,3" VerticalContentAlignment="Center"/>
+                                <TextBlock Text="{lex:Loc ProdQuery_StockHint}" TextWrapping="Wrap"
+                                           Margin="10,0,0,0" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                    <DataGrid x:Name="grid_stock" Grid.Row="1" AutoGenerateColumns="True"
+                              IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"/>
+                </Grid>
+            </TabItem>
+        </TabControl>
 
         <TextBlock x:Name="txt_hint" Grid.Row="2" Margin="0,8,0,0" TextWrapping="Wrap"
                    Foreground="{DynamicResource TextSecondaryBrush}"/>

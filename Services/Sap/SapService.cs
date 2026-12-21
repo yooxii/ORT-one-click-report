@@ -758,6 +758,71 @@ namespace ORT一键报告.Services.Sap
             return ToTable(_client.QueryStock(partNo, recvDateFrom, recvDateTo, palletNo, limit));
         }
 
+        /// <summary>
+        /// 成品庫存主畫面（C_IVI33 MasterFM）的勾選項清單：廠別、倉別、庫別、物管員、倉管員、儲位與月結年月預設。
+        /// </summary>
+        public StockQueryOptions LoadStockOptions()
+        {
+            RequireLogin();
+            // 廠別/倉別/物管員/倉管員/儲位/月結年月這些參考表都在 BMRP2（BAP 庫），
+            // 原 C_IVI33 主畫面連的也是 BMRP2；跑完 RunOnSource 會切回原資料源。
+            return RunOnSource(SapSettings.ScheduleDomain, () => ParseStockOptions(_client.QueryStockOptions()));
+        }
+
+        private StockQueryOptions ParseStockOptions(JObject raw)
+        {
+            StockQueryOptions options = new();
+            options.NextCloseYm = JsonText(raw, "nextCloseYm");
+            FillStockOptions(raw["facilities"] as JArray, options.Facilities, withName: true);
+            FillStockOptions(raw["warehouses"] as JArray, options.Warehouses, withName: true);
+            FillStockOptions(raw["inventories"] as JArray, options.Inventories, withName: true);
+            FillStockOptions(raw["controllers"] as JArray, options.Controllers, withName: false);
+            FillStockOptions(raw["keepers"] as JArray, options.Keepers, withName: false);
+            FillStockOptions(raw["locations"] as JArray, options.Locations, withName: false);
+            if (raw["warnings"] is JArray warnings)
+            {
+                foreach (JToken token in warnings)
+                {
+                    options.Warnings.Add(token?.ToString() ?? "");
+                }
+            }
+            return options;
+        }
+
+        private void FillStockOptions(JArray rows, List<StockFilterOption> target, bool withName)
+        {
+            if (rows == null)
+            {
+                return;
+            }
+            foreach (JToken token in rows)
+            {
+                if (token is not JObject row)
+                {
+                    continue;
+                }
+                string code = JsonText(row, "CODE");
+                if (code.Length == 0)
+                {
+                    continue;
+                }
+                string name = withName ? JsonText(row, "NAME") : "";
+                target.Add(new StockFilterOption { Code = code, Name = name });
+            }
+        }
+
+        /// <summary>
+        /// 成品庫存主查詢（還原自 C_IVI33 MasterFM → TIVI332FM）：
+        /// StockYm 空 = IVM51 即時庫存；6 位 YYYYMM = IVM61 月結庫存；Rfq 附加 RFQ/客戶銷售資訊欄位。
+        /// </summary>
+        public System.Data.DataTable QueryStockBalances(StockBalanceFilter filter)
+        {
+            RequireLogin();
+            // IVM51（即時庫存）/ IVM61（月結庫存）/ BMM04 / RFQ 相關表都在 BMRP2（BAP 庫）
+            return RunOnSource(SapSettings.ScheduleDomain,
+                () => ToTable(_client.QueryStockBalances(filter ?? new StockBalanceFilter())));
+        }
+
         /// <summary>查数据字典，用于「连接设置」里的探测按钮</summary>
         public System.Collections.Generic.List<string> Probe()
         {
