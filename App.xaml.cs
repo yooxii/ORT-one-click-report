@@ -261,6 +261,9 @@ namespace ORT一键报告
                     mainWindow.RestoreFromBackground();
                 }
 
+                // 每次正常启动只检查一次；共享目录不可用时静默记日志，不阻塞登录和主界面。
+                _ = UpdateService.CheckAndPromptAsync(mainWindow, manual: false);
+
                 // 主窗口显示后启动闲置报告扫描调度（与计划索引调度并列）
                 try
                 {

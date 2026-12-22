@@ -862,6 +862,11 @@ namespace ORT一键报告
             window.Show();
         }
 
+        private void MenuItem_About_Click(object sender, RoutedEventArgs e)
+        {
+            new Main.Views.WindowAbout { Owner = this }.ShowDialog();
+        }
+
         /// <summary>
         /// 工具菜单：报告模板工具（由机种测试计划直接生成报告模板）
         /// </summary>
