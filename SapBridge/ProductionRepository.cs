@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.OracleClient;
+using System.Linq;
 
 namespace SapBridge
 {
@@ -63,62 +64,150 @@ namespace SapBridge
             }
         }
 
-        /// <summary>准备领用单（IVM530_MP）：还原自 C_IVR621_BL，按单据日期区间/单据号区间过滤。只读。</summary>
-        internal List<Dictionary<string, object>> PrepareIssue(string dateFrom, string dateTo, string user,
-            string vchnoFrom, string vchnoTo, string partFrom, string partTo, int limit)
+        /// <summary>成品領退料查詢（原 C_IVR621_BL）主畫面的條件</summary>
+        internal sealed class Rv621Filter
         {
-            string table = _owner.ResolveTable("IVM530_MP");
-            List<string> where = new List<string>();
-            List<KeyValuePair<string, object>> args = new List<KeyValuePair<string, object>>();
-            if (!string.IsNullOrEmpty(dateFrom))
-            {
-                where.Add("VCHNO_DATE >= :d1");
-                args.Add(new KeyValuePair<string, object>("d1", dateFrom));
-            }
-            if (!string.IsNullOrEmpty(dateTo))
-            {
-                where.Add("VCHNO_DATE <= :d2");
-                args.Add(new KeyValuePair<string, object>("d2", dateTo));
-            }
-            if (!string.IsNullOrWhiteSpace(user))
-            {
-                where.Add("UPD_USER LIKE :u");
-                args.Add(new KeyValuePair<string, object>("u", "%" + user.Trim() + "%"));
-            }
-            if (!string.IsNullOrWhiteSpace(vchnoFrom))
-            {
-                where.Add("VCHNO >= :v1");
-                args.Add(new KeyValuePair<string, object>("v1", vchnoFrom.Trim()));
-            }
-            if (!string.IsNullOrWhiteSpace(vchnoTo))
-            {
-                where.Add("VCHNO <= :v2");
-                args.Add(new KeyValuePair<string, object>("v2", vchnoTo.Trim()));
-            }
-            if (!string.IsNullOrWhiteSpace(partFrom))
-            {
-                where.Add("PART_NO >= :p1");
-                args.Add(new KeyValuePair<string, object>("p1", partFrom.Trim()));
-            }
-            if (!string.IsNullOrWhiteSpace(partTo))
-            {
-                where.Add("PART_NO <= :p2");
-                args.Add(new KeyValuePair<string, object>("p2", partTo.Trim()));
-            }
-            string condition = where.Count == 0 ? "" : " WHERE " + string.Join(" AND ", where.ToArray());
-            string sql = "SELECT * FROM ( SELECT * FROM " + table + condition
-                         + " ORDER BY VCHNO_DATE DESC, VCHNO, VCH_SEQ ) WHERE ROWNUM <= :lim";
+            internal string DateFrom = "00000000";
+            internal string DateTo = "99999999";
+            internal string Applicant = "";
+            internal string Keeper = "";
+            internal string VchnoFrom = "0";
+            internal string VchnoTo = "Z";
+            internal string DeptFrom = "0";
+            internal string DeptTo = "Z";
+            internal string PartFrom = "0";
+            internal string PartTo = "Z";
+            internal string ActVchno = "";
+            internal string PostBatchNo = "";
+            internal string PrintDateFrom = "00000000";
+            internal string PrintDateTo = "99999999";
+            internal string DocType = "I";
+            internal string CloseState = "";
+            internal string Custodian = "";
+            internal int Limit = 5000;
+        }
+
+        /// <summary>
+        /// 成品領退料查詢主 SQL：完整還原自 C_IVR621_BL 的 QUIVM530_MP（TFORM1），
+        /// 資料來源是 APITECH.IVM530_MP（不是材料領退的 IVM530；也不是 C_IVM530_BL）。
+        /// 所有條件都依老程式的 LIKE / BETWEEN 寫法（參數化），最後只包一層 ROWNUM 上限。只讀。
+        /// </summary>
+        private const string FinishedGoodsIssueSql = @"SELECT A.VCHNO_CODE,A.VCHNO,A.VCH_SEQ,A.DIVISION_CODE,A.WARE_CODE,SUBSTR(APITECH.GET_EMP_CNAME(A.UPD_USER),1,10) UPD_USER,
+A.TR_CODE,A.PART_NO,DECODE(SUBSTR(TRIM(A.TR_CODE),1,1),'I',A.REQ_QTY,A.APPR_RTN_QTY) REQ_QTY,
+IVER_ID,DECODE(TRIM(A.TR_CODE),'I6',DECODE(A.VCH_STATUS,'0','未呈核','1','主管未簽核',
+ '8','部級主管未簽核','9','生管未簽核','7','品管未簽核','6','會計未簽核','5','倉庫未扣賬','10','倉庫已扣賬','2','簽退'
+ ),
+ DECODE(A.VCH_STATUS,'0','未呈核','1','主管未簽核','8','生管未簽','9','生管未簽',
+ '7','品管未簽','6','倉庫未扣賬','10','倉庫已扣賬','2','簽退'))  VCH_STATUS,A.REQ_DEPT,A.REASON,A.STORAGE_YN,A.ISSUE_DEPT,A.SCRAP_NO,
+A.SCRAP_REASON,A.RESPONSIBLE_DEPT,A.REASON_REMARK,DECODE(A.CLOSE_CODE,'C','結案','F','強迫結案','D','取消','N','未結')  CLOSE_CODE,
+SUBSTR(APITECH.GET_IVM530_MP_USER(A.VCHNO,'3'),1,18) PC_EMP,SUBSTR(APITECH.GET_IVM530_MP_USER(A.VCHNO,'4') ,1,18)QC_EMP,
+SUBSTR(APITECH.GET_IVM530_MP_USER(A.VCHNO,'5'),1,18) FI_EMP, DECODE(PC_CFM_DATE,NULL,'N','Y')PC_CFM_YN,DECODE(QC_CFM_DATE,NULL,'N','Y')
+ QC_CFM_YN,DECODE(FI_CFM_DATE,NULL,'N','Y')FI_CFM_YN,DECODE(SUBSTR(TRIM(TR_CODE),1,1),'I',ACT_QTY,RTN_QTY) ACT_QTY11,SUBSTR(GET_EMP_CNAME(SUBSTR(GET_PC_EMP(A.PART_NO,A.DIVISION_CODE),1,8)),1,12)PC,I25_VCHNO,I25_VCHSEQ,T8_VCHNO,T8_VCHSEQ,
+RETURN_YN,RETURN_DATE,SN_TYPE,CUSTODIAN_UID
+fROM APITECH.IVM530_MP A
+WHERE  VCHNO_DATE BETWEEN :DATE1 AND :DATE2
+AND UPD_USER LIKE :UPD_USER
+AND VCHNO BETWEEN :VCHNO1 AND :VCHNO2
+AND DEPT_NO BETWEEN :DEPT_NO1 AND :DEPT_NO2
+AND PART_NO BETWEEN :PART_NO1 AND :PART_NO2
+AND NVL(ACT_VCHNO,' ') LIKE :ACT_VCHNO
+AND NVL(PRINT_DATE,'00000000') BETWEEN  :PRINT_DATE1 AND :PRINT_DATE2
+AND VCHNO_CODE  LIKE :VCHNO_CODE
+AND CLOSE_CODE LIKE :CLOSE_CODE
+AND NVL(IVER_ID,' ') LIKE :IVER_ID
+AND NVL(POST_BATCH_NO,' ') LIKE :POST_BATCH_NO
+AND NVL(CUSTODIAN_UID,'0 ') LIKE :CUSTODIAN_UID";
+
+        /// <summary>
+        /// 成品領退料查詢（C_IVR621_BL / TFORM1）：申請日期、申請人、倉管員、申請單號、部門區間、料號、
+        /// 除帳單號、列印批號、列印日期、單據（I 領料 / T 退料 / 全部）、結案狀態（C 已結案 / N 未結案 / 全部）、保管人。
+        /// </summary>
+        internal List<Dictionary<string, object>> FinishedGoodsIssue(Rv621Filter f)
+        {
+            f = f ?? new Rv621Filter();
+            string sql = "SELECT * FROM (" + FinishedGoodsIssueSql + " ORDER BY A.VCHNO, A.VCH_SEQ) WHERE ROWNUM <= :lim";
             using (OracleCommand cmd = _owner.Connection.CreateCommand())
             {
                 cmd.CommandText = sql;
                 _owner.SetLastSql(sql);
-                foreach (KeyValuePair<string, object> arg in args)
-                {
-                    cmd.Parameters.Add(arg.Key, OracleType.VarChar).Value = arg.Value;
-                }
-                cmd.Parameters.Add("lim", OracleType.Int32).Value = limit <= 0 ? 500 : Math.Min(limit, 3000);
+                AddText(cmd, "DATE1", DateOr(f.DateFrom, "00000000"));
+                AddText(cmd, "DATE2", DateOr(f.DateTo, "99999999"));
+                AddText(cmd, "UPD_USER", LikeContains(f.Applicant));
+                AddText(cmd, "VCHNO1", RangeOr(f.VchnoFrom, "0"));
+                AddText(cmd, "VCHNO2", RangeOr(f.VchnoTo, "Z"));
+                AddText(cmd, "DEPT_NO1", RangeOr(f.DeptFrom, "0"));
+                AddText(cmd, "DEPT_NO2", RangeOr(f.DeptTo, "Z"));
+                AddText(cmd, "PART_NO1", RangeOr(f.PartFrom, "0"));
+                AddText(cmd, "PART_NO2", RangeOr(f.PartTo, "Z"));
+                AddText(cmd, "ACT_VCHNO", LikeContains(f.ActVchno));
+                AddText(cmd, "PRINT_DATE1", DateOr(f.PrintDateFrom, "00000000"));
+                AddText(cmd, "PRINT_DATE2", DateOr(f.PrintDateTo, "99999999"));
+                string doc = (f.DocType ?? "").Trim().ToUpperInvariant();
+                AddText(cmd, "VCHNO_CODE", doc == "I" ? "I%" : doc == "T" ? "T%" : "%");
+                string close = (f.CloseState ?? "").Trim().ToUpperInvariant();
+                AddText(cmd, "CLOSE_CODE", close == "C" ? "C%" : close == "N" ? "N%" : "%");
+                AddText(cmd, "IVER_ID", LikeContains(f.Keeper));
+                AddText(cmd, "POST_BATCH_NO", LikeContains(f.PostBatchNo));
+                AddText(cmd, "CUSTODIAN_UID", LikeContains(f.Custodian));
+                cmd.Parameters.Add("lim", OracleType.Int32).Value = f.Limit <= 0 ? 5000 : Math.Min(f.Limit, 20000);
                 return Read(cmd);
             }
+        }
+
+        /// <summary>
+        /// 條碼明細（C_IVR621_BL / TFORM2）：同一張已扣賬單據的 IVM530_MP + IVM530_MP_MTL 明細，
+        /// 依 SEQ_NO 排序（對應老程式雙擊彈出的「條碼」清單）。只讀。
+        /// </summary>
+        internal List<Dictionary<string, object>> FinishedGoodsIssueDetail(string vchno, string vchSeq)
+        {
+            const string sql = @"SELECT A.VCHNO,
+       A.VCH_SEQ,
+       B.SEQ_NO,
+       A.TR_CODE,
+       A.DEPT_NO,
+       A.WARE_CODE,
+       A.INV_CODE,
+       A.PART_NO,
+       A.REQ_QTY,
+       A.APPR_RTN_QTY,
+       B.MTL_PKG_ID,
+       B.MO_NO,
+       A.FORMER_VCHNO,
+       A.SCRAP_NO,
+       A.RESPONSIBLE_DEPT,
+       A.SCRAP_REASON,
+       A.SCRAP_RS,
+       A.SCRAP_CODE,
+       A.REQ_DEPT,
+       A.REASON,
+       A.REMARK,
+       A.ISSUE_DEPT
+  FROM APITECH.IVM530_MP A, APITECH.IVM530_MP_MTL B
+ WHERE A.VCHNO = B.VCHNO
+   AND A.VCH_SEQ = B.VCH_SEQ
+   AND A.VCHNO = :VCHNO
+   AND A.VCH_SEQ = :VCH_SEQ
+ ORDER BY A.VCHNO, A.VCH_SEQ, B.SEQ_NO";
+            using (OracleCommand cmd = _owner.Connection.CreateCommand())
+            {
+                cmd.CommandText = sql;
+                _owner.SetLastSql(sql);
+                AddText(cmd, "VCHNO", (vchno ?? "").Trim());
+                AddText(cmd, "VCH_SEQ", (vchSeq ?? "").Trim());
+                return Read(cmd);
+            }
+        }
+
+        private static string DateOr(string text, string fallback)
+        {
+            string digits = new string((text ?? "").Where(char.IsDigit).ToArray());
+            return digits.Length == 8 ? digits : fallback;
+        }
+
+        private static string RangeOr(string text, string fallback)
+        {
+            string s = (text ?? "").Trim();
+            return s.Length == 0 ? fallback : s;
         }
 
         /* ###############################  小工令生產計劃查詢（還原自 C_IVI540_BL）  ############################### */

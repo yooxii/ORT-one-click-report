@@ -6,9 +6,11 @@
         xmlns:lex="http://wpflocalizeextension.codeplex.com"
         mc:Ignorable="d"
         Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
-    <!-- 準備領用單查詢（IVM530_MP，還原自 C_IVR621_BL） -->
+    <!-- 成品領退料查詢：仿 C_IVR621_BL「成品領退料查詢作業」（APITECH.IVM530_MP；不是材料領退 C_IVM530_BL / IVM530） -->
     <Grid Margin="10">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
@@ -36,46 +38,181 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <Border Padding="8" Margin="0,0,0,8"
-                    Background="{DynamicResource MenuBackgroundBrush}"
-                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4">
-                <StackPanel>
-                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Label Content="{lex:Loc ProdQuery_Date}" VerticalAlignment="Center"/>
-                        <DatePicker x:Name="dp_p_from" Width="125" Margin="4,3" VerticalContentAlignment="Center"/>
-                        <Label Content="~" VerticalAlignment="Center"/>
-                        <DatePicker x:Name="dp_p_to" Width="125" Margin="4,3" VerticalContentAlignment="Center"/>
-                        <Label Content="{lex:Loc ProdQuery_User}" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                        <TextBox x:Name="txt_p_user" Width="130" Margin="4,3" VerticalContentAlignment="Center"/>
-                        <Button x:Name="btn_p_query" Content="{lex:Loc Common_Query}" Padding="16,3"
-                                Margin="10,3,0,3" Click="Btn_PreIssueQuery_Click" IsDefault="True"/>
-                        <TextBlock x:Name="txt_p_state" VerticalAlignment="Center" Margin="10,0,0,0"
-                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                    </WrapPanel>
-                    <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,4,0,0">
-                        <Label Content="{lex:Loc ProdQuery_Vchno}" VerticalAlignment="Center"/>
-                        <TextBox x:Name="txt_v_from" Width="140" Margin="4,3" VerticalContentAlignment="Center"/>
-                        <Label Content="~" VerticalAlignment="Center"/>
-                        <TextBox x:Name="txt_v_to" Width="140" Margin="4,3" VerticalContentAlignment="Center"/>
-                        <Label Content="{lex:Loc ProdQuery_Part}" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                        <TextBox x:Name="txt_part_from" Width="140" Margin="4,3" VerticalContentAlignment="Center"/>
-                        <Label Content="~" VerticalAlignment="Center"/>
-                        <TextBox x:Name="txt_part_to" Width="140" Margin="4,3" VerticalContentAlignment="Center"/>
-                    </WrapPanel>
-                </StackPanel>
-            </Border>
+        <!-- 查詢條件：比照老程式的左右兩欄（左：日期/申請單號/部門/料號/除帳/列印，右：申請人/倉管員/保管人/單據/結案狀態/按鈕） -->
+        <Border Grid.Row="1" Padding="8" Margin="0,0,0,8"
+                Background="{DynamicResource MenuBackgroundBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
 
-            <DataGrid x:Name="grid_preissue" Grid.Row="1" AutoGenerateColumns="True"
-                      IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
-                      GridLinesVisibility="Horizontal"/>
-        </Grid>
+                <Grid Grid.Column="0" Margin="0,0,12,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="78"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
 
-        <TextBlock x:Name="txt_hint" Grid.Row="2" Margin="0,8,0,0" TextWrapping="Wrap"
+                    <TextBlock Grid.Row="0" Text="申請日期:" VerticalAlignment="Center" Margin="0,3" HorizontalAlignment="Right"/>
+                    <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
+                        <DatePicker x:Name="dp_p_from" Width="128" Margin="0,3" VerticalContentAlignment="Center"/>
+                        <TextBlock Text="至" VerticalAlignment="Center" Margin="6,0"/>
+                        <DatePicker x:Name="dp_p_to" Width="128" Margin="0,3" VerticalContentAlignment="Center"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="1" Text="申請單號:" VerticalAlignment="Center" Margin="0,3" HorizontalAlignment="Right"/>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
+                        <TextBox x:Name="txt_v_from" Width="132" Margin="0,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+                        <TextBlock Text="至" VerticalAlignment="Center" Margin="6,0"/>
+                        <TextBox x:Name="txt_v_to" Width="132" Margin="0,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="2" Text="部門區間:" VerticalAlignment="Center" Margin="0,3" HorizontalAlignment="Right"/>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
+                        <TextBox x:Name="txt_dept_from" Width="132" Margin="0,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+                        <TextBlock Text="至" VerticalAlignment="Center" Margin="6,0"/>
+                        <TextBox x:Name="txt_dept_to" Width="132" Margin="0,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="3" Text="料號:" VerticalAlignment="Center" Margin="0,3" HorizontalAlignment="Right"/>
+                    <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
+                        <TextBox x:Name="txt_part_from" Width="132" Margin="0,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+                        <TextBlock Text="至" VerticalAlignment="Center" Margin="6,0"/>
+                        <TextBox x:Name="txt_part_to" Width="132" Margin="0,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="4" Text="除帳單號:" VerticalAlignment="Center" Margin="0,3" HorizontalAlignment="Right"/>
+                    <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
+                        <TextBox x:Name="txt_act_vchno" Width="132" Margin="0,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+                        <TextBlock Text="列印批號:" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                        <TextBox x:Name="txt_post_batch_no" Width="132" Margin="4,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="5" Text="列印日期:" VerticalAlignment="Center" Margin="0,3" HorizontalAlignment="Right"/>
+                    <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="4,0,0,0">
+                        <TextBox x:Name="txt_print_from" Width="108" Margin="0,3" VerticalContentAlignment="Center"
+                                 ToolTip="YYYYMMDD；00000000 = 不限"/>
+                        <TextBlock Text="至" VerticalAlignment="Center" Margin="6,0"/>
+                        <TextBox x:Name="txt_print_to" Width="108" Margin="0,3" VerticalContentAlignment="Center"
+                                 ToolTip="YYYYMMDD；99999999 = 不限"/>
+                        <TextBlock Text="（YYYYMMDD；00000000／99999999 = 不限）" VerticalAlignment="Center" Margin="10,0,0,0"
+                                   FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </StackPanel>
+                </Grid>
+
+                <Border Grid.Column="1" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="8,6"
+                        Background="{DynamicResource WindowBackgroundBrush}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="150"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="140"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="申請人:" VerticalAlignment="Center" Margin="0,3"/>
+                        <TextBox x:Name="txt_p_user" Grid.Row="0" Grid.Column="1" Width="140" Margin="4,3" HorizontalAlignment="Left"
+                                 VerticalContentAlignment="Center" ToolTip="申請人工號（UPD_USER），可只填部分"/>
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="倉管員:" VerticalAlignment="Center" Margin="10,3,0,3"/>
+                        <TextBox x:Name="txt_p_keeper" Grid.Row="0" Grid.Column="3" Width="130" Margin="4,3" VerticalContentAlignment="Center"/>
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="保管人:" VerticalAlignment="Center" Margin="0,3"/>
+                        <TextBox x:Name="txt_p_custodian" Grid.Row="1" Grid.Column="1" Width="140" Margin="4,3" HorizontalAlignment="Left"
+                                 VerticalContentAlignment="Center"/>
+
+                        <GroupBox Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="4" Header="單據" Margin="0,6,0,0" Padding="4,2">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="r_p_issue" Content="領料單" GroupName="rv621DocType" IsChecked="True" Margin="0,0,14,0"/>
+                                <RadioButton x:Name="r_p_return" Content="退料單" GroupName="rv621DocType" Margin="0,0,14,0"/>
+                                <RadioButton x:Name="r_p_doc_all" Content="全部" GroupName="rv621DocType"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="4" Header="單據結案狀態" Margin="0,6,0,0" Padding="4,2">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="r_p_close_yes" Content="已結案" GroupName="rv621Close" Margin="0,0,14,0"/>
+                                <RadioButton x:Name="r_p_close_no" Content="未結案" GroupName="rv621Close" Margin="0,0,14,0"/>
+                                <RadioButton x:Name="r_p_close_all" Content="全部" GroupName="rv621Close" IsChecked="True"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="4" Orientation="Horizontal"
+                                    HorizontalAlignment="Right" Margin="0,6,0,0">
+                            <Button x:Name="btn_p_query" Content="查詢" Width="96" Padding="0,4" Click="Btn_PreIssueQuery_Click" IsDefault="True"/>
+                            <Button x:Name="btn_p_cancel" Content="取消" Width="96" Padding="0,4" Margin="8,0,0,0"
+                                    Click="Btn_PreIssueCancel_Click" ToolTip="清空查詢結果並恢復預設條件"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- 巡覽列（對應老程式的資料列巡覽按鈕）與筆數 -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,4">
+            <Button x:Name="btn_nav_first" Content="|&lt;" Width="36" Padding="0,2" Click="Btn_NavFirst_Click" ToolTip="第一筆"/>
+            <Button x:Name="btn_nav_prev" Content="&lt;" Width="36" Padding="0,2" Margin="4,0,0,0" Click="Btn_NavPrev_Click" ToolTip="上一筆"/>
+            <Button x:Name="btn_nav_next" Content="&gt;" Width="36" Padding="0,2" Margin="4,0,0,0" Click="Btn_NavNext_Click" ToolTip="下一筆"/>
+            <Button x:Name="btn_nav_last" Content="&gt;|" Width="36" Padding="0,2" Margin="4,0,0,0" Click="Btn_NavLast_Click" ToolTip="最後一筆"/>
+            <TextBlock x:Name="txt_p_state" VerticalAlignment="Center" Margin="12,0,0,0"
+                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+            <TextBlock Text="雙擊「倉庫已扣賬」的單據可打開條碼明細（同原程式）" VerticalAlignment="Center" Margin="18,0,0,0"
+                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+        </StackPanel>
+
+        <!-- 結果清單：欄位與順序對齊老程式 TFORM1 的 DBGrid1 -->
+        <DataGrid x:Name="grid_preissue" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                  GridLinesVisibility="All" SelectionMode="Single" SelectionUnit="FullRow"
+                  FrozenColumnCount="2" RowHeaderWidth="0" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                  MouseDoubleClick="Grid_PreIssue_MouseDoubleClick">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="單據CODE" Binding="{Binding [VCHNO_CODE]}" Width="64"/>
+                <DataGridTextColumn Header="單據編號" Binding="{Binding [VCHNO]}" Width="112"/>
+                <DataGridTextColumn Header="單據項次" Binding="{Binding [VCH_SEQ]}" Width="60"/>
+                <DataGridTextColumn Header="系統別" Binding="{Binding [DIVISION_CODE]}" Width="56"/>
+                <DataGridTextColumn Header="倉別" Binding="{Binding [WARE_CODE]}" Width="64"/>
+                <DataGridTextColumn Header="異動代碼" Binding="{Binding [TR_CODE]}" Width="64"/>
+                <DataGridTextColumn Header="料號" Binding="{Binding [PART_NO]}" Width="126"/>
+                <DataGridTextColumn Header="申請數量" Binding="{Binding [REQ_QTY]}" Width="72"/>
+                <DataGridTextColumn Header="實發/實退量" Binding="{Binding [ACT_QTY11]}" Width="86"/>
+                <DataGridTextColumn Header="倉管員" Binding="{Binding [IVER_ID]}" Width="58"/>
+                <DataGridTextColumn Header="單據狀態" Binding="{Binding [VCH_STATUS]}" Width="96"/>
+                <DataGridTextColumn Header="生管待簽者" Binding="{Binding [PC]}" Width="82"/>
+                <DataGridTextColumn Header="申請部門" Binding="{Binding [REQ_DEPT]}" Width="82"/>
+                <DataGridTextColumn Header="是否入庫" Binding="{Binding [STORAGE_YN]}" Width="66"/>
+                <DataGridTextColumn Header="成品發放部門" Binding="{Binding [ISSUE_DEPT]}" Width="90"/>
+                <DataGridTextColumn Header="報廢編號" Binding="{Binding [SCRAP_NO]}" Width="100"/>
+                <DataGridTextColumn Header="結案碼" Binding="{Binding [CLOSE_CODE]}" Width="66"/>
+                <DataGridTextColumn Header="生管是否已簽" Binding="{Binding [PC_CFM_YN]}" Width="86"/>
+                <DataGridTextColumn Header="品管是否已簽" Binding="{Binding [QC_CFM_YN]}" Width="86"/>
+                <DataGridTextColumn Header="會計是否已簽" Binding="{Binding [FI_CFM_YN]}" Width="86"/>
+                <DataGridTextColumn Header="I25單據編號" Binding="{Binding [I25_VCHNO]}" Width="110"/>
+                <DataGridTextColumn Header="I25單據項次" Binding="{Binding [I25_VCHSEQ]}" Width="84"/>
+                <DataGridTextColumn Header="T8單據編號" Binding="{Binding [T8_VCHNO]}" Width="110"/>
+                <DataGridTextColumn Header="T8單據項次" Binding="{Binding [T8_VCHSEQ]}" Width="80"/>
+                <DataGridTextColumn Header="實物退回" Binding="{Binding [RETURN_YN]}" Width="70"/>
+                <DataGridTextColumn Header="退回日期" Binding="{Binding [RETURN_DATE]}" Width="84"/>
+                <DataGridTextColumn Header="保管人" Binding="{Binding [CUSTODIAN_UID]}" Width="80"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock x:Name="txt_hint" Grid.Row="4" Margin="0,8,0,0" TextWrapping="Wrap"
                    Foreground="{DynamicResource TextSecondaryBrush}"/>
     </Grid>
 </UserControl>

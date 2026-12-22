@@ -79,7 +79,7 @@ namespace ORT一键报告.Models
         /// <summary>业务域：默认库（SIM44 / SIM621 / OQC / 库存都在这）</summary>
         public const string BaseDomain = "base";
 
-        /// <summary>业务域：月排程 / 准备领用（IVM540 / IVM530_MP 在 BMRP2）</summary>
+        /// <summary>业务域：月排程 / 成品領退料查詢（原 C_IVI540_BL / C_IVR621_BL；IVM540 / IVM530_MP 在 BMRP2）</summary>
         public const string ScheduleDomain = "schedule";
 
         /// <summary>SAP 环境默认数据源（actelap 那批程式用的 BSFC 库：SIM44 / SIM621 / OQC）</summary>
@@ -92,7 +92,7 @@ namespace ORT一键报告.Models
         public string DataSource { get; set; } = "NT_BSFC.WORLD";
 
         /// <summary>
-        /// 月排程 / 准备领用用的数据源：这两张表（IVM540 / IVM530_MP）在 BMRP2 库，
+        /// 月排程 / 成品領退料查詢用的数据源：这两张表（IVM540 / IVM530_MP）在 BMRP2 库，
         /// 旧程式 C_IVI540_BL / C_IVR621_BL 的 BDE 别名就是 bmrp2 → AIX_BMRP2.world。
         /// 留空表示和默认库一样。
         /// </summary>

@@ -706,13 +706,23 @@ namespace ORT一键报告.Services.Sap
                 () => ToTable(_client.QueryIvm540Schedule(dateFrom, dateTo, lineNo, partNo, ProductionDivision(), limit)));
         }
 
-        /// <summary>准备领用单（IVM530_MP）查询</summary>
-        public System.Data.DataTable QueryPrepareIssue(string dateFrom, string dateTo, string user, string vchnoFrom,
-            string vchnoTo, string partFrom, string partTo, int limit = 500)
+        /// <summary>
+        /// 成品領退料查詢（原 C_IVR621_BL，APITECH.IVM530_MP；不是材料領退的 IVM530 / C_IVM530_BL）。
+        /// 這張表在 BAP 庫（BMRP2），查完 RunOnSource 會切回原資料源。
+        /// </summary>
+        public System.Data.DataTable QueryFinishedGoodsIssue(FinishedGoodsIssueFilter filter)
         {
             RequireLogin();
             return RunOnSource(SapSettings.ScheduleDomain,
-                () => ToTable(_client.QueryPrepareIssue(dateFrom, dateTo, user, vchnoFrom, vchnoTo, partFrom, partTo, limit)));
+                () => ToTable(_client.QueryFinishedGoodsIssue(filter ?? new FinishedGoodsIssueFilter())));
+        }
+
+        /// <summary>成品領退料查詢的條碼明細（原 C_IVR621_BL TFORM2：IVM530_MP + IVM530_MP_MTL），唯讀</summary>
+        public System.Data.DataTable QueryFinishedGoodsIssueDetail(string vchno, string vchSeq)
+        {
+            RequireLogin();
+            return RunOnSource(SapSettings.ScheduleDomain,
+                () => ToTable(_client.QueryFinishedGoodsIssueDetail(vchno, vchSeq)));
         }
 
         /// <summary>

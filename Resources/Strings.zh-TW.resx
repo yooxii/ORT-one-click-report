@@ -4243,10 +4243,10 @@
     <value>仿原小工令生產計劃查詢：制程/日期/版本/線別/機種/工令過濾，支援 BY版本、備份庫、最新版本；含工令生產狀況、機種查詢、月排程與下載</value>
   </data>
   <data name="SpPrograms_PreIssue_Name" xml:space="preserve">
-    <value>準備領用（預領匯入來源）</value>
+    <value>成品領退料查詢（C_IVR621_BL）</value>
   </data>
   <data name="SpPrograms_PreIssue_Desc" xml:space="preserve">
-    <value>原生查詢 SAP和BAP 準備領用單（IVM530_MP），依單據日期/單據號/料號過濾；預領匯入來自這裡</value>
+    <value>仿 C_IVR621_BL 成品領退料查詢作業：依申請日期/申請人/倉管員/申請單號/部門/料號/除帳單號/列印批號/列印日期/單據/結案狀態查詢 IVM530_MP；已扣賬單據可雙擊查看條碼明細</value>
   </data>
   <data name="Plans_Batch_SapToolTip" xml:space="preserve">
     <value>把清單裡選取的那筆（沒選就用第一筆）帶到 SAP和BAP 工令登記視窗，工令/線別/日期/數量已預填</value>

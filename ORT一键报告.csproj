@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.22.2</ApplicationVersion>
+    <ApplicationVersion>0.6.23.0</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -197,6 +197,7 @@
     <Compile Include="Models\LoginCredential.cs" />
     <Compile Include="Models\SapCredential.cs" />
     <Compile Include="Models\StockQueryModels.cs" />
+    <Compile Include="Models\FinishedGoodsIssueModels.cs" />
     <Compile Include="Models\SapAdminCredentialRow.cs" />
     <Compile Include="Models\SpProgramCatalog.cs" />
     <Compile Include="Services\LocalSettingsStore.cs" />
@@ -362,6 +363,9 @@
     </Compile>
     <Compile Include="Plans\Views\WindowPreIssueChanges.xaml.cs">
       <DependentUpon>WindowPreIssueChanges.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\WindowFinishedGoodsIssueDetail.xaml.cs">
+      <DependentUpon>WindowFinishedGoodsIssueDetail.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowPreIssueReminder.xaml.cs">
       <DependentUpon>WindowPreIssueReminder.xaml</DependentUpon>
@@ -785,6 +789,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Plans\Views\WindowPreIssueChanges.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Plans\Views\WindowFinishedGoodsIssueDetail.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

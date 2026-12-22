@@ -21,7 +21,7 @@ namespace ORT一键报告.Models
         /// <summary>SAP 环境（BSFC：actelap 那批程式，SIM44 / OQC / 库存 / ORT e-Lab）</summary>
         Sap,
 
-        /// <summary>BAP 环境（BMRP2：acbelap 那批程式，小工令 / 准备领用 / 月排程）</summary>
+        /// <summary>BAP 环境（BMRP2：acbelap 那批程式，小工令 / 成品領退料查詢 / 月排程）</summary>
         Bap,
     }
 
@@ -123,7 +123,7 @@ namespace ORT一键报告.Models
                 Zone = SpProgramZone.Bap,
                 NameKey = "SpPrograms_PreIssue_Name",
                 DescriptionKey = "SpPrograms_PreIssue_Desc",
-                // 原生查询（IVM530_MP）
+                // 原生查询（原 C_IVR621_BL：IVM530_MP / IVM530_MP_MTL；不是材料領退的 IVM530）
                 Kind = SpProgramKind.Internal,
                 DefaultPath = @"C:\acbelap\C_IVR621_BL.EXE",
             },

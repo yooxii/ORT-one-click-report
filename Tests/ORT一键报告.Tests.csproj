@@ -83,6 +83,7 @@
     <Compile Include="SapBapCatalogTests.cs" />
     <Compile Include="OrtReportPdfTests.cs" />
     <Compile Include="StockQueryTests.cs" />
+    <Compile Include="FinishedGoodsIssueTests.cs" />
     <Compile Include="SapSourceRestoreTests.cs" />
     <Compile Include="DatabaseRecoveryTests.cs" />
     <Compile Include="DatabaseFolderConfigTests.cs" />

@@ -285,18 +285,41 @@ namespace SapBridge
                     return;
                 }
 
-                case "preissuequery":
+                case "finishedissuequery":
                 {
                     RequireLogin(repo);
-                    List<Dictionary<string, object>> rows = new ProductionRepository(repo).PrepareIssue(
-                        BridgeProtocol.Str(request, "dateFrom"),
-                        BridgeProtocol.Str(request, "dateTo"),
-                        BridgeProtocol.Str(request, "user"),
-                        BridgeProtocol.Str(request, "vchnoFrom"),
-                        BridgeProtocol.Str(request, "vchnoTo"),
-                        BridgeProtocol.Str(request, "partFrom"),
-                        BridgeProtocol.Str(request, "partTo"),
-                        BridgeProtocol.Int(request, "limit", 500));
+                    var filter = new ProductionRepository.Rv621Filter
+                    {
+                        DateFrom = BridgeProtocol.Str(request, "dateFrom"),
+                        DateTo = BridgeProtocol.Str(request, "dateTo"),
+                        Applicant = BridgeProtocol.Str(request, "applicant"),
+                        Keeper = BridgeProtocol.Str(request, "keeper"),
+                        VchnoFrom = BridgeProtocol.Str(request, "vchnoFrom"),
+                        VchnoTo = BridgeProtocol.Str(request, "vchnoTo"),
+                        DeptFrom = BridgeProtocol.Str(request, "deptFrom"),
+                        DeptTo = BridgeProtocol.Str(request, "deptTo"),
+                        PartFrom = BridgeProtocol.Str(request, "partFrom"),
+                        PartTo = BridgeProtocol.Str(request, "partTo"),
+                        ActVchno = BridgeProtocol.Str(request, "actVchno"),
+                        PostBatchNo = BridgeProtocol.Str(request, "postBatchNo"),
+                        PrintDateFrom = BridgeProtocol.Str(request, "printDateFrom"),
+                        PrintDateTo = BridgeProtocol.Str(request, "printDateTo"),
+                        DocType = BridgeProtocol.Str(request, "docType"),
+                        CloseState = BridgeProtocol.Str(request, "closeState"),
+                        Custodian = BridgeProtocol.Str(request, "custodian"),
+                        Limit = BridgeProtocol.Int(request, "limit", 5000),
+                    };
+                    List<Dictionary<string, object>> rows = new ProductionRepository(repo).FinishedGoodsIssue(filter);
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["rows"] = rows, ["count"] = rows.Count });
+                    return;
+                }
+
+                case "finishedissuedetail":
+                {
+                    RequireLogin(repo);
+                    List<Dictionary<string, object>> rows = new ProductionRepository(repo).FinishedGoodsIssueDetail(
+                        BridgeProtocol.Str(request, "vchno"),
+                        BridgeProtocol.Str(request, "vchSeq"));
                     Write(new Dictionary<string, object> { ["ok"] = true, ["rows"] = rows, ["count"] = rows.Count });
                     return;
                 }

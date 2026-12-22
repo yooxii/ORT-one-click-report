@@ -448,7 +448,7 @@ namespace ORT一键报告.Main.Views
         /// <summary>SAP 環境（actelap 那批：SIM44 / SIM621 / OQC / 庫存所在的 BSFC 庫）登入</summary>
         private void Menu_LoginSap_Click(object sender, RoutedEventArgs e) => LoginTo(SapSettings.DefaultSapSource);
 
-        /// <summary>BAP 環境（acbelap 那批：小工令 / 月排程 / 準備領用所在的 BMRP2 庫）登入</summary>
+        /// <summary>BAP 環境（acbelap 那批：小工令 / 月排程 / 成品領退料查詢所在的 BMRP2 庫）登入</summary>
         private void Menu_LoginBap_Click(object sender, RoutedEventArgs e) => LoginTo(SapSettings.DefaultBapSource);
 
         private void LoginTo(string dataSource)

@@ -493,21 +493,46 @@ namespace ORT一键报告.Services.Sap
             return reply["rows"] as JArray ?? [];
         }
 
-        /// <summary>准备领用单（IVM530_MP）：按单据日期区间 / 单据号区间 / 料号区间 / 制单人查</summary>
-        public JArray QueryPrepareIssue(string dateFrom, string dateTo, string user, string vchnoFrom, string vchnoTo,
-            string partFrom, string partTo, int limit = 500)
+        /// <summary>
+        /// 成品領退料查詢（原 C_IVR621_BL，APITECH.IVM530_MP）：完整條件見 FinishedGoodsIssueFilter
+        /// （申請日期、申請人、倉管員、申請單號、部門區間、料號、除帳單號、列印批號、列印日期、單據、結案狀態、保管人）。
+        /// </summary>
+        public JArray QueryFinishedGoodsIssue(FinishedGoodsIssueFilter filter)
+        {
+            filter ??= new FinishedGoodsIssueFilter();
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "finishedissuequery",
+                ["dateFrom"] = filter.DateFrom ?? "",
+                ["dateTo"] = filter.DateTo ?? "",
+                ["applicant"] = filter.Applicant ?? "",
+                ["keeper"] = filter.Keeper ?? "",
+                ["vchnoFrom"] = filter.VchnoFrom ?? "",
+                ["vchnoTo"] = filter.VchnoTo ?? "",
+                ["deptFrom"] = filter.DeptFrom ?? "",
+                ["deptTo"] = filter.DeptTo ?? "",
+                ["partFrom"] = filter.PartFrom ?? "",
+                ["partTo"] = filter.PartTo ?? "",
+                ["actVchno"] = filter.ActVchno ?? "",
+                ["postBatchNo"] = filter.PostBatchNo ?? "",
+                ["printDateFrom"] = filter.PrintDateFrom ?? "",
+                ["printDateTo"] = filter.PrintDateTo ?? "",
+                ["docType"] = filter.DocType ?? "",
+                ["closeState"] = filter.CloseState ?? "",
+                ["custodian"] = filter.Custodian ?? "",
+                ["limit"] = filter.Limit,
+            }, 90000);
+            return reply["rows"] as JArray ?? [];
+        }
+
+        /// <summary>成品領退料查詢的條碼明細（原 C_IVR621_BL TFORM2）：IVM530_MP + IVM530_MP_MTL</summary>
+        public JArray QueryFinishedGoodsIssueDetail(string vchno, string vchSeq)
         {
             JObject reply = Send(new JObject
             {
-                ["op"] = "preissuequery",
-                ["dateFrom"] = dateFrom ?? "",
-                ["dateTo"] = dateTo ?? "",
-                ["user"] = user ?? "",
-                ["vchnoFrom"] = vchnoFrom ?? "",
-                ["vchnoTo"] = vchnoTo ?? "",
-                ["partFrom"] = partFrom ?? "",
-                ["partTo"] = partTo ?? "",
-                ["limit"] = limit,
+                ["op"] = "finishedissuedetail",
+                ["vchno"] = vchno ?? "",
+                ["vchSeq"] = vchSeq ?? "",
             }, 60000);
             return reply["rows"] as JArray ?? [];
         }

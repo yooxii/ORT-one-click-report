@@ -4630,10 +4630,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Mirrors C_IVI540_BL: filter by PCB/date/version/line/part/MO with BY version, backup DB and latest version modes; includes MO status, model query, monthly schedule and export.</value>
   </data>
   <data name="SpPrograms_PreIssue_Name" xml:space="preserve">
-    <value>Prepare issue (pre-issue import source)</value>
+    <value>Finished-goods issue/return query (C_IVR621_BL)</value>
   </data>
   <data name="SpPrograms_PreIssue_Desc" xml:space="preserve">
-    <value>Query SAP和BAP prepare-issue vouchers natively (IVM530_MP) by date / voucher / part; the pre-issue import comes from here</value>
+    <value>C_IVR621_BL-style finished-goods issue/return query on IVM530_MP by application date / applicant / keeper / voucher range / department / part / write-off voucher / print batch / print date / document type / close state; already-posted vouchers open barcode details on double-click</value>
   </data>
   <data name="Plans_Batch_SapToolTip" xml:space="preserve">
     <value>Open the SAP和BAP work order entry for the selected row (or the first one) with values pre-filled</value>
