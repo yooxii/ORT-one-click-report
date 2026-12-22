@@ -82,6 +82,22 @@ namespace ORT一键报告.Models
             string date = DateKey(requisition.RequisitionDate);
             return all.Where(p => SameText(p.ModelName, model) && DateKey(p.StartDate) == date).ToList();
         }
+
+        /// <summary>机种系列取机种名去掉首尾空白后的前 6 个字符（不区分大小写）；空机种返回空串。</summary>
+        public const int ModelSeriesLength = 6;
+
+        public static string ModelSeriesKey(string model)
+        {
+            string text = Clean(model);
+            return text.Length <= ModelSeriesLength ? text : text.Substring(0, ModelSeriesLength);
+        }
+
+        public static bool SameModelSeries(string left, string right)
+        {
+            string a = ModelSeriesKey(left);
+            string b = ModelSeriesKey(right);
+            return a.Length > 0 && b.Length > 0 && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     /// <summary>eLab 查询结果与本地计划/领退记录的匹配规则。</summary>

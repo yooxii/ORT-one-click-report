@@ -23,6 +23,12 @@ namespace ORT一键报告.Plans.Views
         /// <summary>点「自动上传」后带出的选中项；窗口关闭后由调用方执行真正的自动补录+上传</summary>
         public OrtReportCompletionItem AutoUploadItem { get; private set; }
 
+        /// <summary>点的是「覆盖上传」并已确认：调用方上传时允许覆盖 eLab 已有压缩包 / 共享同名 zip</summary>
+        public bool OverwriteUpload { get; private set; }
+
+        /// <summary>窗口内重新检查后出现 No Pass，已把计划报告状态改为进行中；调用方可据此刷新计划表</summary>
+        public bool ReportStatusChanged { get; private set; }
+
         public WindowOrtReportCompletion(IEnumerable<OrtReportCompletionItem> items, string sourceLabel)
         {
             InitializeComponent();
@@ -50,6 +56,7 @@ namespace ORT一键报告.Plans.Views
             btn_openPackage.IsEnabled = item != null && !string.IsNullOrWhiteSpace(item.PackagePath)
                                         && System.IO.File.Exists(item.PackagePath);
             btn_autoUpload.IsEnabled = item != null && item.PlanId > 0 && item.FolderExists;
+            btn_autoUpload.Content = item?.ElabPackageExists == true ? "覆盖上传" : "自动上传";
             OrtReportCheckResult result = item?.Result;
             btn_manualPass.IsEnabled = item != null && item.FolderExists && result != null
                                        && (result.ManualPass || (!result.Ok && result.Issues.Count > 0));
@@ -169,6 +176,27 @@ namespace ORT一键报告.Plans.Views
                 MessageBoxEx.Show(this, "未找到报告文件夹，请先更新报告索引。", "自动上传");
                 return;
             }
+            if (item.ElabPackageExists)
+            {
+                string existing = string.IsNullOrWhiteSpace(item.ElabPackageName) ? "" : item.ElabPackageName;
+                if (!string.IsNullOrWhiteSpace(item.ElabPackageVersion))
+                {
+                    existing += (existing.Length > 0 ? " / " : "") + item.ElabPackageVersion;
+                }
+                string ask = "eLab 系统里这条记录已有压缩包"
+                    + (existing.Length > 0 ? $"（{existing}）" : "")
+                    + "。\n是否覆盖上传？\n\n覆盖会替换共享目录里的压缩包并更新 eLab 的同一条记录。";
+                if (MessageBoxEx.Show(this, ask, "覆盖上传", MessageBoxButton.YesNo, MessageBoxImage.Warning)
+                    != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+                OverwriteUpload = true;
+            }
+            else
+            {
+                OverwriteUpload = false;
+            }
             AutoUploadItem = item;
             DialogResult = true;
         }
@@ -269,6 +297,30 @@ namespace ORT一键报告.Plans.Views
                 ReportLink link = new ReportLink { ReportDir = folder };
                 OrtReportCompletionItem refreshed = await Task.Run(() =>
                     OrtReportCheckService.CheckCompletion(plan, link, settings));
+                // 重新检查（例如取消人工判定后）又变成 No Pass：计划报告状态改回进行中
+                if (!refreshed.Result.Ok)
+                {
+                    try
+                    {
+                        OrtReportStatusService status =
+                            App.ServiceProvider?.GetService(typeof(OrtReportStatusService)) as OrtReportStatusService;
+                        if (status != null && status.MarkLocalCheckNotPass(new[] { refreshed.PlanId }) > 0)
+                        {
+                            ReportStatusChanged = true;
+                        }
+                    }
+                    catch (Exception statusEx)
+                    {
+                        // 状态回写失败不影响重新检查结果展示
+                        System.Diagnostics.Debug.WriteLine(statusEx);
+                    }
+                }
+                if (index >= 0 && index < _items.Count)
+                {
+                    refreshed.ElabPackageExists = _items[index].ElabPackageExists;
+                    refreshed.ElabPackageName = _items[index].ElabPackageName;
+                    refreshed.ElabPackageVersion = _items[index].ElabPackageVersion;
+                }
                 if (index >= 0 && index < _items.Count && grid_results.SelectedIndex == index)
                 {
                     _items[index] = refreshed;

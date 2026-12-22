@@ -391,12 +391,6 @@ namespace ORT一键报告.Plans.Views
             MenuItem descending = new() { Header = LanguageService.Get("Common_Descending") };
             descending.Click += (s, args) => ApplySort(grid, property, ListSortDirection.Descending);
             menu.Items.Add(descending);
-            menu.Items.Add(new MenuItem
-            {
-                Header = LanguageService.Get("Sort_HeaderMultiHint"),
-                IsEnabled = false,
-                FontSize = 11
-            });
 
             // 计划表：显示/隐藏列（原先在 视图→列 与 领退表右键菜单里，现在统一放这里）
             if (isPlan)
@@ -2425,6 +2419,23 @@ namespace ORT一键报告.Plans.Views
 
         private Plan CurrentPlan => (dg_plans.CurrentCell.Item as Plan) ?? dg_plans.SelectedItem as Plan;
 
+        /// <summary>右键「筛选同机种系列」：取所点机种的前 6 个字符，只保留同前缀的机种（不弹提示）。</summary>
+        private void Menu_FilterSameModelSeries_Click(object sender, RoutedEventArgs e)
+        {
+            Plan plan = CurrentPlan;
+            string series = OrtPlanPairRules.ModelSeriesKey(plan?.ModelName);
+            if (series.Length == 0)
+            {
+                return;
+            }
+            List<string> options = _vm.GetColumnValues(true, nameof(Plan.ModelName));
+            List<string> selected = options
+                .Where(value => string.Equals(OrtPlanPairRules.ModelSeriesKey(value), series, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            _vm.SetColumnFilter(true, nameof(Plan.ModelName), LanguageService.Get("Plans_ModelName"), options, selected);
+            RefreshHeaderStyles();
+        }
+
         private async void Menu_CheckPlanCompletion_Click(object sender, RoutedEventArgs e)
         {
             if (_vm.HasPendingChanges)
@@ -2496,6 +2507,19 @@ namespace ORT一键报告.Plans.Views
                 List<OrtReportCompletionItem> items = await Task.Run(() =>
                     snapshots.Select(x => OrtReportCheckService.CheckCompletion(
                         x.Plan, x.Link, completionSettings)).ToList());
+                // 检查完成情况为 No Pass：把对应计划的报告状态改为「进行中」、状况改为 Ongoing
+                MarkFailedCompletionStatus(items);
+                // 打开窗口前先查 eLab：已有压缩包的计划，把按钮显示成「覆盖上传」并确认后才覆盖
+                Dictionary<long, OrtReportRecord> existingPackages = await FindElabUploadedPackagesAsync(plans);
+                foreach (OrtReportCompletionItem item in items)
+                {
+                    if (existingPackages.TryGetValue(item.PlanId, out OrtReportRecord existing) && existing != null)
+                    {
+                        item.ElabPackageExists = true;
+                        item.ElabPackageName = existing.FileName ?? "";
+                        item.ElabPackageVersion = existing.FileVer ?? "";
+                    }
+                }
                 WindowOrtReportCompletion window = new(items, sourceLabel)
                 {
                     Owner = this
@@ -2503,9 +2527,13 @@ namespace ORT一键报告.Plans.Views
                 window.ShowDialog();
                 if (window.AutoUploadItem != null)
                 {
-                    // 「检查完成情况」窗口里点了「自动上传」：对选中的那条计划走与右键自动上传相同的流程
+                    // 「检查完成情况」窗口里点了「自动上传」/「覆盖上传」：对选中的那条计划走与右键自动上传相同的流程
                     OrtReportCompletionItem upload = window.AutoUploadItem;
-                    await RunSilentAutoAsync(upload.PlanId, null, _vm.FindReportLink(upload.JobNo));
+                    await RunSilentAutoAsync(upload.PlanId, null, _vm.FindReportLink(upload.JobNo), window.OverwriteUpload);
+                }
+                else if (window.ReportStatusChanged)
+                {
+                    _vm.Refresh();
                 }
             }
             catch (Exception ex)
@@ -2516,6 +2544,79 @@ namespace ORT一键报告.Plans.Views
             finally
             {
                 _ = _checkCompletionRunning.Remove(key);
+            }
+        }
+
+        /// <summary>
+        /// 检查完成情况为 No Pass 的计划：把计划表「报告状态」改成「进行中」（对应 Ongoing），
+        /// 完成状况改成 Ongoing；成功/人工通过的计划不动。
+        /// </summary>
+        private void MarkFailedCompletionStatus(IReadOnlyList<OrtReportCompletionItem> items)
+        {
+            List<long> failedIds = (items ?? Array.Empty<OrtReportCompletionItem>())
+                .Where(i => i != null && i.PlanId > 0 && i.Result != null && !i.Result.Ok)
+                .Select(i => i.PlanId).Distinct().ToList();
+            if (failedIds.Count == 0)
+            {
+                return;
+            }
+            try
+            {
+                OrtReportStatusService status = App.ServiceProvider.GetRequiredService<OrtReportStatusService>();
+                status.MarkLocalCheckNotPass(failedIds);
+                _vm.Refresh();
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "检查完成情况未通过后更新计划报告状态失败");
+            }
+        }
+
+        /// <summary>
+        /// 查 eLab：这些计划里哪些已有压缩包（已上传记录）。查不到/未登录/查询失败时返回空，
+        /// 窗口按钮按普通「自动上传」处理；真正的上传前服务还会再查一次 eLab。
+        /// </summary>
+        private async Task<Dictionary<long, OrtReportRecord>> FindElabUploadedPackagesAsync(IReadOnlyList<Plan> plans)
+        {
+            var result = new Dictionary<long, OrtReportRecord>();
+            try
+            {
+                if (!_sap.IsLoggedIn)
+                {
+                    await Task.Run(() => _sap.TryAutoLogin(out _));
+                }
+                if (!_sap.IsLoggedIn || plans == null || plans.Count == 0)
+                {
+                    return result;
+                }
+                HashSet<long> ids = plans.Select(p => p.Id).ToHashSet();
+                return await Task.Run(() =>
+                {
+                    List<Plan> allPlans = _autoUpload.LoadPlans();
+                    List<Requisition> allReqs = _autoUpload.LoadRequisitions();
+                    List<Plan> targets = allPlans.Where(p => ids.Contains(p.Id)).ToList();
+                    if (targets.Count == 0)
+                    {
+                        return new Dictionary<long, OrtReportRecord>();
+                    }
+                    List<DateTime> dates = targets.Where(p => p.StartDate.HasValue)
+                        .Select(p => p.StartDate.Value.Date).ToList();
+                    string dateFrom = dates.Count > 0 ? dates.Min().ToString("yyyyMMdd") : "";
+                    string dateTo = dates.Count > 0 ? dates.Max().ToString("yyyyMMdd") : "";
+                    List<OrtReportRecord> elabRows = OrtReportStatusService.QueryElabByModels(_sap,
+                        targets.Select(p => p.ModelName), dateFrom, dateTo, out string error);
+                    if (error.Length > 0)
+                    {
+                        _logger.Warn("检查完成情况时查询 eLab 失败：" + error);
+                        return new Dictionary<long, OrtReportRecord>();
+                    }
+                    return OrtReportCompletionElabRules.UploadedRecords(targets, allReqs, elabRows);
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "检查完成情况时查询 eLab 是否已有压缩包失败");
+                return result;
             }
         }
 
@@ -2574,7 +2675,7 @@ namespace ORT一键报告.Plans.Views
             await RunSilentAutoAsync(plan.Id, req.Id, _vm.FindReportLink(plan.JobNo));
         }
 
-        private async Task RunSilentAutoAsync(long planId, long? requisitionId, ReportLink link)
+        private async Task RunSilentAutoAsync(long planId, long? requisitionId, ReportLink link, bool overwrite = false)
         {
             if (_silentAutoRunning.Contains(planId))
             {
@@ -2627,7 +2728,7 @@ namespace ORT一键报告.Plans.Views
                             Requisition req = requisitionId.HasValue
                                 ? reqs.FirstOrDefault(r => r.Id == requisitionId.Value)
                                 : (plan == null ? null : OrtPlanPairRules.RequisitionsForPlan(plan, reqs).FirstOrDefault());
-                            return _autoUpload.RunSinglePlan(plan, req, link, settings);
+                            return _autoUpload.RunSinglePlan(plan, req, link, settings, overwrite: overwrite);
                         });
                         break;
                     }
@@ -3378,12 +3479,6 @@ namespace ORT一键报告.Plans.Views
             };
             defaultItem.Click += (s, e) => ApplySort(grid, null, ListSortDirection.Descending);
             parent.Items.Add(defaultItem);
-            parent.Items.Add(new MenuItem
-            {
-                Header = LanguageService.Get("Sort_MultiHint"),
-                IsEnabled = false,
-                FontSize = 11
-            });
             parent.Items.Add(new Separator());
 
             foreach (DataGridColumn column in grid.Columns)

@@ -40,6 +40,13 @@ namespace ORT一键报告.Models
 
         public string PackagePath => Result?.Zip ?? string.Empty;
 
+        /// <summary>打开「检查完成情况」时查 eLab：这条计划是否已经有压缩包（报告已上传）</summary>
+        public bool ElabPackageExists { get; set; }
+
+        public string ElabPackageName { get; set; } = string.Empty;
+
+        public string ElabPackageVersion { get; set; } = string.Empty;
+
         public string Message
         {
             get

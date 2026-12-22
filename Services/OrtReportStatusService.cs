@@ -76,6 +76,29 @@ namespace ORT一键报告.Services
             return SyncCore(ids, ct, out error);
         }
 
+        /// <summary>
+        /// 本地「检查完成情况」为不通过（No Pass）时：把计划表的报告状态改为「进行中」、
+        /// 完成状况改为 Ongoing（与 eLab 判定「未上传」时的对应关系一致），并记下检查时间。
+        /// </summary>
+        public int MarkLocalCheckNotPass(IEnumerable<long> planIds)
+        {
+            List<long> ids = (planIds ?? Enumerable.Empty<long>()).Where(id => id > 0).Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                return 0;
+            }
+            DateTime now = DateTime.Now;
+            int updated = _db.FreeSql.Update<Plan>()
+                .Set(p => p.ReportStatus, ReportStatusKind.InProgress)
+                .Set(p => p.Status, ReportVerdictRules.PlanStatusOngoing)
+                .Set(p => p.ReportCheckedAt, now)
+                .Set(p => p.UpdatedAt, now)
+                .Where(p => ids.Contains(p.Id))
+                .ExecuteAffrows();
+            _logger.Info($"报告完成情况检查不通过，计划报告状态改为「{ReportStatusKind.InProgress}」/ 状况 Ongoing：{updated} 条");
+            return updated;
+        }
+
         private int SyncCore(HashSet<long> onlyIds, CancellationToken ct, out string error)
         {
             error = string.Empty;

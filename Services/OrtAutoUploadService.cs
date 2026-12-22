@@ -390,8 +390,11 @@ namespace ORT一键报告.Services
             row.MatchedFilePath = record.FilePath;
         }
 
-        /// <summary>执行一笔报告上传。写前重新查询 eLab；目标冲突/已有不同报告一律不覆盖。</summary>
-        public OrtAutoReportRow ExecuteUploadReport(OrtAutoReportRow input, SapSettings settings)
+        /// <summary>
+        /// 执行一笔报告上传。写前重新查询 eLab；默认目标冲突/已有不同报告一律不覆盖，
+        /// 只有 overwrite=true（用户在「检查完成情况」窗口确认过「覆盖上传」）才允许覆盖共享 zip 并回写同一条 SIM621。
+        /// </summary>
+        public OrtAutoReportRow ExecuteUploadReport(OrtAutoReportRow input, SapSettings settings, bool overwrite = false)
         {
             OrtAutoReportRow row = input ?? new OrtAutoReportRow();
             try
@@ -422,14 +425,17 @@ namespace ORT一键报告.Services
                 FillMatched(row, record);
                 if (OrtElabMatchRules.IsUploaded(record))
                 {
-                    if (OrtPlanPairRules.SameText(record.FileName, row.ReportName))
+                    if (!overwrite && OrtPlanPairRules.SameText(record.FileName, row.ReportName))
                     {
                         row.Status = "已上传";
                         row.Message = "eLab 已有相同报告，跳过";
                         row.CanUpload = false;
                         return row;
                     }
-                    return FailReport(row, $"eLab 已有不同报告：{record.FileName}");
+                    if (!overwrite)
+                    {
+                        return FailReport(row, $"eLab 已有不同报告：{record.FileName}");
+                    }
                 }
                 if (string.IsNullOrWhiteSpace(finalResult))
                 {
@@ -442,14 +448,14 @@ namespace ORT一键报告.Services
                     return FailReport(row, "报告共享 " + OrtUploadService.ReportShareRoot + " 访问不可用");
                 string zipName = Path.GetFileName(row.Zip);
                 string target = Path.Combine(OrtUploadService.ReportShareRoot, zipName);
-                if (File.Exists(target))
+                if (!overwrite && File.Exists(target))
                     return FailReport(row, "共享已存在同名 zip：" + zipName + "（不自动覆盖）");
 
                 (bool ok, string message, string filePath, bool needOverwrite) = _upload.Upload(record, row.Zip,
-                    row.ReportName, fileVer, finalResult, settings.OrtUploadUser.Trim(), endDate, overwrite: false);
+                    row.ReportName, fileVer, finalResult, settings.OrtUploadUser.Trim(), endDate, overwrite: overwrite);
                 if (!ok)
                 {
-                    return FailReport(row, needOverwrite ? "共享已存在同名 zip（不自动覆盖）" : message);
+                    return FailReport(row, needOverwrite && !overwrite ? "共享已存在同名 zip（不自动覆盖）" : message);
                 }
                 row.Result = finalResult;
                 row.EndDate = endDate;
@@ -528,7 +534,7 @@ namespace ORT一键报告.Services
         /* ###############################  右键静默单条  ################################ */
 
         public OrtAutoRunOutcome RunSinglePlan(Plan plan, Requisition req, ReportLink link, SapSettings settings,
-            Action<string> log = null, CancellationToken ct = default)
+            Action<string> log = null, CancellationToken ct = default, bool overwrite = false)
         {
             var outcome = new OrtAutoRunOutcome();
             try
@@ -616,6 +622,17 @@ namespace ORT一键报告.Services
                 OrtReportCheckResult check = OrtReportCheckService.CheckAndPack(reportFolder, options, log);
                 if (!check.Ok)
                 {
+                    // 检查完成情况 No Pass：计划表报告状态改为「进行中」、状况 Ongoing
+                    try
+                    {
+                        _status.MarkLocalCheckNotPass(new[] { dbPlan.Id });
+                        dbPlan.ReportStatus = ReportStatusKind.InProgress;
+                        dbPlan.Status = ReportVerdictRules.PlanStatusOngoing;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Warn(ex, "报告检查未通过后更新计划报告状态失败");
+                    }
                     outcome.Message = "报告检查未通过：" + Shorten(string.Join("；", check.Issues), 220);
                     return outcome;
                 }
@@ -648,22 +665,25 @@ namespace ORT一键报告.Services
                 {
                     string existingZip = Path.Combine(OrtUploadService.ReportShareRoot,
                         Path.GetFileName(existing.FilePath));
-                    if (!File.Exists(existingZip))
+                    if (!File.Exists(existingZip) && !overwrite)
                     {
                         outcome.Message = "eLab 标记已上传但共享报告文件不存在，需人工核对";
                         return outcome;
                     }
-                    if (OrtPlanPairRules.SameText(existing.FileName, reportName))
+                    if (!overwrite && OrtPlanPairRules.SameText(existing.FileName, reportName))
                     {
                         outcome.Ok = true;
                         outcome.AlreadyDone = true;
                         outcome.Message = $"已上传（{existing.FileName} / {existing.FileVer}），无需重复处理";
                         return outcome;
                     }
-                    outcome.Message = $"eLab 已有不同报告：{existing.FileName}，不自动覆盖";
-                    return outcome;
+                    if (!overwrite)
+                    {
+                        outcome.Message = $"eLab 已有不同报告：{existing.FileName}，不自动覆盖";
+                        return outcome;
+                    }
                 }
-                if (existing == null && File.Exists(Path.Combine(OrtUploadService.ReportShareRoot, zipName)))
+                if (!overwrite && existing == null && File.Exists(Path.Combine(OrtUploadService.ReportShareRoot, zipName)))
                 {
                     outcome.Message = "共享已存在同名 zip：" + zipName + "（不自动覆盖）";
                     return outcome;
@@ -692,6 +712,12 @@ namespace ORT一键报告.Services
                         TestResult = check.TestResult ?? ""
                     }
                 };
+                // 覆盖上传：在 eLab 现有版本上递增（与手工上传窗口一样 A01 → A02），不沿用旧版本号
+                if (overwrite && !string.IsNullOrWhiteSpace(reportRow.FileVer) && existing != null
+                    && OrtElabMatchRules.IsUploaded(existing))
+                {
+                    reportRow.FileVer = OrtUploadService.SuggestVersion(existing);
+                }
                 if (string.IsNullOrWhiteSpace(reportRow.Result))
                     reportRow.Result = (existing?.Result ?? "").Trim().ToUpperInvariant();
                 if (string.IsNullOrWhiteSpace(reportRow.Result))
@@ -734,11 +760,12 @@ namespace ORT一键报告.Services
 
                 reportRow.CanUpload = true;
                 reportRow.Status = "待上传";
-                reportRow = ExecuteUploadReport(reportRow, settings);
+                reportRow = ExecuteUploadReport(reportRow, settings, overwrite: overwrite);
                 outcome.Uploaded = reportRow.Status == "已上传";
                 outcome.Ok = outcome.Uploaded;
                 outcome.Message = outcome.Uploaded
-                    ? (outcome.Inserted ? "已补录并上传：" + reportRow.Message : reportRow.Message)
+                    ? (overwrite ? "已覆盖上传：" + reportRow.Message
+                        : (outcome.Inserted ? "已补录并上传：" + reportRow.Message : reportRow.Message))
                     : (outcome.Inserted ? "记录已补录，但报告上传失败：" + reportRow.Message : reportRow.Message);
                 _ = SyncStatuses(new[] { dbPlan.Id });
                 return outcome;
