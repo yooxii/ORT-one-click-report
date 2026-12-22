@@ -92,7 +92,7 @@ namespace ORT一键报告.Services
             string configured = FolderUtil.Normalize(_settings.GetText(SettingFolderKey));
             if (string.IsNullOrEmpty(configured))
             {
-                return Path.Combine(_db.DataDir, DefaultFolderName);
+                return Path.Combine(_db.DatabaseDir, DefaultFolderName);
             }
 
             // SQLite 不能稳定地直接打开 UNC 文件路径。数据主库初始化时会把 UNC
@@ -112,7 +112,7 @@ namespace ORT一键报告.Services
         }
 
         /// <summary>默认备份文件夹（数据库同级的 Backups），设置界面「恢复默认」用</summary>
-        public string DefaultBackupRoot => Path.Combine(_db.DataDir, DefaultFolderName);
+        public string DefaultBackupRoot => Path.Combine(_db.DatabaseDir, DefaultFolderName);
 
         /// <summary>是否启用定时备份（默认启用）</summary>
         public bool IsAutoEnabled => _settings.GetBool(SettingAutoKey, true);

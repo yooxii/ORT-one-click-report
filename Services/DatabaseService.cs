@@ -28,9 +28,21 @@ namespace ORT一键报告.Services
         public string ConfiguredDataFolder { get; private set; }
 
         /// <summary>
+        /// 设置里配置的数据库文件夹（可能是 UNC 路径；实际使用的见 <see cref="DatabaseDir"/>）。
+        /// 未单独配置时与数据文件夹相同。
+        /// </summary>
+        public string ConfiguredDatabaseFolder { get; private set; }
+
+        /// <summary>
         /// 数据根目录（实际使用：UNC 路径会被映射成网络驱动器后的盘符路径）
         /// </summary>
         public string DataDir { get; private set; }
+
+        /// <summary>
+        /// 数据库所在目录（实际使用：UNC 路径会被映射成网络驱动器后的盘符路径）。
+        /// 安装程序可以单独配置数据库目录；未配置时与 <see cref="DataDir"/> 相同。
+        /// </summary>
+        public string DatabaseDir { get; private set; }
 
         /// <summary>
         /// 数据库文件完整路径
@@ -48,7 +60,7 @@ namespace ORT一键报告.Services
         public string PlanImagesDir { get; private set; }
 
         /// <summary>
-        /// 数据文件夹是否在网络上（UNC 或映射的网络驱动器）
+        /// 数据库所在目录是否在网络上（UNC 或映射的网络驱动器）
         /// </summary>
         public bool IsNetworkFolder { get; private set; }
 
@@ -109,11 +121,13 @@ namespace ORT一键报告.Services
         {
             // 数据文件夹可在设置中修改（保存在程序目录的本机设置文件里，重启生效）
             string configured = AppSettingsService.ResolveDataFolder();
+            string configuredDatabase = AppSettingsService.ResolveDatabaseFolder();
             ConfiguredDataFolder = configured;
+            ConfiguredDatabaseFolder = configuredDatabase;
 
             try
             {
-                InitializeDataFolder(configured);
+                InitializeDataFolder(configured, configuredDatabase);
             }
             catch (DataFolderUnavailableException ex)
             {
@@ -122,43 +136,29 @@ namespace ORT一键报告.Services
                 // 回退只对本次运行生效，不写回 local_settings.json——网络共享临时不可达时不应把用户配置清掉。
                 DisposeFreeSqlQuietly();
                 string normalizedConfigured = FolderUtil.Normalize(configured);
+                string normalizedConfiguredDatabase = FolderUtil.Normalize(configuredDatabase);
                 string normalizedDefault = FolderUtil.Normalize(DefaultDataFolder);
-                if (string.Equals(normalizedConfigured, normalizedDefault, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(normalizedConfigured, normalizedDefault, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(normalizedConfiguredDatabase, normalizedDefault, StringComparison.OrdinalIgnoreCase))
                 {
                     throw;
                 }
-                _logger.Warn(ex, $"数据文件夹「{configured}」启动失败，回退到默认数据文件夹「{DefaultDataFolder}」");
+                _logger.Warn(ex, $"数据文件夹「{configured}」/ 数据库文件夹「{configuredDatabase}」启动失败，回退到默认数据文件夹「{DefaultDataFolder}」");
                 IsUsingFallbackDataFolder = true;
                 FallbackReason = ex.Message;
-                InitializeDataFolder(DefaultDataFolder);
+                InitializeDataFolder(DefaultDataFolder, DefaultDataFolder);
             }
         }
 
         /// <summary>
         /// 按指定文件夹初始化数据目录与 FreeSql 实例；失败时抛出 <see cref="DataFolderUnavailableException"/>。
         /// </summary>
-        private void InitializeDataFolder(string folder)
+        private void InitializeDataFolder(string folder, string databaseFolder)
         {
             _recoveryNeeded = false;
             // SQLite 打不开 UNC 路径的库文件（unable to open database file），
             // 所以填 UNC 时先自动映射成网络驱动器，再用盘符路径访问
-            if (NetworkDriveMapper.IsUncPath(folder))
-            {
-                if (!NetworkDriveMapper.TryMap(folder, out string mappedFolder, out string mapError))
-                {
-                    throw new DataFolderUnavailableException(
-                        $"数据文件夹是网络路径（{folder}），SQLite 不能直接使用 UNC 路径，" +
-                        $"自动映射为网络驱动器也失败了：{mapError}{Environment.NewLine}{Environment.NewLine}" +
-                        "请先手工把共享映射成盘符，例如在命令行执行：" + Environment.NewLine +
-                        "    net use Z: \\\\服务器\\共享 /persistent:yes" + Environment.NewLine +
-                        "然后在「设置 → 数据文件夹」里改成 Z:\\对应目录（或直接改程序目录下 Data\\local_settings.json 的 DataFolder）后重启。");
-                }
-                DataDir = mappedFolder;
-            }
-            else
-            {
-                DataDir = folder;
-            }
+            DataDir = ResolveMappedFolder(folder, "数据文件夹", "DataFolder");
             if (!FolderUtil.TryPrepare(DataDir, out string error))
             {
                 throw new DataFolderUnavailableException(
@@ -166,8 +166,27 @@ namespace ORT一键报告.Services
                     "请检查该文件夹是否存在、是否有读写权限（网络共享请确认能访问），" +
                     $"或修改程序目录下 Data\\local_settings.json 里的 DataFolder（当前值：{folder}）。");
             }
-            IsNetworkFolder = FolderUtil.IsNetworkPath(DataDir);
-            DbPath = Path.Combine(DataDir, "ort_plans.db");
+
+            string normalizedData = FolderUtil.Normalize(folder);
+            string normalizedDatabase = FolderUtil.Normalize(databaseFolder);
+            if (!string.IsNullOrWhiteSpace(normalizedData)
+                && string.Equals(normalizedData, normalizedDatabase, StringComparison.OrdinalIgnoreCase))
+            {
+                DatabaseDir = DataDir;
+            }
+            else
+            {
+                DatabaseDir = ResolveMappedFolder(databaseFolder, "数据库文件夹", "DatabaseFolder");
+            }
+            if (!FolderUtil.TryPrepare(DatabaseDir, out string databaseError))
+            {
+                throw new DataFolderUnavailableException(
+                    $"数据库文件夹不可用：{databaseError}{Environment.NewLine}{Environment.NewLine}" +
+                    "请检查该文件夹是否存在、是否有读写权限（网络共享请确认能访问），" +
+                    $"或重新运行安装程序，或修改程序目录下 Data\\local_settings.json 里的 DatabaseFolder（当前值：{databaseFolder}）。");
+            }
+            IsNetworkFolder = FolderUtil.IsNetworkPath(DatabaseDir);
+            DbPath = Path.Combine(DatabaseDir, "ort_plans.db");
             OleDir = Path.Combine(DataDir, "OleFiles");
             PlanImagesDir = Path.Combine(DataDir, "PlanImages");
             Directory.CreateDirectory(OleDir);
@@ -197,7 +216,26 @@ namespace ORT一键报告.Services
             MigrateLegacyPlansToRequisitions();
             BackfillRequisitionDisposition();
             MigrateReportStatusText();
-            _logger.Info($"数据库初始化完成: {DbPath}（数据文件夹: {DataDir}{(IsNetworkFolder ? "，网络共享" : "")}，日志模式: {CurrentJournalMode() ?? "未知"}{(IsUsingFallbackDataFolder ? "，已回退到默认目录" : "")}）");
+            _logger.Info($"数据库初始化完成: {DbPath}（数据文件夹: {DataDir}，数据库文件夹: {DatabaseDir}{(IsNetworkFolder ? "，网络共享" : "")}，日志模式: {CurrentJournalMode() ?? "未知"}{(IsUsingFallbackDataFolder ? "，已回退到默认目录" : "")}）");
+        }
+
+        /// <summary>UNC 路径先映射成网络盘再交给 SQLite；本地路径原样返回。</summary>
+        private static string ResolveMappedFolder(string folder, string label, string settingName)
+        {
+            if (!NetworkDriveMapper.IsUncPath(folder))
+            {
+                return folder;
+            }
+            if (NetworkDriveMapper.TryMap(folder, out string mappedFolder, out string mapError))
+            {
+                return mappedFolder;
+            }
+            throw new DataFolderUnavailableException(
+                $"{label}是网络路径（{folder}），SQLite 不能直接使用 UNC 路径，" +
+                $"自动映射为网络驱动器也失败了：{mapError}{Environment.NewLine}{Environment.NewLine}" +
+                "请先手工把共享映射成盘符，例如在命令行执行：" + Environment.NewLine +
+                "    net use Z: \\\\服务器\\共享 /persistent:yes" + Environment.NewLine +
+                $"然后重新运行安装程序，或修改程序目录下 Data\\local_settings.json 里的 {settingName}（当前值：{folder}）后重启。");
         }
 
         /// <summary>

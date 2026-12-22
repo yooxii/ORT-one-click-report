@@ -284,6 +284,17 @@ xp-client/               Windows XP 精简客户端（Python 子项目，共用�
 
   脚本会重新生成 Release，把运行必需的文件**按原目录结构**打包（含 `Data\local_settings.json`，排除 `logs\`、`*.pdb`、`*.xml`），输出到 `bin\ORT实验室管理系统_<版本>.zip`，包内顶层目录同名（解压即得可运行目录）。加 `-SkipBuild` 可只打包不重新生成。
 
+### 安装程序
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\make-installer.ps1
+```
+
+- 需要 Inno Setup 6 或 7（`ISCC.exe` 在 PATH、常见安装目录或 Scoop 目录中，也可以用 `-IsccPath` 指定）。
+- 产物：`bin\ORT实验室管理系统_安装包_<完整四段版本>.exe`。安装向导可选安装目录、是否创建桌面快捷方式，并分别设置**数据目录**（附件、配图等）和**数据库目录**（`ort_plans.db`）；两者可以填同一个目录。
+- 安装包只含程序文件，不含 `Data\`、`logs\`、数据库和凭据。升级时自动读取上次安装的数据目录、数据库目录和桌面快捷方式选择，并保留已有的本机设置；卸载默认保留 `Data` 文件夹（本机设置不会被删除）。
+- 脚本默认用仓库里的 `ORT一键报告_TemporaryKey.pfx` 给安装包签名（`-SkipSign` 可跳过），避免部分公司防毒软件把未签名的安装包当成未知安装器清除。
+
 ---
 
 ## 文档
@@ -295,4 +306,5 @@ xp-client/               Windows XP 精简客户端（Python 子项目，共用�
 | [AGENTS.md](AGENTS.md) | 仓库协作约定（每轮对话的 Git 检查/提交规范、版本发布与打包、构建与验证方式） |
 | [docs/architecture/architecture-understanding.md](docs/architecture/architecture-understanding.md) | 当前架构理解（业务能力、五级角色与权限矩阵、容器与组件、领域实体、状态口径、端到端主路径）；配套 `system-model.structurizr.dsl`（C4 图源码）、`business-flow.dot`（业务流图源码）、`system-model.evidence.md`（逐条证据与行号） |
 | [tools/make-release.ps1](tools/make-release.ps1) | 发布打包脚本（Release + zip） |
+| [tools/make-installer.ps1](tools/make-installer.ps1) | 安装包构建脚本（Release + Inno Setup，产物在 `bin\`） |
 | [xp-client/README.md](xp-client/README.md) | 面向 Windows XP 客户端的 Python 只读版本（打包与部署） |

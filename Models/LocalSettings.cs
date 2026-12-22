@@ -23,6 +23,12 @@ namespace ORT一键报告.Models
         /// </summary>
         public string DataFolder { get; set; }
 
+        /// <summary>
+        /// 数据库文件夹：ort_plans.db 所在目录（由安装程序配置）。
+        /// 为空表示沿用 DataFolder（旧版本行为）；填写后数据库与附件/配图分开存放。
+        /// </summary>
+        public string DatabaseFolder { get; set; }
+
         /// <summary>ATE 源数据路径（本机目录）</summary>
         public string AteDataPath { get; set; }
 

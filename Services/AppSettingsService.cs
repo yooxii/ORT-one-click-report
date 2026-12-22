@@ -96,6 +96,22 @@ namespace ORT一键报告.Services
         public void SetDataFolder(string folder)
             => LocalSettingsStore.Update(s => s.DataFolder = FolderUtil.Normalize(folder));
 
+        /// <summary>数据库文件夹（本机 local_settings.json；为空表示沿用数据文件夹）</summary>
+        public string GetDatabaseFolder() => LocalSettingsStore.Read().DatabaseFolder;
+
+        /// <summary>
+        /// 实际使用的数据库文件夹：配置了 DatabaseFolder 就用它，否则与数据文件夹相同。
+        /// </summary>
+        public string GetEffectiveDatabaseFolder()
+        {
+            string configured = FolderUtil.Normalize(GetDatabaseFolder());
+            return string.IsNullOrEmpty(configured) ? GetEffectiveDataFolder() : configured;
+        }
+
+        /// <summary>保存数据库文件夹（重启后生效）</summary>
+        public void SetDatabaseFolder(string folder)
+            => LocalSettingsStore.Update(s => s.DatabaseFolder = FolderUtil.Normalize(folder));
+
         /// <summary>
         /// 解析数据文件夹：供 DatabaseService 初始化时调用（静态方法，避免依赖注入循环）
         /// </summary>
@@ -112,6 +128,32 @@ namespace ORT一键报告.Services
             catch (Exception ex)
             {
                 _resolveLogger.Warn($"读取本机设置里的数据文件夹失败，改用默认目录: {ex.Message}");
+            }
+            return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data");
+        }
+
+        /// <summary>
+        /// 解析数据库文件夹：配置了 DatabaseFolder 就用它，否则沿用 ResolveDataFolder()。
+        /// </summary>
+        public static string ResolveDatabaseFolder()
+        {
+            try
+            {
+                LocalSettings settings = LocalSettingsStore.Read();
+                string configured = FolderUtil.Normalize(settings.DatabaseFolder);
+                if (!string.IsNullOrEmpty(configured))
+                {
+                    return configured;
+                }
+                string data = FolderUtil.Normalize(settings.DataFolder);
+                if (!string.IsNullOrEmpty(data))
+                {
+                    return data;
+                }
+            }
+            catch (Exception ex)
+            {
+                _resolveLogger.Warn($"读取本机设置里的数据库文件夹失败，改用默认目录: {ex.Message}");
             }
             return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data");
         }

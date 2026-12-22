@@ -85,6 +85,7 @@
     <Compile Include="StockQueryTests.cs" />
     <Compile Include="SapSourceRestoreTests.cs" />
     <Compile Include="DatabaseRecoveryTests.cs" />
+    <Compile Include="DatabaseFolderConfigTests.cs" />
     <Compile Include="PlanJobNoComparerTests.cs" />
     <Compile Include="Ivm540ScheduleImportTests.cs" />
     <Compile Include="OrtManualPassTests.cs" />
