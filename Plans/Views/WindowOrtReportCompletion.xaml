@@ -20,7 +20,7 @@
         <TextBlock x:Name="txt_source" Grid.Row="0" FontSize="15" FontWeight="SemiBold"
                    TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-        <TextBlock Grid.Row="1" Text="报告检查并按设置打包（自动检查不通过但人工确认 OK 时可点「人工判定 PASS」放行；点「自动上传」会重新检查打包，补录 eLab 并上传报告）"
+        <TextBlock Grid.Row="1" Text="打开时优先显示上次保存的检查结果（没有记录才自动检查）；点「刷新」重新检查并打包当前选中的报告；点「自动上传」会重新检查、补录 eLab 并上传"
                    Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
 
         <DataGrid x:Name="grid_results" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
@@ -79,6 +79,9 @@
         </Grid>
 
         <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button x:Name="btn_refresh" Content="刷新" Padding="16,3" Margin="0,0,8,0"
+                    Click="Btn_Refresh_Click"
+                    ToolTip="重新检查当前选中的报告并打包，同时更新保存的检查结果；也会重新查询 eLab 是否已有压缩包"/>
             <Button x:Name="btn_manualPass" Content="人工判定 PASS" Padding="18,3" Margin="0,0,8,0"
                     Click="Btn_ManualPass_Click"
                     ToolTip="自动检查不通过但人工确认报告 OK 时使用：忽略当前检查问题并允许打包/上传；报告文件之后被修改则自动失效"/>

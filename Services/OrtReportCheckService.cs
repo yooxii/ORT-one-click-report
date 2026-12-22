@@ -103,6 +103,8 @@ namespace ORT一键报告.Services
                     OutDir = ResolvePackageOutDir(settings)
                 };
                 item.Result = CheckAndPack(item.ReportFolder, options, log);
+                item.CheckedAt = DateTime.Now;
+                item.FromCache = false;
             }
             catch (Exception ex)
             {
@@ -139,6 +141,7 @@ namespace ORT一键报告.Services
             }
             if (!result.Ok)
             {
+                SaveResult(result);
                 return result;
             }
 
@@ -167,7 +170,21 @@ namespace ORT一键报告.Services
                 result.Issues.Add("打包失败：" + ex.Message);
                 Log.Warn(ex, "单份报告打包失败：{0}", folder);
             }
+            SaveResult(result);
             return result;
+        }
+
+        /// <summary>把检查/打包结果写进数据库（失败不影响检查；文件夹不存在不保存）。</summary>
+        private static void SaveResult(OrtReportCheckResult result)
+        {
+            try
+            {
+                OrtReportCheckStore.Save(result);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn(ex, "保存报告检查结果失败：{0}", result?.Folder);
+            }
         }
 
         private static bool IsZipUpToDate(string folder, string zipPath)

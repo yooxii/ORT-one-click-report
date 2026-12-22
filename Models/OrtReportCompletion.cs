@@ -47,6 +47,15 @@ namespace ORT一键报告.Models
 
         public string ElabPackageVersion { get; set; } = string.Empty;
 
+        /// <summary>这份检查结果的保存/检查时间（数据库持久化记录）</summary>
+        public System.DateTime? CheckedAt { get; set; }
+
+        /// <summary>这次显示的是上次保存到数据库的结果（打开窗口时没有重新检查）</summary>
+        public bool FromCache { get; set; }
+
+        /// <summary>保存检查结果的操作人</summary>
+        public string CheckedBy { get; set; } = string.Empty;
+
         public string Message
         {
             get

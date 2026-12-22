@@ -84,6 +84,7 @@
     <Compile Include="OrtReportPdfTests.cs" />
     <Compile Include="StockQueryTests.cs" />
     <Compile Include="MultiSortAndUploadSettingsTests.cs" />
+    <Compile Include="OrtReportCacheAndEmiTests.cs" />
     <Compile Include="CompletionOverwriteAndSeriesTests.cs" />
     <Compile Include="OrtReportFileLocatorTests.cs" />
     <Compile Include="FinishedGoodsIssueTests.cs" />

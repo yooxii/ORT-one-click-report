@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -64,7 +65,15 @@ namespace ORT一键报告.Services
 
         /// <summary>从主表文件名里切出机种前缀</summary>
         private static readonly Regex ModelPrefix =
-            new Regex(@"^(.*?)\s*ORT\s*Test\s*Report", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+            new Regex(@"^(.*?)\s*ORT\s*(?:Test\s*)?Report", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>文件名少了 ORT/Test 等单词时的兜底机种前缀（如「FSH092 ORT Report」「FSH092 Report」）</summary>
+        private static readonly Regex GenericReportPrefix =
+            new Regex(@"^(.*?)\s*(?:ORT\s*)?(?:Test\s*)?Report\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>顶层概览文档结构检查缓存：路径 → (最后修改 ticks, 长度, 是否含 TestStatus + Waterfall 概览表)</summary>
+        private static readonly ConcurrentDictionary<string, (long Ticks, long Length, bool Ok)> OverviewWorkbookCache =
+            new ConcurrentDictionary<string, (long, long, bool)>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>项目名归一化时要去掉的非字母数字字符</summary>
         private static readonly Regex NonKeyChar = new Regex(@"[^a-z0-9]+", RegexOptions.CultureInvariant);
@@ -78,18 +87,31 @@ namespace ORT一键报告.Services
         /* ##################################  公开 API  ################################## */
 
         /// <summary>
-        /// 找出报告文件夹根目录下的「* ORT Test Report*.xlsx」主表（排除 ~$ 锁文件）。
-        /// 找不到时放宽一次，认「*Test Report*.xlsx」；多个候选按文件名长度升序、再按文件名取第一个。
+        /// 找出报告文件夹根目录下的顶层概览文档（排除 ~$ 锁文件与 Report 子文件夹里的单份报告）。
+        /// 不再要求文件名必须含「ORT Test Report」：只要文件就在这一层、内容含全部报告的概览数据
+        /// （TestStatus + Waterfall 两张表）就算，名字少了个 Test 或缩写成「ORT Report」也能认出来。
+        /// 多个候选时优先完全匹配 ORT Test Report 的，其余按原规则（文件名长度、再按文件名）。
         /// </summary>
         /// <param name="folder">报告文件夹</param>
         /// <returns>主表完整路径；找不到返回 null</returns>
         public static string LocateOrtWorkbook(string folder)
         {
+            List<string> overviews = FindOverviewWorkbooks(folder);
+            return overviews.Count > 0 ? overviews[0] : null;
+        }
+
+        /// <summary>
+        /// 找出报告文件夹根目录下所有「顶层概览文档」：顶层 Excel（.xlsx/.xlsm/.xls，排除 ~$ 锁文件）
+        /// 且内容同时含 TestStatus（所有测试项判定）和 Waterfall（所有报告日期/序列号概览）两张工作表。
+        /// 返回按主表优先顺序（完全匹配 ORT Test Report → 文件名长度 → 文件名）排好；无候选返回空列表。
+        /// </summary>
+        public static List<string> FindOverviewWorkbooks(string folder)
+        {
+            var result = new List<string>();
             if (string.IsNullOrWhiteSpace(folder))
             {
-                return null;
+                return result;
             }
-
             string[] files;
             try
             {
@@ -98,29 +120,78 @@ namespace ORT一键报告.Services
             catch (Exception ex)
             {
                 Logger.Warn($"列举报告文件夹失败（{folder}）: {ex.Message}");
-                return null;
+                return result;
             }
-
-            List<string> candidates = CollectWorkbookCandidates(files, true);
-            if (candidates.Count == 0)
+            foreach (string path in files)
             {
-                candidates = CollectWorkbookCandidates(files, false);
+                string name = Path.GetFileName(path) ?? string.Empty;
+                if (name.Length == 0 || name.StartsWith(LockPrefix, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                string ext = Path.GetExtension(name);
+                if (!string.Equals(ext, ".xlsx", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(ext, ".xlsm", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(ext, ".xls", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                if (IsOverviewWorkbook(path))
+                {
+                    result.Add(path);
+                }
             }
-
-            if (candidates.Count == 0)
-            {
-                return null;
-            }
-
-            // 与 Python 的 sort(key=(len, name)) 一致：先长度、再序号比较
-            candidates.Sort((left, right) =>
+            result.Sort((left, right) =>
             {
                 string a = Path.GetFileName(left);
                 string b = Path.GetFileName(right);
+                int strong = (OrtReportName.IsMatch(a) ? 0 : 1).CompareTo(OrtReportName.IsMatch(b) ? 0 : 1);
+                if (strong != 0) return strong;
                 int byLength = a.Length.CompareTo(b.Length);
                 return byLength != 0 ? byLength : string.CompareOrdinal(a, b);
             });
-            return candidates[0];
+            return result;
+        }
+
+        /// <summary>顶层概览文档的结构判定：同时有名称以 TestStatus / Waterfall 开头的概览表。</summary>
+        private static bool IsOverviewWorkbook(string path)
+        {
+            try
+            {
+                var info = new FileInfo(path);
+                if (!info.Exists)
+                {
+                    return false;
+                }
+                if (OverviewWorkbookCache.TryGetValue(path, out var cached)
+                    && cached.Ticks == info.LastWriteTimeUtc.Ticks && cached.Length == info.Length)
+                {
+                    return cached.Ok;
+                }
+                bool ok = false;
+                IWorkbook workbook = null;
+                try
+                {
+                    workbook = OpenWorkbook(path);
+                    ok = SheetByName(workbook, "TestStatus", true) != null
+                         && SheetByName(workbook, "Waterfall", true) != null;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Debug($"检查顶层报告文档结构失败（{path}）: {ex.Message}");
+                }
+                finally
+                {
+                    CloseQuietly(workbook);
+                }
+                OverviewWorkbookCache[path] = (info.LastWriteTimeUtc.Ticks, info.Length, ok);
+                return ok;
+            }
+            catch (Exception ex)
+            {
+                Logger.Debug($"读取顶层报告文档信息失败（{path}）: {ex.Message}");
+                return false;
+            }
         }
 
         /// <summary>
@@ -146,6 +217,16 @@ namespace ORT一键报告.Services
             if (match.Success)
             {
                 string model = match.Groups[1].Value.Trim();
+                if (model.Length > 0)
+                {
+                    return model;
+                }
+            }
+
+            Match generic = GenericReportPrefix.Match(baseName);
+            if (generic.Success)
+            {
+                string model = generic.Groups[1].Value.Trim();
                 if (model.Length > 0)
                 {
                     return model;
@@ -284,12 +365,21 @@ namespace ORT一键报告.Services
         /// </summary>
         private static void AnalyzeCore(string folder, OrtReportCheckOptions opts, OrtReportCheckResult result)
         {
-            string workbookPath = LocateOrtWorkbook(folder);
-            if (workbookPath == null)
+            // 顶层报告文档按「就在报告文件夹这一层 + 内容含全部报告概览数据」识别，不再要求文件名完整；
+            // 若同时有两份以上都符合条件，发出问题让用户处理（避免检查/上传拿错概览文档）。
+            List<string> overviewWorkbooks = FindOverviewWorkbooks(folder);
+            if (overviewWorkbooks.Count == 0)
             {
-                result.Issues.Add("缺少 \"* ORT Test Report*.xlsx\"");
+                result.Issues.Add("缺少顶层报告文档：报告文件夹根目录下需要包含全部报告概览数据的 Excel（至少含 TestStatus 与 Waterfall 工作表）");
                 return;
             }
+            if (overviewWorkbooks.Count > 1)
+            {
+                result.Issues.Add("发现多个顶层报告文档："
+                    + string.Join("；", overviewWorkbooks.Select(p => Path.GetFileName(p)))
+                    + "。请只保留一份包含全部报告概览数据的顶层文档，再点「刷新」重新检查");
+            }
+            string workbookPath = overviewWorkbooks[0];
 
             result.Model = ModelOf(workbookPath);
 
@@ -448,7 +538,7 @@ namespace ORT一键报告.Services
                         continue;
                     }
 
-                    string pdfKey = NormKey(item.Name);
+                    string pdfKey = ItemKey(item.Name);
                     List<DateTime> pdfWaterfallDates = null;
                     waterfall.DatesByItem.TryGetValue(pdfKey, out pdfWaterfallDates);
                     item.WaterfallDate = pdfWaterfallDates != null && pdfWaterfallDates.Count > 0
@@ -495,7 +585,7 @@ namespace ORT一键报告.Services
                     continue;
                 }
 
-                string key = NormKey(item.Name);
+                string key = ItemKey(item.Name);
                 List<DateTime> waterfallDates = null;
                 waterfall.DatesByItem.TryGetValue(key, out waterfallDates);
                 item.WaterfallDate = waterfallDates != null && waterfallDates.Count > 0
@@ -865,7 +955,7 @@ namespace ORT一键报告.Services
                         continue;
                     }
 
-                    string key = NormKey(text);
+                    string key = ItemKey(text);
                     if (key.Length == 0)
                     {
                         continue;
@@ -909,6 +999,26 @@ namespace ORT一键报告.Services
             }
 
             return text;
+        }
+
+        /// <summary>
+        /// 测试项目匹配键：在 NormKey 的基础上把 EMI 的常见写法归成同一个键。
+        /// 「Conducted Emission Test」和「Conducted EMI Measurement」都算 Conducted EMI，
+        /// 这样 TestStatus 的项目名和 Waterfall 里的写法不同也能对上日期；单独的「EMI Test」也归入该类。
+        /// </summary>
+        private static string ItemKey(string name)
+        {
+            string key = NormKey(name);
+            if (key.Length == 0)
+            {
+                return key;
+            }
+            if (key == "emi"
+                || (key.Contains("conducted") && (key.Contains("emi") || key.Contains("emission"))))
+            {
+                return "conductedemi";
+            }
+            return key;
         }
 
         /// <summary>Cover 的测试日期与结束日期（「APPROVED BY」同行右侧含 DATE 的表头，其下方第一个非空值）</summary>
@@ -1448,7 +1558,7 @@ namespace ORT一键报告.Services
             }
 
             // 2) 归一化名称包含
-            string key = NormKey(itemName);
+            string key = ItemKey(itemName);
             if (key.Length > 0)
             {
                 foreach (string file in files)
@@ -1466,6 +1576,12 @@ namespace ORT一键报告.Services
                 .Where(word => word.Length > 2)
                 .Where(word => word != "ort" && word != "test" && word != "report")
                 .ToArray();
+            // Conducted Emission Test / Conducted EMI Measurement：只要求同时有 conducted 与 emi，
+            // 不再被末尾的 measurement / emission 等不同用词卡住
+            if (key == "conductedemi" && words.Any(w => w.Contains("conducted")))
+            {
+                words = new[] { "conducted", "emi" };
+            }
             if (words.Length == 0)
             {
                 return null;

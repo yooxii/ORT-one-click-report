@@ -20,6 +20,8 @@ namespace ORT一键报告.Plans.Views
     public partial class WindowOrtReportCompletion : Window
     {
         private readonly List<OrtReportCompletionItem> _items;
+        private readonly Func<OrtReportCompletionItem, Task> _refreshElab;
+        private bool _busy;
 
         /// <summary>点「自动上传」后带出的选中项；窗口关闭后由调用方执行真正的自动补录+上传</summary>
         public OrtReportCompletionItem AutoUploadItem { get; private set; }
@@ -30,10 +32,12 @@ namespace ORT一键报告.Plans.Views
         /// <summary>窗口内重新检查后出现 No Pass，已把计划报告状态改为进行中；调用方可据此刷新计划表</summary>
         public bool ReportStatusChanged { get; private set; }
 
-        public WindowOrtReportCompletion(IEnumerable<OrtReportCompletionItem> items, string sourceLabel)
+        public WindowOrtReportCompletion(IEnumerable<OrtReportCompletionItem> items, string sourceLabel,
+            Func<OrtReportCompletionItem, Task> refreshElab = null)
         {
             InitializeComponent();
             _items = items == null ? new List<OrtReportCompletionItem>() : items.ToList();
+            _refreshElab = refreshElab;
             txt_source.Text = sourceLabel ?? string.Empty;
             grid_results.ItemsSource = _items;
             if (_items.Count > 0)
@@ -58,6 +62,7 @@ namespace ORT一键报告.Plans.Views
                                         && System.IO.File.Exists(item.PackagePath);
             btn_autoUpload.IsEnabled = item != null && item.PlanId > 0 && item.FolderExists;
             btn_autoUpload.Content = item?.ElabPackageExists == true ? "覆盖上传" : "自动上传";
+            btn_refresh.IsEnabled = item != null && item.PlanId > 0 && !_busy;
             OrtReportCheckResult result = item?.Result;
             btn_manualPass.IsEnabled = item != null && item.FolderExists && result != null
                                        && (result.ManualPass || (!result.Ok && result.Issues.Count > 0));
@@ -85,6 +90,13 @@ namespace ORT一键报告.Plans.Views
                     sb.AppendLine("机种：" + (result.Model ?? "") + "    测试日期：" + (result.TestDate ?? "")
                                   + "    开始：" + item.StartDate + "    结束：" + item.EndDate
                                   + "    测试结果：" + (string.IsNullOrWhiteSpace(item.TestResult) ? "未知" : item.TestResult));
+                }
+                if (item.CheckedAt.HasValue)
+                {
+                    sb.AppendLine("检查记录：" + (item.FromCache ? "使用上次保存的结果" : "已保存")
+                                  + "（" + item.CheckedAt.Value.ToString("yyyy/M/d HH:mm")
+                                  + (string.IsNullOrWhiteSpace(item.CheckedBy) ? "" : "，" + item.CheckedBy) + "）"
+                                  + (item.FromCache ? "；点「刷新」可重新检查" : ""));
                 }
                 sb.AppendLine("检查判定：" + item.Verdict);
                 sb.AppendLine("打包输出：" + (string.IsNullOrWhiteSpace(item.PackagePath)
@@ -188,6 +200,92 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 MessageBoxEx.Show("打开压缩包位置失败：" + ex.Message, "检查完成情况");
+            }
+        }
+
+        /// <summary>
+        /// 刷新：重新检查并打包当前选中的报告（结果同时写入数据库），并重新查询 eLab 是否已有压缩包。
+        /// </summary>
+        private async void Btn_Refresh_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy)
+            {
+                return;
+            }
+            OrtReportCompletionItem item = grid_results.SelectedItem as OrtReportCompletionItem;
+            if (item == null || item.PlanId <= 0)
+            {
+                MessageBoxEx.Show(this, "请先选中一条报告记录。", "刷新");
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(item.ReportFolder))
+            {
+                MessageBoxEx.Show(this, "这条记录没有绑定报告文件夹，请先更新报告索引。", "刷新");
+                return;
+            }
+            int index = grid_results.SelectedIndex;
+            _busy = true;
+            btn_refresh.Content = "刷新中…";
+            btn_refresh.IsEnabled = false;
+            btn_manualPass.IsEnabled = false;
+            btn_autoUpload.IsEnabled = false;
+            btn_openFolder.IsEnabled = false;
+            btn_openPackage.IsEnabled = false;
+            grid_results.IsEnabled = false;
+            try
+            {
+                SapSettings settings = SapService.ReadSettings();
+                Plan plan = new Plan
+                {
+                    Id = item.PlanId,
+                    JobNo = item.JobNo,
+                    ModelName = item.Model,
+                    TestItem = item.TestProject,
+                };
+                ReportLink link = new ReportLink { ReportDir = item.ReportFolder };
+                OrtReportCompletionItem refreshed = await Task.Run(() =>
+                    OrtReportCheckService.CheckCompletion(plan, link, settings));
+                if (_refreshElab != null)
+                {
+                    await _refreshElab(refreshed);
+                }
+                if (refreshed.Result != null && !refreshed.Result.Ok)
+                {
+                    try
+                    {
+                        OrtReportStatusService status =
+                            App.ServiceProvider?.GetService(typeof(OrtReportStatusService)) as OrtReportStatusService;
+                        if (status != null && status.MarkLocalCheckNotPass(new[] { refreshed.PlanId }) > 0)
+                        {
+                            ReportStatusChanged = true;
+                        }
+                    }
+                    catch (Exception statusEx)
+                    {
+                        Debug.WriteLine(statusEx);
+                    }
+                }
+                if (index >= 0 && index < _items.Count)
+                {
+                    _items[index] = refreshed;
+                }
+                grid_results.ItemsSource = null;
+                grid_results.ItemsSource = _items;
+                if (index >= 0 && index < _items.Count)
+                {
+                    grid_results.SelectedIndex = index;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBoxEx.Show(this, "刷新报告检查失败：" + ex.Message, "刷新");
+            }
+            finally
+            {
+                _busy = false;
+                btn_refresh.Content = "刷新";
+                grid_results.IsEnabled = true;
+                ShowSelected();
             }
         }
 
@@ -315,6 +413,7 @@ namespace ORT一键报告.Plans.Views
 
             btn_manualPass.IsEnabled = false;
             btn_autoUpload.IsEnabled = false;
+            btn_refresh.IsEnabled = false;
             btn_openFolder.IsEnabled = false;
             btn_openPackage.IsEnabled = false;
             try

@@ -2503,12 +2503,55 @@ namespace ORT一键报告.Plans.Views
                     Link = _vm.FindReportLink(p.JobNo)
                 }).ToList();
                 var completionSettings = SapService.ReadSettings();
-                ToastService.Show("正在检查并打包报告…", ToastType.Info);
-                List<OrtReportCompletionItem> items = await Task.Run(() =>
-                    snapshots.Select(x => OrtReportCheckService.CheckCompletion(
-                        x.Plan, x.Link, completionSettings)).ToList());
-                // 检查完成情况为 No Pass：把对应计划的报告状态改为「进行中」、状况改为 Ongoing
-                MarkFailedCompletionStatus(items);
+                // 先读数据库里上次保存的检查结果：有就直接显示，没有记录的报告才在打开时检查。
+                // 想重新检查时点窗口里的「刷新」（只重查当前选中的那份）。
+                OrtReportCompletionItem[] itemSlots = new OrtReportCompletionItem[snapshots.Count];
+                List<int> pending = new();
+                for (int i = 0; i < snapshots.Count; i++)
+                {
+                    var snap = snapshots[i];
+                    string folder = OrtReportCheckService.ResolveReportFolder(snap.Link);
+                    if (folder.Length > 0 && System.IO.Directory.Exists(folder))
+                    {
+                        StoredOrtReportCheck cached = OrtReportCheckStore.Load(folder, _db.FreeSql);
+                        if (cached?.Result != null)
+                        {
+                            itemSlots[i] = new OrtReportCompletionItem
+                            {
+                                PlanId = snap.Plan.Id,
+                                JobNo = snap.Plan.JobNo ?? "",
+                                Model = snap.Plan.ModelName ?? "",
+                                TestProject = snap.Plan.TestItem ?? "",
+                                ReportFolder = folder,
+                                FolderExists = true,
+                                Result = cached.Result,
+                                CheckedAt = cached.CheckedAt,
+                                CheckedBy = cached.CheckedBy ?? "",
+                                FromCache = true,
+                            };
+                            continue;
+                        }
+                    }
+                    pending.Add(i);
+                }
+                List<OrtReportCompletionItem> freshItems = new();
+                if (pending.Count > 0)
+                {
+                    ToastService.Show(pending.Count == snapshots.Count
+                        ? "正在检查并打包报告…"
+                        : "正在检查还没有保存记录的报告…", ToastType.Info);
+                    freshItems = await Task.Run(() =>
+                        pending.Select(i => OrtReportCheckService.CheckCompletion(
+                            snapshots[i].Plan, snapshots[i].Link, completionSettings)).ToList());
+                    for (int j = 0; j < pending.Count; j++)
+                    {
+                        itemSlots[pending[j]] = freshItems[j];
+                    }
+                    // 检查完成情况为 No Pass：把对应计划的报告状态改为「进行中」、状况改为 Ongoing。
+                    // 用数据库里旧记录直接显示时不重复改状态（当时保存检查结果后已经处理过）。
+                    MarkFailedCompletionStatus(freshItems);
+                }
+                List<OrtReportCompletionItem> items = itemSlots.Where(x => x != null).ToList();
                 // 打开窗口前先查 eLab：已有压缩包的计划，把按钮显示成「覆盖上传」并确认后才覆盖
                 Dictionary<long, OrtReportRecord> existingPackages = await FindElabUploadedPackagesAsync(plans);
                 foreach (OrtReportCompletionItem item in items)
@@ -2520,7 +2563,32 @@ namespace ORT一键报告.Plans.Views
                         item.ElabPackageVersion = existing.FileVer ?? "";
                     }
                 }
-                WindowOrtReportCompletion window = new(items, sourceLabel)
+                Func<OrtReportCompletionItem, Task> refreshElab = async item =>
+                {
+                    try
+                    {
+                        item.ElabPackageExists = false;
+                        item.ElabPackageName = "";
+                        item.ElabPackageVersion = "";
+                        Plan snapshot = plans.FirstOrDefault(p => p.Id == item?.PlanId);
+                        if (snapshot == null)
+                        {
+                            return;
+                        }
+                        Dictionary<long, OrtReportRecord> latest = await FindElabUploadedPackagesAsync(new[] { snapshot });
+                        if (latest.TryGetValue(item.PlanId, out OrtReportRecord existing) && existing != null)
+                        {
+                            item.ElabPackageExists = true;
+                            item.ElabPackageName = existing.FileName ?? "";
+                            item.ElabPackageVersion = existing.FileVer ?? "";
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Warn(ex, "刷新报告检查时查询 eLab 压缩包失败：planId={0}", item?.PlanId);
+                    }
+                };
+                WindowOrtReportCompletion window = new(items, sourceLabel, refreshElab)
                 {
                     Owner = this
                 };

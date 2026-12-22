@@ -679,7 +679,7 @@ namespace ORT一键报告.Services
                 if (basics == null)
                 {
                     result.Ok = false;
-                    result.Issues.Add("缺少 \"* ORT Test Report*.xlsx\"");
+                    result.Issues.Add("缺少顶层报告文档（报告文件夹根目录下需要含全部报告概览数据的 Excel）");
                     return result;
                 }
 
