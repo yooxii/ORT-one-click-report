@@ -9,6 +9,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 
 namespace ORT一键报告.Plans.Views
 {
@@ -137,6 +138,38 @@ namespace ORT一键报告.Plans.Views
             catch (Exception ex)
             {
                 MessageBoxEx.Show("打开报告文件夹失败：" + ex.Message, "检查完成情况");
+            }
+        }
+
+        /// <summary>检查明细「报告文件」列的超链接：点击用系统默认程序打开该报告文件。</summary>
+        private void ReportFileLink_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Hyperlink link || link.DataContext is not OrtReportTestItem testItem)
+            {
+                return;
+            }
+            string file = (testItem.ReportFile ?? "").Trim();
+            if (file.Length == 0)
+            {
+                return;
+            }
+            OrtReportCompletionItem item = grid_results.SelectedItem as OrtReportCompletionItem;
+            string folder = item?.ReportFolder ?? "";
+            string path = OrtReportFileLocator.Resolve(folder, file);
+            if (string.IsNullOrEmpty(path))
+            {
+                MessageBoxEx.Show(this,
+                    "没有找到报告文件：" + file + (string.IsNullOrWhiteSpace(folder) ? "" : "\n报告文件夹：" + folder),
+                    "打开报告文件");
+                return;
+            }
+            try
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                MessageBoxEx.Show(this, "打开报告文件失败：" + ex.Message, "打开报告文件");
             }
         }
 

@@ -58,7 +58,18 @@
                     <DataGridTextColumn Header="判定" Binding="{Binding Status}" Width="52"/>
                     <DataGridTextColumn Header="报告F6" Binding="{Binding ReportStart}" Width="78"/>
                     <DataGridTextColumn Header="Waterfall" Binding="{Binding WaterfallDate}" Width="78"/>
-                    <DataGridTextColumn Header="报告文件" Binding="{Binding ReportFile}" Width="220"/>
+                    <DataGridTemplateColumn Header="报告文件" Width="220" SortMemberPath="ReportFile">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="4,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                    <Hyperlink Click="ReportFileLink_Click" Foreground="{DynamicResource PrimaryBrush}"
+                                               ToolTip="点击打开报告文件">
+                                        <Run Text="{Binding ReportFile, Mode=OneWay}"/>
+                                    </Hyperlink>
+                                </TextBlock>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                     <DataGridTextColumn Header="原因" Binding="{Binding Reason}" Width="220"/>
                 </DataGrid.Columns>
             </DataGrid>

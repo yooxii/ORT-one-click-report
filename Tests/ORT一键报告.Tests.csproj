@@ -85,6 +85,7 @@
     <Compile Include="StockQueryTests.cs" />
     <Compile Include="MultiSortAndUploadSettingsTests.cs" />
     <Compile Include="CompletionOverwriteAndSeriesTests.cs" />
+    <Compile Include="OrtReportFileLocatorTests.cs" />
     <Compile Include="FinishedGoodsIssueTests.cs" />
     <Compile Include="SapSourceRestoreTests.cs" />
     <Compile Include="DatabaseRecoveryTests.cs" />

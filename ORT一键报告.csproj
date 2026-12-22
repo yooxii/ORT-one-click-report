@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.23.2</ApplicationVersion>
+    <ApplicationVersion>0.6.23.3</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -185,6 +185,7 @@
     <Compile Include="Services\OrtReportCheckService.cs" />
     <Compile Include="Services\OrtReportManualPassStore.cs" />
     <Compile Include="Services\OrtReportStatusService.cs" />
+    <Compile Include="Services\OrtReportFileLocator.cs" />
     <Compile Include="Models\OrtAutoUpload.cs" />
     <Compile Include="Utils\MessageBoxEx.cs" />
     <Compile Include="Models\RequisitionDispositionKind.cs" />
