@@ -106,12 +106,8 @@ namespace ORT一键报告.Plans.Views
         private async void Btn_Insert_Click(object sender, RoutedEventArgs e)
         {
             if (_busy) return;
-            SapSettings settings = SapService.ReadSettings();
-            if (string.IsNullOrWhiteSpace(settings.OrtTestUser))
-            {
-                MessageBoxEx.Show("未设置预设测试人员，请先在「上传预设…」里填写。", "自动上传报告");
-                return;
-            }
+            SapSettings settings = PromptUploadSettings(requireTestUser: true, requireUploadUser: false);
+            if (settings == null) return;
             List<(int index, OrtAutoPlanRow row)> targets = new();
             for (int i = 0; i < _planRows.Count; i++)
             {
@@ -229,12 +225,8 @@ namespace ORT一键报告.Plans.Views
         private async void Btn_Upload_Click(object sender, RoutedEventArgs e)
         {
             if (_busy) return;
-            SapSettings settings = SapService.ReadSettings();
-            if (string.IsNullOrWhiteSpace(settings.OrtUploadUser))
-            {
-                MessageBoxEx.Show("未设置预设上传人员，请先在「上传预设…」里填写。", "自动上传报告");
-                return;
-            }
+            SapSettings settings = PromptUploadSettings(requireTestUser: false, requireUploadUser: true);
+            if (settings == null) return;
             List<(int index, OrtAutoReportRow row)> targets = new();
             for (int i = 0; i < _reportRows.Count; i++)
             {
@@ -289,6 +281,29 @@ namespace ORT一键报告.Plans.Views
         private void Btn_Settings_Click(object sender, RoutedEventArgs e)
         {
             new WindowOrtUploadSettings { Owner = this }.ShowDialog();
+        }
+
+        /// <summary>
+        /// 缺少预设测试/上传人员时直接打开「上传预设」窗口；点保存且所需项目填齐后返回最新设置，
+        /// 调用方随即继续本次操作；取消或仍未填齐返回 null。
+        /// </summary>
+        private SapSettings PromptUploadSettings(bool requireTestUser, bool requireUploadUser)
+        {
+            SapSettings settings = SapService.ReadSettings();
+            if (OrtUploadSettingsRules.IsComplete(settings, requireTestUser, requireUploadUser))
+            {
+                return settings;
+            }
+            string missing = OrtUploadSettingsRules.MissingUsers(settings, requireTestUser, requireUploadUser);
+            MessageBoxEx.Show($"未设置{missing}，已为你打开「上传预设…」窗口；填写并保存后将继续。", "自动上传报告");
+            new WindowOrtUploadSettings { Owner = this }.ShowDialog();
+            settings = SapService.ReadSettings();
+            if (OrtUploadSettingsRules.IsComplete(settings, requireTestUser, requireUploadUser))
+            {
+                return settings;
+            }
+            MessageBoxEx.Show($"仍未设置{missing}，本次操作没有执行。", "自动上传报告");
+            return null;
         }
 
         private void Btn_Close_Click(object sender, RoutedEventArgs e) => Close();

@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.23.0</ApplicationVersion>
+    <ApplicationVersion>0.6.23.1</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -181,6 +181,7 @@
     <Compile Include="Services\OrtRegistrationService.cs" />
     <Compile Include="Services\OrtUploadService.cs" />
     <Compile Include="Services\OrtAutoUploadService.cs" />
+    <Compile Include="Services\OrtUploadSettingsRules.cs" />
     <Compile Include="Services\OrtReportCheckService.cs" />
     <Compile Include="Services\OrtReportManualPassStore.cs" />
     <Compile Include="Services\OrtReportStatusService.cs" />
@@ -271,6 +272,8 @@
     <Compile Include="Services\OrtReportPackageService.cs" />
     <Compile Include="Plans\ViewModels\PlansViewModel.cs" />
     <Compile Include="Plans\ViewModels\PlanJobNoComparer.cs" />
+    <Compile Include="Plans\ViewModels\MultiPropertySortComparer.cs" />
+    <Compile Include="Plans\ViewModels\SearchTextMatcher.cs" />
     <Compile Include="Plans\ViewModels\PreIssueViewModel.cs" />
     <Compile Include="Plans\ViewModels\FlowViewModel.cs" />
     <Compile Include="Plans\ViewModels\RequisitionBatchRules.cs" />

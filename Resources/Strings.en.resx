@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -131,7 +131,13 @@
   <data name="Sort_Default" xml:space="preserve">
     <value>Default order</value>
   </data>
-  <data name="Menu_Actions" xml:space="preserve">
+      <data name="Sort_HeaderMultiHint" xml:space="preserve">
+    <value>Clicking Ascending/Descending on another column adds it after the existing keys (first clicked wins); clear via Sort → Default order</value>
+  </data>
+<data name="Sort_MultiHint" xml:space="preserve">
+    <value>Multi-column sort: click columns in priority order; click an active column to toggle ascending/descending</value>
+  </data>
+<data name="Menu_Actions" xml:space="preserve">
     <value>Actions</value>
   </data>
   <data name="Menu_Export" xml:space="preserve">
@@ -189,7 +195,7 @@
     <value>Filter plans by model/work number/test item etc.</value>
   </data>
   <data name="Plans_SearchHint" xml:space="preserve">
-    <value>Searches both the return and plan tables: model, work number, doc no., S/N, etc.</value>
+    <value>Searches both the return and plan tables: model, job no., doc no., S/N, etc. Supports regex: ^start, $end, . any char, * repeat, [abc] set, (A|B) alternatives, e.g. ^RT2612 or FSJ014|FSJ015; case-insensitive; invalid patterns fall back to plain text.</value>
   </data>
   <data name="Plans_SearchHistory" xml:space="preserve">
     <value>Recent</value>

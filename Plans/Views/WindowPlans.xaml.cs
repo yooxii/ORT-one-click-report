@@ -371,9 +371,18 @@ namespace ORT一键报告.Plans.Views
             bool isPlan = ReferenceEquals(grid, dg_plans);
             string property = column.SortMemberPath;
             string label = column.Header?.ToString() ?? "?";
+            List<SortKeySpec> sortKeys = GetSortKeys(grid);
+            int sortIndex = string.IsNullOrWhiteSpace(property) ? -1 : FindSortKey(sortKeys, property);
 
             menu.Items.Clear();
-            menu.Items.Add(new MenuItem { Header = label, IsEnabled = false, FontWeight = FontWeights.Bold });
+            menu.Items.Add(new MenuItem
+            {
+                Header = label + (sortIndex >= 0
+                    ? $"  [{sortIndex + 1}{(sortKeys[sortIndex].Direction == ListSortDirection.Ascending ? "↑" : "↓")}]"
+                    : ""),
+                IsEnabled = false,
+                FontWeight = FontWeights.Bold
+            });
             menu.Items.Add(new Separator());
 
             MenuItem ascending = new() { Header = LanguageService.Get("Common_Ascending") };
@@ -382,6 +391,12 @@ namespace ORT一键报告.Plans.Views
             MenuItem descending = new() { Header = LanguageService.Get("Common_Descending") };
             descending.Click += (s, args) => ApplySort(grid, property, ListSortDirection.Descending);
             menu.Items.Add(descending);
+            menu.Items.Add(new MenuItem
+            {
+                Header = LanguageService.Get("Sort_HeaderMultiHint"),
+                IsEnabled = false,
+                FontSize = 11
+            });
 
             // 计划表：显示/隐藏列（原先在 视图→列 与 领退表右键菜单里，现在统一放这里）
             if (isPlan)
@@ -2577,10 +2592,24 @@ namespace ORT一键报告.Plans.Views
                 }
             }
             SapSettings settings = SapService.ReadSettings();
-            if (string.IsNullOrWhiteSpace(settings.OrtTestUser) || string.IsNullOrWhiteSpace(settings.OrtUploadUser))
+            if (!OrtUploadSettingsRules.IsComplete(settings))
             {
-                ToastService.Show("请先在「ORT 上传预设」里填写预设测试人员与上传人员", ToastType.Warning);
-                return;
+                // 不是只弹提示：直接打开「ORT 上传预设」窗口，用户填好并按保存后继续本次自动上传
+                string missing = OrtUploadSettingsRules.MissingUsers(settings);
+                ToastService.Show($"请先填写{missing}，已为你打开「ORT 上传预设」窗口", ToastType.Info);
+                WindowOrtUploadSettings dialog = new() { Owner = this };
+                if (dialog.ShowDialog() != true)
+                {
+                    ToastService.Show("未保存上传预设，自动上传已取消", ToastType.Warning);
+                    return;
+                }
+                settings = SapService.ReadSettings();
+                if (!OrtUploadSettingsRules.IsComplete(settings))
+                {
+                    ToastService.Show($"已保存，但{OrtUploadSettingsRules.MissingUsers(settings)}仍未填写，自动上传没有执行",
+                        ToastType.Warning);
+                    return;
+                }
             }
             _ = _silentAutoRunning.Add(planId);
             try
@@ -3290,13 +3319,26 @@ namespace ORT一键报告.Plans.Views
 
         /* ###############################  排序（列头点击已关闭，统一走菜单）  ################################ */
 
-        /// <summary>领退表当前排序字段与方向（为空表示默认顺序）</summary>
-        private string _reqSortField;
-        private ListSortDirection _reqSortDirection = ListSortDirection.Ascending;
+        /// <summary>领退表当前的用户排序键（空 = 默认顺序）；按列表顺序逐列比较，多列并存。</summary>
+        private readonly List<SortKeySpec> _reqSortKeys = new();
 
-        /// <summary>计划表当前排序字段与方向（为空表示默认顺序：按 RT/工作编号数字部分降序）</summary>
-        private string _planSortField;
-        private ListSortDirection _planSortDirection = ListSortDirection.Descending;
+        /// <summary>计划表当前的用户排序键（空 = 默认顺序：按 RT/工作编号数字部分降序）；多列并存。</summary>
+        private readonly List<SortKeySpec> _planSortKeys = new();
+
+        private List<SortKeySpec> GetSortKeys(DataGrid grid) =>
+            ReferenceEquals(grid, dg_plans) ? _planSortKeys : _reqSortKeys;
+
+        private static int FindSortKey(IReadOnlyList<SortKeySpec> keys, string property)
+        {
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (string.Equals(keys[i].Property, property, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
 
         /// <summary>右键菜单「排序」：只有计划表有（领退表的排序/列菜单已并入表头右键）</summary>
         private void Menu_ContextSort_SubmenuOpened(object sender, RoutedEventArgs e)
@@ -3308,8 +3350,10 @@ namespace ORT一键报告.Plans.Views
         }
 
         /// <summary>
-        /// 构建排序菜单（类似资源管理器的"排序方式"）：默认顺序 + 各可排序字段 + 升序/降序。
-        /// 字段来自列的 SortMemberPath，菜单文字直接用已本地化的列头。
+        /// 构建排序菜单：默认顺序 + 各可排序字段 + 多列排序提示。
+        /// 点未排序的字段 = 追加到排序末尾（先点的列优先）；点已排序的字段 = 切换该列升降序、位置不变；
+        /// 「默认顺序」清除所有排序键。改方向/追加不会清掉其它列。
+        /// 字段来自列的 SortMemberPath，菜单文字直接用已本地化的列头，已选字段后面显示 [第几列↑/↓]。
         /// </summary>
         private void BuildSortMenu(MenuItem parent, DataGrid grid)
         {
@@ -3323,19 +3367,23 @@ namespace ORT一键报告.Plans.Views
                 parent.Items.Clear();
                 return;
             }
-            bool isPlan = ReferenceEquals(grid, dg_plans);
-            string current = isPlan ? _planSortField : _reqSortField;
-            ListSortDirection direction = isPlan ? _planSortDirection : _reqSortDirection;
+            List<SortKeySpec> keys = GetSortKeys(grid);
 
             parent.Items.Clear();
             MenuItem defaultItem = new()
             {
                 Header = LanguageService.Get("Sort_Default"),
                 IsCheckable = true,
-                IsChecked = string.IsNullOrEmpty(current)
+                IsChecked = keys.Count == 0
             };
             defaultItem.Click += (s, e) => ApplySort(grid, null, ListSortDirection.Descending);
             parent.Items.Add(defaultItem);
+            parent.Items.Add(new MenuItem
+            {
+                Header = LanguageService.Get("Sort_MultiHint"),
+                IsEnabled = false,
+                FontSize = 11
+            });
             parent.Items.Add(new Separator());
 
             foreach (DataGridColumn column in grid.Columns)
@@ -3345,60 +3393,73 @@ namespace ORT一键报告.Plans.Views
                 {
                     continue;
                 }
-                bool isCurrent = property == current;
+                int index = FindSortKey(keys, property);
+                string suffix = index >= 0
+                    ? $"  [{index + 1}{(keys[index].Direction == ListSortDirection.Ascending ? "↑" : "↓")}]"
+                    : "";
                 MenuItem item = new()
                 {
-                    Header = column.Header?.ToString(),
+                    Header = (column.Header?.ToString() ?? property) + suffix,
                     IsCheckable = true,
-                    IsChecked = isCurrent
+                    IsChecked = index >= 0
                 };
                 string captured = property;
-                // 再点当前字段：升序/降序互换；点其他字段：升序
-                ListSortDirection next = isCurrent && direction == ListSortDirection.Ascending
-                    ? ListSortDirection.Descending
-                    : ListSortDirection.Ascending;
-                item.Click += (s, e) => ApplySort(grid, captured, next);
+                item.Click += (s, e) => ToggleColumnSort(grid, captured);
                 parent.Items.Add(item);
             }
-
-            parent.Items.Add(new Separator());
-            MenuItem ascending = new()
-            {
-                Header = LanguageService.Get("Common_Ascending"),
-                IsCheckable = true,
-                IsChecked = direction == ListSortDirection.Ascending,
-                IsEnabled = !string.IsNullOrEmpty(current)
-            };
-            ascending.Click += (s, e) => ApplySort(grid, current, ListSortDirection.Ascending);
-            parent.Items.Add(ascending);
-
-            MenuItem descending = new()
-            {
-                Header = LanguageService.Get("Common_Descending"),
-                IsCheckable = true,
-                IsChecked = direction == ListSortDirection.Descending,
-                IsEnabled = !string.IsNullOrEmpty(current)
-            };
-            descending.Click += (s, e) => ApplySort(grid, current, ListSortDirection.Descending);
-            parent.Items.Add(descending);
         }
 
         /// <summary>
-        /// 应用排序并记录当前字段/方向（供菜单勾选状态使用）
+        /// 在排序列表末尾追加一列，或更新已存在列的升降序（位置保持不变）。
+        /// 已排序列不会被清掉，所以连续点不同列 = 多列并存排序，先点的列优先。
         /// </summary>
         private void ApplySort(DataGrid grid, string property, ListSortDirection direction)
         {
-            if (ReferenceEquals(grid, dg_plans))
+            List<SortKeySpec> keys = GetSortKeys(grid);
+            if (string.IsNullOrWhiteSpace(property))
             {
-                _planSortField = property;
-                _planSortDirection = direction;
-                _vm.SortPlans(property, direction);
+                keys.Clear();
             }
             else
             {
-                _reqSortField = property;
-                _reqSortDirection = direction;
-                _vm.SortRequisitions(property, direction);
+                int index = FindSortKey(keys, property);
+                if (index >= 0)
+                {
+                    keys[index] = new SortKeySpec(keys[index].Property, direction);
+                }
+                else
+                {
+                    keys.Add(new SortKeySpec(property, direction));
+                }
+            }
+            ApplySortKeys(grid);
+        }
+
+        /// <summary>窗口排序菜单里点一列：未排序则追加（升序），已排序则只切换该列升降序。</summary>
+        private void ToggleColumnSort(DataGrid grid, string property)
+        {
+            List<SortKeySpec> keys = GetSortKeys(grid);
+            int index = FindSortKey(keys, property);
+            if (index < 0)
+            {
+                ApplySort(grid, property, ListSortDirection.Ascending);
+                return;
+            }
+            ListSortDirection next = keys[index].Direction == ListSortDirection.Ascending
+                ? ListSortDirection.Descending
+                : ListSortDirection.Ascending;
+            ApplySort(grid, property, next);
+        }
+
+        private void ApplySortKeys(DataGrid grid)
+        {
+            if (ReferenceEquals(grid, dg_plans))
+            {
+                _vm.SetPlanSort(_planSortKeys);
+            }
+            else
+            {
+                _vm.SetRequisitionSort(_reqSortKeys);
             }
         }
 

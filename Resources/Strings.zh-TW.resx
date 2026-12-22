@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
     <xsd:element name="root" msdata:IsDataSet="true">
@@ -131,7 +131,13 @@
   <data name="Sort_Default" xml:space="preserve">
     <value>預設順序</value>
   </data>
-  <data name="Menu_Actions" xml:space="preserve">
+      <data name="Sort_HeaderMultiHint" xml:space="preserve">
+    <value>再點其它欄的升序／降序會疊加在後面，先點的欄優先；清除排序用「排序 → 預設順序」</value>
+  </data>
+<data name="Sort_MultiHint" xml:space="preserve">
+    <value>多欄排序：依次點選要排的欄，先點的欄優先；再點已選的欄可切換升／降序</value>
+  </data>
+<data name="Menu_Actions" xml:space="preserve">
     <value>操作</value>
   </data>
   <data name="Menu_Export" xml:space="preserve">
@@ -189,7 +195,7 @@
     <value>按機種/工作編號/測試項目等篩選計劃表</value>
   </data>
   <data name="Plans_SearchHint" xml:space="preserve">
-    <value>同時搜尋領退表與計劃表：機種、工作編號、單號、S/N 等</value>
+    <value>同時搜尋領退表與計劃表：機種、工作編號、單號、S/N 等。支援正規表示式：^開頭、$結尾、.任意字元、*重複、[abc]字元集、(A|B)任選，例如 ^RT2612 或 FSJ014|FSJ015；不分大小寫，格式不合法時按普通文字搜尋</value>
   </data>
   <data name="Plans_SearchHistory" xml:space="preserve">
     <value>最近搜尋</value>

@@ -372,8 +372,11 @@ namespace ORT一键报告.Plans.ViewModels
         private readonly DispatcherTimer _searchTimer;
         private string _searchKeyword;
 
-        /// <summary>去掉首尾空白的搜索关键字（逐行筛选时直接用，省掉每行一次 Trim）</summary>
-        private string _searchKeywordTrimmed = "";
+        /// <summary>当前搜索关键字的匹配器（去空白、预编译正则；不合法时自动按普通文字匹配）</summary>
+        private SearchTextMatcher _searchMatcher = new("");
+
+        /// <summary>当前搜索关键字是否按合法正则匹配（供界面/诊断用）。</summary>
+        public bool SearchUsesRegex => _searchMatcher.UsesRegex;
 
         /// <summary>
         /// 搜索关键字（防抖）：一个搜索框同时过滤领退表与计划表
@@ -385,7 +388,8 @@ namespace ORT一键报告.Plans.ViewModels
             {
                 if (SetProperty(ref _searchKeyword, value))
                 {
-                    _searchKeywordTrimmed = (value ?? "").Trim();
+                    _searchMatcher = new SearchTextMatcher(value);
+                    OnPropertyChanged(nameof(SearchUsesRegex));
                     _searchTimer.Stop();
                     _searchTimer.Start();
                 }
@@ -737,18 +741,12 @@ namespace ORT一键报告.Plans.ViewModels
 
             PlansView = CollectionViewSource.GetDefaultView(Plans);
             PlansView.Filter = PlanFilter;
-            // 计划表默认排序：按 RT/工作编号的数字部分（年月+序号）降序，忽略开头的 RT/QRT 等字母
-            if (PlansView is ListCollectionView planListView)
-            {
-                planListView.CustomSort = new PlanJobNoComparer(ListSortDirection.Descending);
-            }
-            else
-            {
-                PlansView.SortDescriptions.Add(new SortDescription(nameof(Plan.Id), ListSortDirection.Descending));
-            }
             RequisitionsView = CollectionViewSource.GetDefaultView(Requisitions);
             RequisitionsView.Filter = RequisitionFilter;
-            RequisitionsView.SortDescriptions.Add(new SortDescription(nameof(Requisition.Id), ListSortDirection.Descending));
+            // 计划表默认排序：按 RT/工作编号的数字部分（年月+序号）降序，忽略开头的 RT/QRT 等字母；
+            // 两张表都使用 MultiPropertyComparer，支持多列叠加排序（见 SetPlanSort/SetRequisitionSort）
+            ApplySortKeys(PlansView, BuildPlanSortKeys(_planSortKeys));
+            ApplySortKeys(RequisitionsView, BuildRequisitionSortKeys(_requisitionSortKeys));
 
             // 行集合变化（新增行/删除行）也要让列头筛选候选项缓存失效
             Plans.CollectionChanged += (s, e) => _columnValueVersion++;
@@ -784,56 +782,98 @@ namespace ORT一键报告.Plans.ViewModels
 
         /* ###############################  排序（菜单驱动）  ################################ */
 
-        /// <summary>
-        /// 计划表排序。列头点击排序已关闭，排序统一由右键菜单/窗口菜单触发；
-        /// propertyName 为空表示恢复默认顺序：按工作编号（RT/QRT）去掉字母后的数字部分降序（最新在前）；
-        /// 显式按 JobNo 排序也走同一套数字比较，其它字段按普通 SortDescription。
-        /// </summary>
-        public void SortPlans(string propertyName, ListSortDirection direction)
+        /// <summary>计划表当前的用户排序键（空 = 默认顺序：RT/QRT 数字降序）。</summary>
+        private readonly List<SortKeySpec> _planSortKeys = new();
+
+        /// <summary>领退表当前的用户排序键（空 = 默认顺序：Id 降序）。</summary>
+        private readonly List<SortKeySpec> _requisitionSortKeys = new();
+
+        public IReadOnlyList<SortKeySpec> PlanSortKeys => _planSortKeys;
+
+        public IReadOnlyList<SortKeySpec> RequisitionSortKeys => _requisitionSortKeys;
+
+        private static List<SortKeySpec> BuildPlanSortKeys(IEnumerable<SortKeySpec> keys)
         {
-            ICollectionView view = PlansView;
-            view.SortDescriptions.Clear();
+            List<SortKeySpec> list = keys?.Where(k => k != null && !string.IsNullOrWhiteSpace(k.Property)).ToList()
+                                     ?? new List<SortKeySpec>();
+            if (list.Count == 0)
+            {
+                list.Add(new SortKeySpec(nameof(Plan.JobNo), ListSortDirection.Descending));
+            }
+            return list;
+        }
+
+        private static List<SortKeySpec> BuildRequisitionSortKeys(IEnumerable<SortKeySpec> keys)
+        {
+            List<SortKeySpec> list = keys?.Where(k => k != null && !string.IsNullOrWhiteSpace(k.Property)).ToList()
+                                     ?? new List<SortKeySpec>();
+            if (list.Count == 0)
+            {
+                list.Add(new SortKeySpec(nameof(Requisition.Id), ListSortDirection.Descending));
+            }
+            return list;
+        }
+
+        /// <summary>把排序键应用为 ListCollectionView.CustomSort（支持多列依次比较）。</summary>
+        private void ApplySortKeys(ICollectionView view, List<SortKeySpec> keys)
+        {
             if (view is ListCollectionView listView)
             {
-                listView.CustomSort = null;
-            }
-            if (string.IsNullOrWhiteSpace(propertyName) || propertyName == nameof(Plan.JobNo))
-            {
-                // 默认（propertyName 为空）固定降序；显式选 RT/工作编号 时按调用方给的方向
-                ListSortDirection effective = string.IsNullOrWhiteSpace(propertyName)
-                    ? ListSortDirection.Descending
-                    : direction;
-                if (view is ListCollectionView numericView)
-                {
-                    numericView.CustomSort = new PlanJobNoComparer(effective);
-                }
-                else
-                {
-                    view.SortDescriptions.Add(new SortDescription(nameof(Plan.Id), effective));
-                }
+                listView.SortDescriptions.Clear();
+                listView.CustomSort = new MultiPropertyComparer(keys, ReferenceEquals(listView, PlansView));
             }
             else
             {
-                view.SortDescriptions.Add(new SortDescription(propertyName, direction));
+                view.SortDescriptions.Clear();
+                foreach (SortKeySpec key in keys)
+                {
+                    view.SortDescriptions.Add(new SortDescription(key.Property, key.Direction));
+                }
             }
             SafeRefresh(view);
         }
 
         /// <summary>
-        /// 领退表排序（说明同 <see cref="SortPlans"/>）
+        /// 设置计划表排序键（按列表顺序逐列比较，多列并存；空列表 = 恢复默认 RT/QRT 数字降序）。
+        /// 每次传入快照，之后调用方再改自己的列表不会影响已生效的比较器。
         /// </summary>
-        public void SortRequisitions(string propertyName, ListSortDirection direction)
+        public void SetPlanSort(IEnumerable<SortKeySpec> keys)
         {
-            ApplySort(RequisitionsView, nameof(Requisition.Id), propertyName, direction);
+            _planSortKeys.Clear();
+            if (keys != null)
+            {
+                _planSortKeys.AddRange(keys.Where(k => k != null && !string.IsNullOrWhiteSpace(k.Property)));
+            }
+            ApplySortKeys(PlansView, BuildPlanSortKeys(_planSortKeys));
         }
 
-        private static void ApplySort(ICollectionView view, string defaultProperty, string propertyName, ListSortDirection direction)
+        /// <summary>设置领退表排序键（空列表 = 恢复默认 Id 降序）。</summary>
+        public void SetRequisitionSort(IEnumerable<SortKeySpec> keys)
         {
-            view.SortDescriptions.Clear();
-            view.SortDescriptions.Add(string.IsNullOrWhiteSpace(propertyName)
-                ? new SortDescription(defaultProperty, ListSortDirection.Descending)
-                : new SortDescription(propertyName, direction));
-            SafeRefresh(view);
+            _requisitionSortKeys.Clear();
+            if (keys != null)
+            {
+                _requisitionSortKeys.AddRange(keys.Where(k => k != null && !string.IsNullOrWhiteSpace(k.Property)));
+            }
+            ApplySortKeys(RequisitionsView, BuildRequisitionSortKeys(_requisitionSortKeys));
+        }
+
+        /// <summary>
+        /// 单列排序兼容入口：propertyName 为空 = 恢复默认顺序，否则只按这一列排序。
+        /// </summary>
+        public void SortPlans(string propertyName, ListSortDirection direction)
+        {
+            SetPlanSort(string.IsNullOrWhiteSpace(propertyName)
+                ? null
+                : new[] { new SortKeySpec(propertyName, direction) });
+        }
+
+        /// <summary>领退表单列排序兼容入口（说明同 <see cref="SortPlans"/>）。</summary>
+        public void SortRequisitions(string propertyName, ListSortDirection direction)
+        {
+            SetRequisitionSort(string.IsNullOrWhiteSpace(propertyName)
+                ? null
+                : new[] { new SortKeySpec(propertyName, direction) });
         }
 
         /* ###############################  命令  ################################ */
@@ -1224,14 +1264,13 @@ namespace ORT一键报告.Plans.ViewModels
             {
                 return false;
             }
-            string kw = _searchKeywordTrimmed;
-            if (kw.Length == 0)
+            if (_searchMatcher.IsEmpty)
             {
                 return true;
             }
-            return Contains(plan.ModelName, kw) || Contains(plan.JobNo, kw)
-                || Contains(plan.TestItem, kw) || Contains(plan.Owner, kw)
-                || Contains(plan.Product, kw) || Contains(plan.Customer, kw);
+            return _searchMatcher.IsMatch(plan.ModelName) || _searchMatcher.IsMatch(plan.JobNo)
+                || _searchMatcher.IsMatch(plan.TestItem) || _searchMatcher.IsMatch(plan.Owner)
+                || _searchMatcher.IsMatch(plan.Product) || _searchMatcher.IsMatch(plan.Customer);
         }
 
         /// <summary>
@@ -1248,19 +1287,15 @@ namespace ORT一键报告.Plans.ViewModels
             {
                 return false;
             }
-            string kw = _searchKeywordTrimmed;
-            if (kw.Length == 0)
+            if (_searchMatcher.IsEmpty)
             {
                 return true;
             }
-            return Contains(req.ModelName, kw) || Contains(req.RequisitionNo, kw)
-                || Contains(req.WorkOrder, kw) || Contains(req.ReturnRtOrder, kw)
-                || Contains(req.SN, kw) || Contains(req.StockInNo, kw)
-                || Contains(req.ScrapNo, kw);
+            return _searchMatcher.IsMatch(req.ModelName) || _searchMatcher.IsMatch(req.RequisitionNo)
+                || _searchMatcher.IsMatch(req.WorkOrder) || _searchMatcher.IsMatch(req.ReturnRtOrder)
+                || _searchMatcher.IsMatch(req.SN) || _searchMatcher.IsMatch(req.StockInNo)
+                || _searchMatcher.IsMatch(req.ScrapNo);
         }
-
-        private static bool Contains(string source, string keyword)
-            => source?.IndexOf(keyword, StringComparison.OrdinalIgnoreCase) >= 0;
 
         /* ###############################  单元格编辑  ################################ */
 
