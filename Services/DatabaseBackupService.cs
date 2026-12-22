@@ -90,9 +90,25 @@ namespace ORT一键报告.Services
         public string ResolveBackupRoot()
         {
             string configured = FolderUtil.Normalize(_settings.GetText(SettingFolderKey));
-            return string.IsNullOrEmpty(configured)
-                ? Path.Combine(_db.DataDir, DefaultFolderName)
-                : configured;
+            if (string.IsNullOrEmpty(configured))
+            {
+                return Path.Combine(_db.DataDir, DefaultFolderName);
+            }
+
+            // SQLite 不能稳定地直接打开 UNC 文件路径。数据主库初始化时会把 UNC
+            // 映射成盘符，这里也必须走同一条路径，否则增量备份读取基准全量时会
+            // 直接报「unable to open database file」。
+            if (NetworkDriveMapper.IsUncPath(configured))
+            {
+                if (NetworkDriveMapper.TryMap(configured, out string mapped, out string mapError))
+                {
+                    _logger.Info($"备份文件夹已映射网络驱动器：{configured} → {mapped}");
+                    return mapped;
+                }
+
+                _logger.Warn($"备份文件夹 UNC 路径映射失败，将继续使用原路径以便给出明确错误：{configured}（{mapError}）");
+            }
+            return configured;
         }
 
         /// <summary>默认备份文件夹（数据库同级的 Backups），设置界面「恢复默认」用</summary>
@@ -691,7 +707,8 @@ namespace ORT一键报告.Services
         {
             string mode = readOnly ? "Read Only=True;" : "";
             return new FreeSqlBuilder()
-                .UseConnectionString(DataType.Sqlite, $"Data Source={filePath};Pooling=false;{mode}")
+                .UseConnectionString(DataType.Sqlite,
+                    $"Data Source={filePath};Pooling=false;Default Timeout=60;BusyTimeout={DatabaseService.SqliteBusyTimeoutMs};{mode}")
                 .Build();
         }
 

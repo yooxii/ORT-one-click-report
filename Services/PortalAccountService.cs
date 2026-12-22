@@ -435,6 +435,41 @@ namespace ORT一键报告.Services
         private PortalLoginOutcome CompleteSignIn(string account, string password, FineReportSession session,
             bool usedBackup, string mainError)
         {
+            // 网络共享上的 SQLite 连接可能在平台验证期间短暂失效。第一次同步遇到
+            // IOERR/CANTOPEN 时清理连接池并完整重跑收尾流程一次，避免平台登录成功
+            // 却被一次失效句柄卡在「同步本程序账号失败」。
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                try
+                {
+                    return CompleteSignInCore(account, password, session, usedBackup, mainError);
+                }
+                catch (Exception ex) when (attempt == 0 && DatabaseService.IsRecoverableSqliteError(ex))
+                {
+                    _logger.Warn(ex, "平台登录同步遇到 SQLite I/O 错误，正在恢复数据库连接并重试一次");
+                    _db.TryRecoverFromIoError("平台登录同步遇到 SQLite I/O 错误");
+                }
+                catch (Exception ex)
+                {
+                    _logger.Error(ex, "平台登录后同步程序账号失败");
+                    return new PortalLoginOutcome
+                    {
+                        Status = PortalLoginStatus.ServiceError,
+                        Message = "平台登录成功，但同步本程序账号失败：" + ex.Message
+                    };
+                }
+            }
+
+            return new PortalLoginOutcome
+            {
+                Status = PortalLoginStatus.ServiceError,
+                Message = "平台登录成功，但同步本程序账号失败：数据库连接重试次数已用尽"
+            };
+        }
+
+        private PortalLoginOutcome CompleteSignInCore(string account, string password, FineReportSession session,
+            bool usedBackup, string mainError)
+        {
             _sessions[account] = session;
             PortalAccount stored = FindByAccount(account);
             PortalAuthSettings portal = _settings.GetPortal();
@@ -556,6 +591,11 @@ namespace ORT一键报告.Services
             }
             catch (Exception ex)
             {
+                if (DatabaseService.IsRecoverableSqliteError(ex))
+                {
+                    // 交给外层恢复连接并重试一次；其它业务/权限异常仍按原流程返回。
+                    throw;
+                }
                 _logger.Error(ex, "平台登录后同步程序账号失败");
                 return new PortalLoginOutcome
                 {
