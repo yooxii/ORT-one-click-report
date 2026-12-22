@@ -30,7 +30,7 @@
 ## 发布打包（用户提出发布时执行）
 
 - 打包脚本：`tools/make-release.ps1`（PowerShell，含中文，**必须保留 UTF-8 BOM**，否则 PowerShell 5.1 按 ANSI 读会语法报错）。
-- 脚本行为：重新生成 Release（`-SkipBuild` 可跳过）→ 把 Release 里运行必需的文件按原目录结构暂存 → 压缩为 `bin\ORT实验室管理系统_<主.次>.zip`，包内顶层目录同名 → 排除 `logs/`、`*.pdb`、`*.xml` → 自检 `Data\local_settings.json` 与 `更新日志.md` 是否在包内、日志哈希是否与根目录一致。
+- 脚本行为：重新生成 Release（`-SkipBuild` 可跳过）→ 按完整四段版本生成 `bin\ORT实验室管理系统_<完整版本>.zip`，包内顶层目录同名 → 排除 `Data/`、`logs/`、`*.pdb`、`*.xml` 与临时锁文件 → 自检主程序、更新器和更新日志 → 复制到 `\\bnt56\品保部\ORT實驗資料\21. ORT Programs\7. ORTSYS`，共享归档追加内容哈希并最后写入 `latest.json`。仅本地打包使用 `-SkipPublish`。参见技能 `ort-release-publish`。
 - 版本号从 `Properties\AssemblyInfo.cs` 读取（匹配行首的 `[assembly: AssemblyVersion(...)]`，注意文件里还有一行被注释的示例 `1.0.*`）。
 - 打包前先确认没有 `ORT实验室管理系统.exe` 在运行，否则 Release 生成会在覆盖 exe 时失败。
 - zip 落在 `bin\`（该目录已被 `.gitignore` 忽略，不进版本库）。

@@ -22,7 +22,7 @@
                 <MenuItem Header="{lex:Loc MainWindow_Menu_ViewLog}" Click="MenuItem_ViewLog_Click"/>
                 <MenuItem Header="{lex:Loc MainWindow_Menu_Changelog}" Click="MenuItem_Changelog_Click"/>
                 <Separator/>
-                <MenuItem Header="关于 / 检查更新…" Click="MenuItem_About_Click"/>
+                <MenuItem x:Name="menu_check_update" Header="检查更新…" Click="MenuItem_CheckUpdate_Click"/>
             </MenuItem>
             <MenuItem Header="{lex:Loc MainWindow_Menu_Logout}" Click="MenuItem_Quit_Click"/>
         </Menu>

@@ -862,9 +862,11 @@ namespace ORT一键报告
             window.Show();
         }
 
-        private void MenuItem_About_Click(object sender, RoutedEventArgs e)
+        private async void MenuItem_CheckUpdate_Click(object sender, RoutedEventArgs e)
         {
-            new Main.Views.WindowAbout { Owner = this }.ShowDialog();
+            menu_check_update.IsEnabled = false;
+            try { await UpdateService.CheckAndPromptAsync(this, manual: true); }
+            finally { menu_check_update.IsEnabled = true; }
         }
 
         /// <summary>

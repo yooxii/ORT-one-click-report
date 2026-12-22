@@ -34,10 +34,13 @@ namespace ORT一键报告.Services
 
         private static async Task<bool> CheckCoreAsync(Window owner, bool manual)
         {
+            string stageRoot = null;
+            bool helperStarted = false;
+            bool accepted = false;
             try
             {
                 string manifestPath = Path.Combine(PublishDirectory, ManifestName);
-                if (!File.Exists(manifestPath))
+                if (!await Task.Run(() => File.Exists(manifestPath)).ConfigureAwait(true))
                 {
                     if (manual) Show(owner, "共享发布目录中没有可用的更新清单。", "检查更新", MessageBoxImage.Warning);
                     return false;
@@ -68,7 +71,7 @@ namespace ORT一键报告.Services
                 }
 
                 string source = Path.Combine(PublishDirectory, packageName);
-                string stageRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                stageRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "ORT实验室管理系统", "update", Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(stageRoot);
                 string localZip = Path.Combine(stageRoot, packageName);
@@ -80,17 +83,24 @@ namespace ORT一键报告.Services
                     throw new InvalidDataException("下载的更新包校验失败，文件可能尚未复制完成。");
 
                 MessageBoxResult answer = MessageBox.Show(owner,
-                    $"发现新版本：{Format(remote)}\n目前版本：{Format(current)}\n\n已下载并校验更新包。现在关闭程序、安装更新并重新启动吗？",
+                    $"发现新版本：{Format(remote)}\n目前版本：{Format(current)}\n\n已下载并校验更新包。请先保存正在编辑的内容。\n现在关闭程序并安装更新吗？完成后会提示是否重启。",
                     "发现更新", MessageBoxButton.YesNo, MessageBoxImage.Information);
                 if (answer != MessageBoxResult.Yes)
                 {
                     TryDeleteDirectory(stageRoot);
                     return false;
                 }
+                accepted = true;
 
-                string installed = AppDomain.CurrentDomain.BaseDirectory;
+                string installed = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
+                if (string.Equals(installed.TrimEnd('\\'), Path.GetPathRoot(installed).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("请将程序放在独立的程序文件夹内，不能直接安装在磁盘根目录。");
                 if (installed.StartsWith("\\\\", StringComparison.Ordinal))
-                    throw new InvalidOperationException("当前程序从 UNC 共享目录运行。请先将程序安装到本机文件夹，再使用自动更新，避免更新时影响其他电脑。");
+                    throw new InvalidOperationException("自动更新只支持安装在本机磁盘的程序副本；当前程序位于 UNC 共享路径，请先复制到本机文件夹。");
+                DriveInfo drive = new(Path.GetPathRoot(installed));
+                if (drive.DriveType == DriveType.Network)
+                    throw new InvalidOperationException("自动更新只支持本机磁盘上的程序副本；当前程序位于映射网络磁盘，避免更新时影响其他电脑，请先复制到本机文件夹。");
+                installed = installed.TrimEnd('\\');
                 string installedUpdater = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                     "ORT实验室管理系统", "updater", "apply-update.ps1");
                 Directory.CreateDirectory(Path.GetDirectoryName(installedUpdater));
@@ -98,18 +108,20 @@ namespace ORT一键报告.Services
 
                 ProcessStartInfo start = new()
                 {
-                    FileName = "powershell.exe",
-                    Arguments = "-NoProfile -ExecutionPolicy Bypass -File " + Quote(installedUpdater)
+                    FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe"),
+                    Arguments = "-NoProfile -Sta -ExecutionPolicy Bypass -File " + Quote(installedUpdater)
                         + " -ProcessId " + Process.GetCurrentProcess().Id
                         + " -ZipPath " + Quote(localZip)
                         + " -InstallDir " + Quote(installed)
                         + " -ExeName " + Quote(Path.GetFileName(Assembly.GetEntryAssembly()?.Location ?? "ORT实验室管理系统.exe"))
-                        + " -ExpectedVersion " + Quote(Format(remote)),
+                        + " -ExpectedVersion " + Quote(Format(remote))
+                        + " -ExpectedHash " + Quote(sha256),
                     UseShellExecute = false,
                     CreateNoWindow = true,
                     WorkingDirectory = stageRoot
                 };
                 Process.Start(start);
+                helperStarted = true;
                 Logger.Info($"已准备更新：{Format(current)} → {Format(remote)}，更新包 SHA-256 校验通过");
                 Application.Current?.Shutdown();
                 return true;
@@ -117,8 +129,12 @@ namespace ORT一键报告.Services
             catch (Exception ex)
             {
                 Logger.Warn(ex, "检查共享目录更新失败");
-                if (manual) Show(owner, "检查更新失败：\n" + ex.Message, "检查更新", MessageBoxImage.Warning);
+                if (manual || accepted) Show(owner, "检查更新失败：\n" + ex.Message, "检查更新", MessageBoxImage.Warning);
                 return false;
+            }
+            finally
+            {
+                if (!helperStarted && stageRoot != null) TryDeleteDirectory(stageRoot);
             }
         }
 

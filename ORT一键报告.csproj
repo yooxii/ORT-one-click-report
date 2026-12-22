@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.22.0</ApplicationVersion>
+    <ApplicationVersion>0.6.22.1</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -492,9 +492,6 @@
     <Compile Include="Main\Views\WindowChangelog.xaml.cs">
       <DependentUpon>WindowChangelog.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Main\Views\WindowAbout.xaml.cs">
-      <DependentUpon>WindowAbout.xaml</DependentUpon>
-    </Compile>
     <Compile Include="Main\Views\WindowBackup.xaml.cs">
       <DependentUpon>WindowBackup.xaml</DependentUpon>
     </Compile>
@@ -672,10 +669,6 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Main\Views\WindowChangelog.xaml">
-      <SubType>Designer</SubType>
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Include="Main\Views\WindowAbout.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

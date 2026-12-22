@@ -76,7 +76,9 @@ Write-Step '收集程序文件'
 $files = [System.Collections.Generic.List[string]]::new()
 $skipped = [System.Collections.Generic.List[string]]::new()
 
-$topFiles = Get-ChildItem $releaseDir -File | Where-Object { $excludeExtensions -notcontains $_.Extension.ToLower() }
+$topFiles = Get-ChildItem $releaseDir -File | Where-Object {
+    $excludeExtensions -notcontains $_.Extension.ToLower() -and $_.Name -ne '.ort-update.lock'
+}
 foreach ($f in $topFiles) { $files.Add($f.Name) }
 
 foreach ($dir in Get-ChildItem $releaseDir -Directory) {
