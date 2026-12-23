@@ -238,10 +238,28 @@ namespace ORT一键报告.Models
                 }
                 else
                 {
-                    result.Note = strong.Count > 1
-                        ? $"eLab 工令+条码命中 {strong.Count} 条且机种+开始日期没有唯一记录"
-                        : "eLab 未查到匹配记录";
-                    return result;
+                    // 再兜底：eLab 报告名/路径里明确写了当前计划的工作编号（例如 ..._RT260142），
+                    // 即使日期或领退配对略有差异，这条记录也属于该计划；唯一命中才采用。
+                    List<OrtReportRecord> byJob = modelRows
+                        .Where(r => ReportMentionsJob(r, plan.JobNo))
+                        .ToList();
+                    if (byJob.Count == 1)
+                    {
+                        basis = "报告文件名工令";
+                        chosen = byJob;
+                    }
+                    else if (byJob.Count > 1)
+                    {
+                        result.Note = $"eLab 报告文件名含工令 {OrtPlanPairRules.Clean(plan.JobNo)} 查到 {byJob.Count} 条记录，无法唯一匹配";
+                        return result;
+                    }
+                    else
+                    {
+                        result.Note = strong.Count > 1
+                            ? $"eLab 工令+条码命中 {strong.Count} 条且机种+开始日期没有唯一记录"
+                            : "eLab 未查到匹配记录";
+                        return result;
+                    }
                 }
             }
 
@@ -262,6 +280,39 @@ namespace ORT一键报告.Models
                 result.Note = result.Note.Substring(0, 459) + "…";
             }
             return result;
+        }
+
+        /// <summary>
+        /// eLab 记录的报告文件名/路径是否明确提到这个计划工令（RT/QRT…），要求前后不是字母数字，
+        /// 避免 RT260142 误配到 RT2601420 之类更长的编号。
+        /// </summary>
+        public static bool ReportMentionsJob(OrtReportRecord row, string jobNo)
+        {
+            string job = OrtPlanPairRules.Clean(jobNo);
+            if (row == null || job.Length == 0)
+            {
+                return false;
+            }
+            foreach (string text in new[] { row.FileName, row.FilePath })
+            {
+                if (string.IsNullOrEmpty(text))
+                {
+                    continue;
+                }
+                int index = 0;
+                while ((index = text.IndexOf(job, index, StringComparison.OrdinalIgnoreCase)) >= 0)
+                {
+                    bool leftOk = index == 0 || !char.IsLetterOrDigit(text[index - 1]);
+                    int end = index + job.Length;
+                    bool rightOk = end >= text.Length || !char.IsLetterOrDigit(text[end]);
+                    if (leftOk && rightOk)
+                    {
+                        return true;
+                    }
+                    index += job.Length;
+                }
+            }
+            return false;
         }
     }
 
