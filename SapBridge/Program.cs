@@ -273,6 +273,21 @@ namespace SapBridge
                     return;
                 }
 
+                case "oqcdefects":
+                {
+                    RequireLogin(repo);
+                    List<Dictionary<string, object>> rows = new OqcRepository(repo).Defects(
+                        BridgeProtocol.Str(request, "partNo"),
+                        BridgeProtocol.Str(request, "sDate"),
+                        BridgeProtocol.Str(request, "eDate"),
+                        BridgeProtocol.Str(request, "palletNo"),
+                        BridgeProtocol.Str(request, "barCode"),
+                        BridgeProtocol.Str(request, "result"),
+                        BridgeProtocol.Int(request, "limit", 2000));
+                    Write(new Dictionary<string, object> { ["ok"] = true, ["rows"] = rows, ["count"] = rows.Count });
+                    return;
+                }
+
                 case "schedquery":
                 {
                     RequireLogin(repo);

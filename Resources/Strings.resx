@@ -4620,10 +4620,10 @@
     <value>回线时把工令、料号/机种、线别、日期、数量登记进 SAP和BAP；可查询与修改</value>
   </data>
   <data name="SpPrograms_Oqc_Name" xml:space="preserve">
-    <value>OQC 测试记录查询</value>
+    <value>OQC 综合查询</value>
   </data>
   <data name="SpPrograms_Oqc_Desc" xml:space="preserve">
-    <value>原生查询 SAP和BAP 的 OQC 检验记录（SIM92/SIM96/SIM94），按料号/日期/托盘/工令/条码过滤</value>
+    <value>仿原 C_SII51 OQC 综合查询界面：按料号/托盘/检验日期/检验结果/送验状态/条码(S/R)/工令查询；下方三层显示托盘主档、条码单体明细与检验明细（SIM92/96/94/98/560）</value>
   </data>
   <data name="SpPrograms_Inventory_Name" xml:space="preserve">
     <value>成品库存查询</value>
@@ -4701,7 +4701,7 @@
     <value>工令表名不能为空</value>
   </data>
   <data name="Oqc_Title" xml:space="preserve">
-    <value>OQC 测试记录查询</value>
+    <value>OQC 综合查询</value>
   </data>
   <data name="Oqc_QuerySection" xml:space="preserve">
     <value>查询条件</value>
@@ -4740,7 +4740,7 @@
     <value>打开原程式</value>
   </data>
   <data name="Oqc_SourceHint" xml:space="preserve">
-    <value>数据来自 SAP和BAP 的 SIM92 / SIM96 / SIM94（SQL 还原自原 OQC 查询程式）</value>
+    <value>数据来自 SAP和BAP 的 SIM92 / SIM96 / SIM94 / SIM98 / SIM560（界面与 SQL 还原自原 C_SII51 OQC综合查询）</value>
   </data>
   <data name="Oqc_Msg_NeedLogin" xml:space="preserve">
     <value>请先登录 SAP和BAP 数据库。</value>

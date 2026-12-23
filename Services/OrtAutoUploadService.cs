@@ -646,15 +646,19 @@ namespace ORT一键报告.Services
                 if (!check.Ok)
                 {
                     // 检查完成情况 No Pass：计划表报告状态改为「进行中」、状况 Ongoing
-                    try
+                    // （Q 开头的工作编号、报告状态「无要求」的计划按规则跳过，不改）
+                    if (OrtReportStatusService.ShouldAutoUpdate(dbPlan))
                     {
-                        _status.MarkLocalCheckNotPass(new[] { dbPlan.Id });
-                        dbPlan.ReportStatus = ReportStatusKind.InProgress;
-                        dbPlan.Status = ReportVerdictRules.PlanStatusOngoing;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.Warn(ex, "报告检查未通过后更新计划报告状态失败");
+                        try
+                        {
+                            _status.MarkLocalCheckNotPass(new[] { dbPlan.Id });
+                            dbPlan.ReportStatus = ReportStatusKind.InProgress;
+                            dbPlan.Status = ReportVerdictRules.PlanStatusOngoing;
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.Warn(ex, "报告检查未通过后更新计划报告状态失败");
+                        }
                     }
                     outcome.Message = "报告检查未通过：" + Shorten(string.Join("；", check.Issues), 220);
                     return outcome;

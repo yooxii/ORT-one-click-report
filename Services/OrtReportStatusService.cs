@@ -26,6 +26,25 @@ namespace ORT一键报告.Services
 
         public bool IsLoggedIn => _sap.IsLoggedIn;
 
+        /// <summary>
+        /// 更新报告状态时要跳过的计划：
+        /// 1) 工作编号以 Q 开头（QRT 等非领用/免报告计划，不受 eLab 报告状态同步影响）；
+        /// 2) 报告状态由用户设为「无要求」（保持锁定，不覆盖）。
+        /// </summary>
+        public static bool ShouldAutoUpdate(Plan plan)
+        {
+            if (plan == null)
+            {
+                return false;
+            }
+            if (ReportStatusKind.IsUserLocked(plan.ReportStatus))
+            {
+                return false;
+            }
+            string jobNo = (plan.JobNo ?? "").TrimStart();
+            return !jobNo.StartsWith("Q", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>批量查 eLab：按机种分组查询，日期边界为空表示全日期；达到上限直接报错，不当作查不到。</summary>
         public static List<OrtReportRecord> QueryElabByModels(SapService sap, IEnumerable<string> models,
             string dateFrom, string dateTo, out string error)
@@ -87,6 +106,13 @@ namespace ORT一键报告.Services
             {
                 return 0;
             }
+            // 与「更新报告状态」一致：Q 开头的工作编号、报告状态「无要求」的不改
+            ids = _db.FreeSql.Select<Plan>().Where(p => ids.Contains(p.Id)).ToList()
+                .Where(ShouldAutoUpdate).Select(p => p.Id).ToList();
+            if (ids.Count == 0)
+            {
+                return 0;
+            }
             DateTime now = DateTime.Now;
             int updated = _db.FreeSql.Update<Plan>()
                 .Set(p => p.ReportStatus, ReportStatusKind.InProgress)
@@ -111,11 +137,12 @@ namespace ORT一键报告.Services
             {
                 List<Plan> allPlans = _db.FreeSql.Select<Plan>().ToList();
                 List<Requisition> allReqs = _db.FreeSql.Select<Requisition>().ToList();
-                List<Plan> targets = onlyIds == null
-                    ? allPlans
-                    : allPlans.Where(p => onlyIds.Contains(p.Id)).ToList();
+                List<Plan> targets = allPlans
+                    .Where(p => (onlyIds == null || onlyIds.Contains(p.Id)) && ShouldAutoUpdate(p))
+                    .ToList();
                 if (targets.Count == 0)
                 {
+                    _logger.Info("eLab 报告状态同步：没有需要更新的计划（Q 开头的工作编号、报告状态为「无要求」的已跳过）");
                     return 0;
                 }
                 List<DateTime> dates = targets.Where(p => p.StartDate.HasValue)
@@ -132,17 +159,11 @@ namespace ORT一键报告.Services
                 }
 
                 int updated = 0;
-                int locked = 0;
                 foreach (Plan plan in targets)
                 {
                     if (ct.IsCancellationRequested)
                     {
                         break;
-                    }
-                    if (ReportStatusKind.IsUserLocked(plan.ReportStatus))
-                    {
-                        locked++;
-                        continue;
                     }
                     List<Requisition> pairs = OrtPlanPairRules.RequisitionsForPlan(plan, allReqs);
                     Requisition req = pairs.Count == 1 ? pairs[0] : null;
@@ -175,7 +196,7 @@ namespace ORT一键报告.Services
                         .ExecuteAffrows();
                     updated++;
                 }
-                _logger.Info($"eLab 报告状态同步完成：目标 {targets.Count} 条，更新 {updated} 条，锁定跳过 {locked} 条"
+                _logger.Info($"eLab 报告状态同步完成：目标 {targets.Count} 条，更新 {updated} 条（Q 开头、报告状态「无要求」的计划已跳过）"
                              + (error.Length > 0 ? "，错误：" + error : ""));
                 return updated;
             }

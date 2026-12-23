@@ -405,6 +405,24 @@ namespace ORT一键报告.Services.Sap
             return reply["rows"] as JArray ?? [];
         }
 
+        /// <summary>OQC 检验明细（SIM98 + SIM96 + SIM560，原程式 DETAILSQL2）</summary>
+        public JArray DefectsOqc(string partNo, string sDate, string eDate, string palletNo, string barCode,
+            string result, int limit = 2000)
+        {
+            JObject reply = Send(new JObject
+            {
+                ["op"] = "oqcdefects",
+                ["partNo"] = partNo ?? "",
+                ["sDate"] = sDate ?? "",
+                ["eDate"] = eDate ?? "",
+                ["palletNo"] = palletNo ?? "",
+                ["barCode"] = barCode ?? "",
+                ["result"] = result ?? "",
+                ["limit"] = limit,
+            }, 60000);
+            return reply["rows"] as JArray ?? [];
+        }
+
         /// <summary>月排程（IVM540）：按生产日期区间 + 可选 PCB 查</summary>
         public JArray QuerySchedule(string dateFrom, string dateTo, string pcb, int limit = 500)
         {

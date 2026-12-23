@@ -599,6 +599,14 @@ namespace ORT一键报告.Services.Sap
             return ToTable(_client.DetailOqc(partNo, palletNo, moNo, barCode, limit));
         }
 
+        /// <summary>OQC 检验明细（外观/内观/尺寸/系统/功能及不良代码、图片；原程式 DETAILSQL2）</summary>
+        public System.Data.DataTable DefectsOqc(string partNo, string sDate, string eDate, string palletNo,
+            string barCode, string result, int limit = 2000)
+        {
+            RequireLogin();
+            return ToTable(_client.DefectsOqc(partNo, sDate, eDate, palletNo, barCode, result, limit));
+        }
+
         /// <summary>JSON 行集合 → DataTable（列按出现顺序合并）</summary>
         private static System.Data.DataTable ToTable(JArray rows)
         {

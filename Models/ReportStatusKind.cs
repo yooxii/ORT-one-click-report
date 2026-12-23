@@ -31,7 +31,7 @@ namespace ORT一键报告.Models
         /// 该值是否被用户锁定（扫描不再覆盖）：仅「无要求」锁定；
         /// null / 空串 / 已上传 / 进行中 都允许扫描按两层校验结果重写。
         /// </summary>
-        public static bool IsUserLocked(string value) => value == NotRequired;
+        public static bool IsUserLocked(string value) => (value ?? "").Trim() == NotRequired;
 
         /// <summary>
         /// 判断值是否合法（null/空串视为"尚未设置"，也合法）；

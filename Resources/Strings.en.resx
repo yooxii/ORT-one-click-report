@@ -4618,10 +4618,10 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Register work order / part / line / date / qty into SAP和BAP when returning units; supports query and modify</value>
   </data>
   <data name="SpPrograms_Oqc_Name" xml:space="preserve">
-    <value>OQC test records</value>
+    <value>OQC Inquiry</value>
   </data>
   <data name="SpPrograms_Oqc_Desc" xml:space="preserve">
-    <value>Query SAP和BAP OQC inspection records natively (SIM92/SIM96/SIM94) by part / date / pallet / MO / barcode</value>
+    <value>Restyled after the original C_SII51 OQC inquiry: filter by part / pallet / inspect date / result / status / S-R barcode / MO; three grids show pallets, unit barcodes and inspection details (SIM92/96/94/98/560)</value>
   </data>
   <data name="SpPrograms_Inventory_Name" xml:space="preserve">
     <value>Finished goods inventory</value>
@@ -4699,7 +4699,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Work order table is required</value>
   </data>
   <data name="Oqc_Title" xml:space="preserve">
-    <value>OQC test records</value>
+    <value>OQC Inquiry</value>
   </data>
   <data name="Oqc_QuerySection" xml:space="preserve">
     <value>Query</value>
@@ -4738,7 +4738,7 @@ Continue importing anyway? (fixing the backup folder first is recommended)</valu
     <value>Open original program</value>
   </data>
   <data name="Oqc_SourceHint" xml:space="preserve">
-    <value>Data from SAP和BAP SIM92 / SIM96 / SIM94 (SQL restored from the original OQC program)</value>
+    <value>Data from SAP和BAP SIM92 / SIM96 / SIM94 / SIM98 / SIM560 (UI and SQL restored from the original C_SII51 OQC inquiry)</value>
   </data>
   <data name="Oqc_Msg_NeedLogin" xml:space="preserve">
     <value>Sign in to the SAP和BAP database first.</value>

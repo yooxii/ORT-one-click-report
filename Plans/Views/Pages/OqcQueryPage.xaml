@@ -7,44 +7,61 @@
         mc:Ignorable="d"
         Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
 
-    <Grid Margin="12">
+    <!-- 仿原 C_SII51「OQC綜合查詢」(TFRMMASTER)：上方查詢條件（PART_NO / PALLET_NO / INSPECT DATE /
+         檢驗結果 ALL/ACC/REJ/UAI / 送驗狀態 CLOSE/OPEN / S/R / MO_NO），下方三層結果：
+         主檔（SIM92+96+94）→ 條碼／單體明細（SIM94）→ 檢驗明細（SIM98+96+560）。 -->
+    <Grid Margin="8">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!--登录状态-->
-        <Border BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,0,8">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="{lex:Loc Sim44_Status_Db}" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="txt_loginState" Margin="6,0,16,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="txt_source" VerticalAlignment="Center"
-                               Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <Button x:Name="btn_login" Content="{lex:Loc Sim44_Login}" Padding="10,3" Margin="0,0,8,0"
+        <!-- 選單列（下載 + 時鐘，仿原程式） -->
+        <DockPanel Grid.Row="0" LastChildFill="True" Margin="0,0,0,3">
+            <TextBlock DockPanel.Dock="Right" x:Name="txt_clock" VerticalAlignment="Center" Margin="8,0,2,0"
+                       FontFamily="Consolas" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            <Menu Background="Transparent" BorderThickness="0" Padding="0" VerticalAlignment="Center">
+                <MenuItem x:Name="menu_download" Header="下载(_D)" Padding="6,2">
+                    <MenuItem Header="(1)下载成品及送验及检验记录主档" Click="Menu_DownloadMaster_Click"/>
+                    <MenuItem Header="(2)下载成品送验明细档" Click="Menu_DownloadUnits_Click"/>
+                    <MenuItem Header="(3)下载成品检验明细档" Click="Menu_DownloadDefects_Click"/>
+                </MenuItem>
+            </Menu>
+            <TextBlock x:Name="txt_source" Margin="12,0,0,0" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis"
+                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </DockPanel>
+
+        <!-- 登入/連線設定（精簡一列，保留原本 SAP和BAP 操作） -->
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                Padding="8,4" Margin="0,0,0,6" CornerRadius="3">
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="btn_login" Content="{lex:Loc Sim44_Login}" Padding="10,2" Margin="0,0,6,0"
                             Click="Btn_Login_Click"/>
-                    <Button x:Name="btn_settings" Content="{lex:Loc Sim44_Settings_Open}" Padding="10,3"
+                    <Button x:Name="btn_settings" Content="{lex:Loc Sim44_Settings_Open}" Padding="10,2"
                             Click="Btn_Settings_Click"/>
                 </StackPanel>
-            </Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{lex:Loc Sim44_Status_Db}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="txt_loginState" Margin="6,0,0,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                </StackPanel>
+            </DockPanel>
         </Border>
 
-        <!--查询条件-->
-        <GroupBox Grid.Row="1" Header="{lex:Loc Oqc_QuerySection}" Padding="8" Margin="0,0,0,8">
+        <!-- 查詢條件（仿 TFRMMASTER 上方面板） -->
+        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                Background="{DynamicResource MenuBackgroundBrush}" Padding="10,10,10,8" Margin="0,0,0,6">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="200"/>
                     <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="200"/>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
@@ -54,82 +71,96 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Label Content="{lex:Loc Oqc_Field_PartNo}" VerticalContentAlignment="Center"/>
-                <TextBox x:Name="txt_part" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Content="PART NO:" VerticalAlignment="Center" Padding="0,0,4,0"/>
+                <TextBox x:Name="txt_part" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
 
-                <Label Grid.Column="2" Content="{lex:Loc Oqc_Field_Date}" VerticalContentAlignment="Center" Margin="8,0,0,0"/>
-                <Grid Grid.Column="3" Margin="4,3">
+                <Label Grid.Column="2" Content="PALLET_NO:" VerticalAlignment="Center" Padding="12,0,4,0"/>
+                <TextBox x:Name="txt_pallet" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
+
+                <GroupBox Grid.Column="4" Header="檢驗結果" VerticalAlignment="Center" Padding="6,2" Margin="12,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="rb_result_all" Content="ALL" Tag="ALL" IsChecked="True" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <RadioButton x:Name="rb_result_acc" Content="ACC" Tag="ACC" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <RadioButton x:Name="rb_result_rej" Content="REJ" Tag="REJ" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <RadioButton x:Name="rb_result_uai" Content="UAI" Tag="UAI" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </GroupBox>
+
+                <Button x:Name="btn_query" Grid.Column="6" Content="查詢(E)" Width="104" Height="30"
+                        HorizontalAlignment="Left" Margin="16,2,0,2" Click="Btn_Query_Click" IsDefault="True"/>
+
+                <Label Grid.Row="1" Content="INSPECT DATE:" VerticalAlignment="Center" Padding="0,0,4,0"/>
+                <Grid Grid.Row="1" Grid.Column="1" Margin="4,3">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <DatePicker x:Name="dp_from" VerticalContentAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="~" VerticalAlignment="Center" Margin="4,0"/>
+                    <TextBlock Grid.Column="1" Text="~" VerticalAlignment="Center" Margin="5,0"/>
                     <DatePicker x:Name="dp_to" Grid.Column="2" VerticalContentAlignment="Center"/>
                 </Grid>
 
-                <Label Grid.Column="4" Content="{lex:Loc Oqc_Field_MoNo}" VerticalContentAlignment="Center" Margin="8,0,0,0"/>
-                <TextBox x:Name="txt_mo" Grid.Column="5" Margin="4,3" VerticalContentAlignment="Center"/>
+                <GroupBox Grid.Row="1" Grid.Column="4" Header="送驗狀態" VerticalAlignment="Center" Padding="6,2"
+                          Margin="12,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="rb_status_all" Content="全部" Tag="" IsChecked="True" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <RadioButton x:Name="rb_status_close" Content="CLOSE" Tag="CLOSE" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <RadioButton x:Name="rb_status_open" Content="OPEN" Tag="OPEN" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </GroupBox>
 
-                <Label Grid.Row="1" Content="{lex:Loc Oqc_Field_Pallet}" VerticalContentAlignment="Center"/>
-                <TextBox x:Name="txt_pallet" Grid.Row="1" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Button x:Name="btn_exit" Grid.Row="1" Grid.Column="6" Content="退出(X)" Width="104" Height="30"
+                        HorizontalAlignment="Left" Margin="16,2,0,2" Click="Btn_Close_Click"/>
 
-                <Label Grid.Row="1" Grid.Column="2" Content="{lex:Loc Oqc_Field_Barcode}" VerticalContentAlignment="Center" Margin="8,0,0,0"/>
-                <TextBox x:Name="txt_barcode" Grid.Row="1" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Row="2" Content="S/R:" VerticalAlignment="Center" Padding="0,0,4,0"/>
+                <TextBox x:Name="txt_barcode" Grid.Row="2" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
 
-                <Label Grid.Row="1" Grid.Column="4" Content="{lex:Loc Oqc_Field_Result}" VerticalContentAlignment="Center" Margin="8,0,0,0"/>
-                <TextBox x:Name="txt_result" Grid.Row="1" Grid.Column="5" Margin="4,3" VerticalContentAlignment="Center"/>
+                <Label Grid.Row="2" Grid.Column="2" Content="MO_NO" VerticalAlignment="Center" Padding="12,0,4,0"/>
+                <TextBox x:Name="txt_mo" Grid.Row="2" Grid.Column="3" Margin="4,3" VerticalContentAlignment="Center" CharacterCasing="Upper"/>
 
-                <Label Grid.Row="2" Content="{lex:Loc Oqc_Field_Status}" VerticalContentAlignment="Center"/>
-                <TextBox x:Name="txt_status" Grid.Row="2" Grid.Column="1" Margin="4,3" VerticalContentAlignment="Center"/>
-
-                <StackPanel Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="4" Orientation="Horizontal"
-                            HorizontalAlignment="Right" Margin="8,0,0,0">
-                    <Button x:Name="btn_query" Content="{lex:Loc Common_Query}" Padding="16,3" Margin="0,0,8,0"
-                            Click="Btn_Query_Click" IsDefault="True"/>
-                    <Button x:Name="btn_detail" Content="{lex:Loc Oqc_Detail}" Padding="16,3" Margin="0,0,8,0"
-                            Click="Btn_Detail_Click"/>
-                    <Button x:Name="btn_clear" Content="{lex:Loc Common_Clear}" Padding="16,3"
-                            Click="Btn_Clear_Click"/>
-                </StackPanel>
+                <Button x:Name="btn_clear" Grid.Row="2" Grid.Column="6" Content="清空条件" Width="104" Height="28"
+                        HorizontalAlignment="Left" Margin="16,2,0,2" Click="Btn_Clear_Click"/>
             </Grid>
-        </GroupBox>
+        </Border>
 
-        <!--结果：上主表、下明细-->
-        <Grid Grid.Row="2">
+        <!-- 三層結果（原程式三個 DBGrid） -->
+        <Grid Grid.Row="3">
             <Grid.RowDefinitions>
-                <RowDefinition Height="2*"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
+                <RowDefinition Height="1*" MinHeight="90"/>
+                <RowDefinition Height="4"/>
+                <RowDefinition Height="1*" MinHeight="90"/>
+                <RowDefinition Height="4"/>
+                <RowDefinition Height="1.25*" MinHeight="110"/>
             </Grid.RowDefinitions>
-            <GroupBox Header="{lex:Loc Oqc_ResultSection}" Padding="6">
-                <DataGrid x:Name="grid_main" AutoGenerateColumns="True" IsReadOnly="True"
-                          CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                          SelectionMode="Single" SelectionUnit="FullRow"
-                          MouseDoubleClick="Grid_Main_MouseDoubleClick"/>
-            </GroupBox>
-            <TextBlock Grid.Row="1" Text="{lex:Loc Oqc_DetailSection}" Margin="2,8,0,4" FontWeight="SemiBold"/>
-            <GroupBox Grid.Row="2" Padding="6">
-                <DataGrid x:Name="grid_detail" AutoGenerateColumns="True" IsReadOnly="True"
-                          CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"/>
-            </GroupBox>
+            <Border Grid.Row="0" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                <DataGrid x:Name="grid_master" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                          HeadersVisibility="Column" GridLinesVisibility="All" SelectionMode="Single" SelectionUnit="FullRow"
+                          RowHeaderWidth="0" EnableRowVirtualization="True" EnableColumnVirtualization="True"
+                          SelectionChanged="Grid_Master_SelectionChanged" MouseDoubleClick="Grid_Master_MouseDoubleClick"/>
+            </Border>
+            <GridSplitter Grid.Row="1" Height="4" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                          Background="{DynamicResource BorderSubtleBrush}" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
+            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                <DataGrid x:Name="grid_units" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                          HeadersVisibility="Column" GridLinesVisibility="All" SelectionMode="Single" SelectionUnit="FullRow"
+                          RowHeaderWidth="0" EnableRowVirtualization="True" EnableColumnVirtualization="True"/>
+            </Border>
+            <GridSplitter Grid.Row="3" Height="4" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                          Background="{DynamicResource BorderSubtleBrush}" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"/>
+            <Border Grid.Row="4" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1">
+                <DataGrid x:Name="grid_defects" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                          HeadersVisibility="Column" GridLinesVisibility="All" SelectionMode="Single" SelectionUnit="FullRow"
+                          RowHeaderWidth="0" EnableRowVirtualization="True" EnableColumnVirtualization="True"/>
+            </Border>
         </Grid>
 
-        <!--底部-->
-        <Grid Grid.Row="3" Margin="0,10,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
+        <!-- 底部提示 + 原程式入口 -->
+        <DockPanel Grid.Row="4" LastChildFill="True" Margin="0,6,0,0">
+            <Button x:Name="btn_legacy" DockPanel.Dock="Right" Content="{lex:Loc Oqc_OpenLegacy}" Padding="10,2"
+                    Margin="10,0,0,0" Click="Btn_Legacy_Click"/>
             <TextBlock x:Name="txt_hint" VerticalAlignment="Center" TextWrapping="Wrap"
                        Foreground="{DynamicResource TextSecondaryBrush}"/>
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button x:Name="btn_legacy" Content="{lex:Loc Oqc_OpenLegacy}" Padding="12,3" Margin="0,0,8,0"
-                        Click="Btn_Legacy_Click"/>
-                <Button x:Name="btn_close" Content="{lex:Loc Common_Close}" Width="90" Padding="0,3" IsCancel="True"
-                        Click="Btn_Close_Click"/>
-            </StackPanel>
-        </Grid>
+        </DockPanel>
     </Grid>
 </UserControl>
