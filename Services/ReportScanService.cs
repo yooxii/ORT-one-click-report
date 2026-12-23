@@ -147,7 +147,7 @@ namespace ORT一键报告.Services
                         string overviewForCheck = OrtReportExcelService.LocateOrtWorkbook(dir);
                         if (overviewForCheck == null)
                         {
-                            _logger.Info($"报告夹认不出主表（需要 \"* ORT Test Report*.xlsx\"），本次跳过判定: {dir}");
+                    _logger.Info($"报告夹顶层没有含 TestStatus+Waterfall 的概览文档，本次跳过判定: {dir}");
                             Processed++;
                             RaiseChanged();
                             continue;
@@ -237,9 +237,24 @@ namespace ORT一键报告.Services
         /// </summary>
         private void PersistResults(List<ReportLink> found, Dictionary<string, ReportVerdict> verdicts)
         {
+            // 手动指定的报告文件夹优先保留，不能被自动扫描冲掉
+            try
+            {
+                List<ReportLink> manual = _db.FreeSql.Select<ReportLink>().Where(l => l.IsManual).ToList();
+                found = ReportFolderBinding.PreferManualLinks(found, manual);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"读取手动指定的报告文件夹失败（本次扫描结果照常保存）: {ex.Message}");
+            }
             _db.FreeSql.Delete<ReportLink>().Where("1=1").ExecuteAffrows();
             if (found.Count > 0)
             {
+                // 整表重建：保留下来的手动记录也要重新生成主键，避免把旧 Id 带进 INSERT
+                foreach (ReportLink link in found)
+                {
+                    link.Id = 0;
+                }
                 _db.FreeSql.Insert(found).ExecuteAffrows();
             }
         }

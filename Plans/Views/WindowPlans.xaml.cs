@@ -2832,6 +2832,45 @@ namespace ORT一键报告.Plans.Views
             }
         }
 
+        /// <summary>
+        /// 指定目录作为当前计划记录的报告文件夹：打开文件夹选择框 → 校验确为该记录的报告文件夹 → 保存为手动指定。
+        /// 校验规则见 ReportFolderBinding（Report 子目录 / 顶层概览 Excel / 机种 / RT 工令）。
+        /// </summary>
+        private void Menu_AssignReportFolder_Click(object sender, RoutedEventArgs e)
+        {
+            Plan plan = CurrentPlan;
+            if (plan == null)
+            {
+                _ = MessageBoxEx.Show("请先选择一条计划记录。", "指定报告文件夹", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            ReportLink current = _vm.FindReportLink(plan.JobNo);
+            string init = null;
+            if (current != null && !string.IsNullOrWhiteSpace(current.ReportDir))
+            {
+                string parent = System.IO.Path.GetDirectoryName(current.ReportDir);
+                init = System.IO.Directory.Exists(parent) ? parent : current.ReportDir;
+            }
+            if (string.IsNullOrWhiteSpace(init) || !System.IO.Directory.Exists(init))
+            {
+                init = _appSettings.ReportDir;
+            }
+            string dir = _pathService.OpenPathDialog("指定目录作为报告文件夹", "", init, true);
+            if (string.IsNullOrWhiteSpace(dir))
+            {
+                return;
+            }
+            ReportLink assigned = _vm.SetManualReportLink(plan, dir, out string error);
+            if (assigned == null)
+            {
+                _ = MessageBoxEx.Show(error ?? "所选目录不是这条记录的报告文件夹。", "指定报告文件夹",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            string folder = System.IO.Path.GetDirectoryName(assigned.ReportDir) ?? assigned.ReportDir;
+            ToastService.Show($"已将 {plan.JobNo} 的报告文件夹指定为：{folder}", ToastType.Success);
+        }
+
         private void Menu_OpenReportFolder_Click(object sender, RoutedEventArgs e)
         {
             ToastService.WarnIfReportPathEmpty();

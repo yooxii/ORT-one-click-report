@@ -61,6 +61,12 @@ namespace ORT一键报告.Models
         /// </summary>
         [Column(IsNullable = true)]
         public System.DateTime? UpdatedAt { get; set; }
+
+        /// <summary>
+        /// 是否为用户在计划表右键手动指定的报告文件夹（手动指定的优先级高，之后自动扫描不会覆盖它）
+        /// </summary>
+        [Column(IsNullable = true)]
+        public bool IsManual { get; set; }
     }
 
     /// <summary>

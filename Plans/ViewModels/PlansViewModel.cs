@@ -1034,6 +1034,46 @@ namespace ORT一键报告.Plans.ViewModels
             => string.IsNullOrWhiteSpace(jobNo) || !_reportLinks.TryGetValue(jobNo, out ReportLink link) ? null : link;
 
         /// <summary>
+        /// 计划表右键「指定目录作为报告文件夹」：校验所选目录确实属于这条计划记录后，
+        /// 写入 report_links（标记为手动指定，之后自动扫描不会覆盖它）并立即刷新界面上的报告标记。
+        /// 校验不通过返回 null 并给出原因。
+        /// </summary>
+        public ReportLink SetManualReportLink(Plan plan, string selectedDir, out string error)
+        {
+            error = null;
+            ReportLink resolved = ReportFolderBinding.Resolve(selectedDir, plan, out error);
+            if (resolved == null)
+            {
+                return null;
+            }
+            try
+            {
+                ReportLink existing = _db.FreeSql.Select<ReportLink>()
+                    .Where(l => l.JobNo == resolved.JobNo).First();
+                if (existing == null)
+                {
+                    _db.FreeSql.Insert(resolved).ExecuteAffrows();
+                }
+                else
+                {
+                    resolved.Id = existing.Id;
+                    _db.FreeSql.Update<ReportLink>().SetSource(resolved)
+                        .Where(l => l.Id == existing.Id).ExecuteAffrows();
+                }
+                _reportLinks[resolved.JobNo] = resolved;
+                UpdatePlanReportFlags();
+                _logger.Info($"手动指定报告文件夹：{resolved.JobNo} → {resolved.ReportDir}（概览：{resolved.OverviewFile}）");
+                return resolved;
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, $"保存手动指定的报告文件夹失败：{resolved.JobNo}");
+                error = "保存报告文件夹失败：" + ex.Message;
+                return null;
+            }
+        }
+
+        /// <summary>
         /// 从数据库加载已保存的报告夹扫描结果（打开窗口时调用，不遍历文件系统）
         /// </summary>
         private void LoadReportLinksFromDb()
