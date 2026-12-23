@@ -65,17 +65,37 @@ namespace ORT一键报告.Services
         public bool IsNetworkFolder { get; private set; }
 
         /// <summary>
-        /// FreeSql 实例
+        /// FreeSql 实例（还原替换数据库文件期间会等待；还原失败后会自动重新连回原数据库）
         /// </summary>
         public IFreeSql FreeSql
         {
             get
             {
-                if (_recoveryNeeded && !_disposed)
+                lock (_freeSqlGate)
                 {
-                    RecoverIfNeeded(null);
+                    // 正在还原替换库文件：其它线程暂时等待，避免又打开旧库把文件占住
+                    while (_maintenance && !_disposed)
+                    {
+                        Monitor.Wait(_freeSqlGate);
+                    }
+                    if (_disposed)
+                    {
+                        throw new ObjectDisposedException(nameof(DatabaseService), "数据库连接已释放");
+                    }
+                    if (_restoredPendingRestart)
+                    {
+                        throw new InvalidOperationException("数据库已还原，程序即将退出，请重新打开程序后再操作");
+                    }
+                    if (_recoveryNeeded)
+                    {
+                        RecoverLocked(null);
+                    }
+                    if (_freeSql == null && !ReopenLocked("数据库连接为空，按需重新打开"))
+                    {
+                        throw new InvalidOperationException("数据库连接不可用，请检查数据库文件是否可访问后重启程序。");
+                    }
+                    return _freeSql;
                 }
-                return _freeSql;
             }
         }
 
@@ -83,6 +103,12 @@ namespace ORT一键报告.Services
         private readonly object _freeSqlGate = new();
         private volatile bool _recoveryNeeded;
         private volatile bool _disposed;
+
+        /// <summary>正在替换数据库文件（还原）：期间禁止其它线程再获取连接</summary>
+        private volatile bool _maintenance;
+
+        /// <summary>数据库已被还原替换，必须重启程序后才能继续使用</summary>
+        private volatile bool _restoredPendingRestart;
         private int _recoveryCount;
 
         /// <summary>本次运行期间自动从 SQLite I/O 错误恢复连接池的次数（诊断用）</summary>
@@ -464,6 +490,50 @@ namespace ORT一键报告.Services
             }
         }
 
+        /// <summary>
+        /// 调用方必须持有 _freeSqlGate：按当前 DbPath 重新建立连接并校验可打开。
+        /// 用于还原替换失败/替换完成后恢复连接，避免 FreeSql 为空导致后续操作报空引用。
+        /// </summary>
+        private bool ReopenLocked(string reason)
+        {
+            if (_disposed)
+            {
+                return false;
+            }
+            IFreeSql fresh = null;
+            try
+            {
+                fresh = CreateFreeSql();
+                fresh.Ado.ExecuteScalar("SELECT COUNT(*) FROM sqlite_master;");
+                _freeSql = fresh;
+                fresh = null;
+                _recoveryNeeded = false;
+                ConfigureJournal(_freeSql);
+                _logger.Info($"数据库连接已重新打开（{reason}），日志模式: {CurrentJournalMode() ?? "未知"}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, $"重新打开数据库连接失败（{reason}）：{ex.Message}");
+                try
+                {
+                    fresh?.Dispose();
+                }
+                catch
+                {
+                }
+                try
+                {
+                    SQLiteConnection.ClearAllPools();
+                }
+                catch
+                {
+                }
+                _recoveryNeeded = true;
+                return false;
+            }
+        }
+
         /// <summary>调用方必须持有 _freeSqlGate</summary>
         private bool RecoverLocked(string reason)
         {
@@ -727,55 +797,196 @@ namespace ORT一键报告.Services
                 : Path.Combine(OleDir, relativeOrAbsolute);
         }
 
+        /// <summary>还原替换库文件时等待本机短暂占用的重试次数</summary>
+        private const int ReplaceRetryCount = 10;
+
+        /// <summary>每次等待文件释放的间隔（毫秒）</summary>
+        private const int ReplaceRetryDelayMs = 500;
+
         /// <summary>
         /// 还原用：释放数据库连接，把数据库文件替换成给定的文件（并清掉 -wal/-shm/-journal 旁挂文件）。
-        /// 原库先改名再复制新库，复制失败会把原库改回来，不会出现「新库没写上、旧库也没了」；
-        /// 替换后本实例的连接已释放、不能再使用，调用方必须重启程序。
-        /// 其它电脑仍开着程序时数据库文件被占用，会抛出带说明的异常（还原中止，数据不受影响）。
+        /// 原库先改名再复制新库，复制失败会把原库改回来，不会出现「新库没写上、旧库也没了」。
+        /// 替换期间暂停其它线程获取数据库连接；文件被占用时会等待重试（本机其它线程刚用完连接、
+        /// 定时任务刚好在查库等短暂占用可以自行等过去），仍被其它电脑占用则中止还原并重新连回原库。
+        /// 替换成功后本实例不再对外提供连接，调用方必须重启程序。
         /// </summary>
-        public void ReplaceDatabaseFile(string newDbFile)
+        public void ReplaceDatabaseFile(string newDbFile, IProgress<string> progress = null)
         {
             if (string.IsNullOrWhiteSpace(newDbFile) || !File.Exists(newDbFile))
             {
                 throw new FileNotFoundException("要还原的数据库文件不存在", newDbFile);
             }
-            DisposeFreeSqlQuietly();
-            DatabaseBackupService.ClearSqlitePools();
 
-            string oldName = DbPath + ".before-restore";
-            DeleteSidecarFiles();
-            TryDeleteFile(oldName);
-            try
+            lock (_freeSqlGate)
             {
-                File.Move(DbPath, oldName);
-            }
-            catch (Exception ex)
-            {
-                throw new IOException(
-                    $"数据库文件无法替换（{DbPath}）：{ex.Message}{Environment.NewLine}" +
-                    "最常见的原因是还有别的电脑开着本程序占用着数据库文件；请先让其它客户端退出程序后重试。", ex);
-            }
-            try
-            {
-                File.Copy(newDbFile, DbPath, true);
-            }
-            catch (Exception ex)
-            {
-                // 复制失败：把原库改回原名，保证不会两头空
+                if (_disposed)
+                {
+                    throw new ObjectDisposedException(nameof(DatabaseService), "数据库连接已释放");
+                }
+                if (_maintenance)
+                {
+                    throw new InvalidOperationException("另一个数据库维护操作正在执行，请稍后再试");
+                }
+                _maintenance = true;
+                _restoredPendingRestart = false;
                 try
                 {
-                    File.Move(oldName, DbPath);
+                    DisposeFreeSqlQuietly();
+                    _freeSql = null;
                 }
-                catch (Exception rollback)
+                catch (Exception ex)
                 {
-                    _logger.Error(rollback, $"还原失败后回滚数据库文件也失败：{oldName} → {DbPath}");
+                    _logger.Warn($"释放数据库连接时出错（继续替换）：{ex.Message}");
                 }
-                throw new IOException($"写入还原后的数据库文件失败：{ex.Message}", ex);
             }
-            DatabaseBackupService.ClearSqlitePools();
-            DeleteSidecarFiles();
-            TryDeleteFile(oldName);
-            _logger.Warn($"数据库文件已替换为还原文件：{newDbFile} → {DbPath}（需要重启程序）");
+
+            string oldName = DbPath + ".before-restore";
+            bool replaced = false;
+            bool oldMoved = false;
+            bool originalSafe = true;
+            try
+            {
+                TryDeleteFile(oldName);
+                try
+                {
+                    MoveWithRetry(DbPath, oldName, progress);
+                    oldMoved = true;
+                }
+                catch (Exception ex)
+                {
+                    throw new IOException(
+                        $"数据库文件无法替换（{DbPath}）：{ex.Message}{Environment.NewLine}" +
+                        "最常见的原因是还有别的电脑开着本程序占用着数据库文件（本机刚有查询时也可能短暂占用）；" +
+                        "请先让其它客户端退出程序后重试，原数据库没有被改动。", ex);
+                }
+                try
+                {
+                    DeleteSidecarFiles();
+                    try
+                    {
+                        File.Copy(newDbFile, DbPath, true);
+                    }
+                    catch (Exception ex)
+                    {
+                        // 复制失败：把原库改回原名，保证不会两头空
+                        originalSafe = RollbackOriginal(oldName, ref oldMoved);
+                        throw new IOException($"写入还原后的数据库文件失败：{ex.Message}", ex);
+                    }
+                    DatabaseBackupService.ClearSqlitePools();
+                    DeleteSidecarFiles();
+                    TryDeleteFile(oldName);
+                    oldMoved = false;
+                    replaced = true;
+                    _logger.Warn($"数据库文件已替换为还原文件：{newDbFile} → {DbPath}（需要重启程序）");
+                }
+                catch (IOException)
+                {
+                    throw;
+                }
+                catch
+                {
+                    if (oldMoved)
+                    {
+                        originalSafe = RollbackOriginal(oldName, ref oldMoved);
+                    }
+                    throw;
+                }
+            }
+            finally
+            {
+                if (!replaced && oldMoved)
+                {
+                    originalSafe = RollbackOriginal(oldName, ref oldMoved);
+                }
+                lock (_freeSqlGate)
+                {
+                    try
+                    {
+                        if (replaced)
+                        {
+                            _restoredPendingRestart = true;
+                        }
+                        else if (originalSafe && File.Exists(DbPath))
+                        {
+                            // 还原失败：重新连回原数据库，后续刷新列表/界面操作不会因为连接为空而报空引用
+                            ReopenLocked("还原失败后恢复数据库连接");
+                        }
+                    }
+                    finally
+                    {
+                        _maintenance = false;
+                        Monitor.PulseAll(_freeSqlGate);
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 把原库改回正式文件名（复制新库失败后的回滚）。
+        /// 成功返回 true；返回 false 说明原库仍在 .before-restore，需要人工处理。
+        /// </summary>
+        private bool RollbackOriginal(string oldName, ref bool oldMoved)
+        {
+            try
+            {
+                if (File.Exists(DbPath))
+                {
+                    File.Delete(DbPath);
+                }
+                File.Move(oldName, DbPath);
+                oldMoved = false;
+                DeleteSidecarFiles();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, $"还原失败后回滚数据库文件失败：{oldName} → {DbPath}");
+                try
+                {
+                    if (File.Exists(oldName))
+                    {
+                        File.Copy(oldName, DbPath, true);
+                        TryDeleteFile(oldName);
+                        oldMoved = false;
+                        DeleteSidecarFiles();
+                        return true;
+                    }
+                }
+                catch (Exception copyEx)
+                {
+                    _logger.Error(copyEx, $"还原失败后复制原库回正式位置也失败：{oldName} → {DbPath}");
+                }
+                return false;
+            }
+        }
+
+        /// <summary>改名替换带重试：本机定时任务/后台查询可能短暂占着库文件，等它释放再改名</summary>
+        private static void MoveWithRetry(string source, string destination, IProgress<string> progress)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    File.Move(source, destination);
+                    return;
+                }
+                catch (Exception ex) when (attempt < ReplaceRetryCount && IsSharingViolation(ex))
+                {
+                    progress?.Report($"数据库文件暂时被占用，正在等待释放（{attempt}/{ReplaceRetryCount - 1}）…");
+                    Thread.Sleep(ReplaceRetryDelayMs);
+                }
+            }
+        }
+
+        /// <summary>是否是 Windows 文件共享冲突（另一个进程/线程正打开着该文件）</summary>
+        internal static bool IsSharingViolation(Exception ex)
+        {
+            if (!(ex is IOException))
+            {
+                return false;
+            }
+            int code = ex.HResult & 0xFFFF;
+            return code == 32 || code == 33; // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION
         }
 
         /// <summary>删除数据库旁挂的日志文件（WAL/SHM/回滚日志）</summary>

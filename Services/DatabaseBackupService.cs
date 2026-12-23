@@ -525,7 +525,7 @@ namespace ORT一键报告.Services
 
                 // 3) 替换正在使用的数据库文件（连接已被释放；失败会把原库改回名字，不会两头空）
                 progress?.Report("正在替换数据库文件…");
-                _db.ReplaceDatabaseFile(temp);
+                _db.ReplaceDatabaseFile(temp, progress);
                 _logger.Warn($"数据库已还原到 {target.FileName}（基准 {full.FileName}，增量 {chain.Count - 1} 份），需要重启程序");
                 return DatabaseBackupResult.Ok(
                     $"已还原到 {target.CreatedAt:yyyy/M/d HH:mm:ss} 的{(target.Kind == DatabaseBackupKind.Full ? "全量" : "增量")}备份（还原前已自动备份当前数据库）",
@@ -714,14 +714,13 @@ namespace ORT一键报告.Services
 
         /// <summary>
         /// 释放 ADO.NET 连接池里可能还握着的 SQLite 文件句柄：
-        /// 替换数据库文件前必须确保没有任何连接占着它。用反射调用，避免程序集对本项目产生硬依赖。
+        /// 替换数据库文件前必须确保没有任何连接占着它。
         /// </summary>
         public static void ClearSqlitePools()
         {
             try
             {
-                Type type = Type.GetType("System.Data.SQLite.SQLiteConnection, System.Data.SQLite");
-                type?.GetMethod("ClearAllPools", BindingFlags.Public | BindingFlags.Static)?.Invoke(null, null);
+                System.Data.SQLite.SQLiteConnection.ClearAllPools();
             }
             catch (Exception ex)
             {

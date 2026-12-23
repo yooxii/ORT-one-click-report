@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using ORT一键报告.Services;
 using System;
+using System.IO;
 
 namespace ORT一键报告.Tests
 {
@@ -59,6 +60,17 @@ namespace ORT一键报告.Tests
             Assert.That(DatabaseService.IsLockedSqliteError(new Exception("SQLite Error 5: 'database is locked'.")), Is.True);
             Assert.That(DatabaseService.IsLockedSqliteError(new Exception("disk I/O error")), Is.False);
             Assert.That(DatabaseService.IsRecoverableSqliteError(new Exception("database is locked")), Is.False);
+        }
+
+        [Test]
+        public void 文件被占用错误_按共享冲突识别并等待重试()
+        {
+            // ERROR_SHARING_VIOLATION = 32、ERROR_LOCK_VIOLATION = 33
+            Assert.That(DatabaseService.IsSharingViolation(new IOException("另一个进程正在使用此文件", unchecked((int)0x80070020))), Is.True);
+            Assert.That(DatabaseService.IsSharingViolation(new IOException("锁冲突", unchecked((int)0x80070021))), Is.True);
+            Assert.That(DatabaseService.IsSharingViolation(new IOException("文件已存在", unchecked((int)0x80070050))), Is.False);
+            Assert.That(DatabaseService.IsSharingViolation(new UnauthorizedAccessException("拒绝访问")), Is.False);
+            Assert.That(DatabaseService.IsSharingViolation(null), Is.False);
         }
     }
 }
