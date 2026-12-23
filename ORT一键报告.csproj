@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.23.5</ApplicationVersion>
+    <ApplicationVersion>0.6.23.6</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -271,6 +271,7 @@
     <Compile Include="Services\PlanExcelService.cs" />
     <Compile Include="Models\OrtReportUpload.cs" />
     <Compile Include="Models\OrtReportCompletion.cs" />
+    <Compile Include="Models\OrtStartDateRules.cs" />
     <Compile Include="Models\OrtReportCheckRecord.cs" />
     <Compile Include="Models\OrtReportCompletionElabRules.cs" />
     <Compile Include="Services\OrtReportExcelService.cs" />

@@ -81,8 +81,11 @@ namespace ORT一键报告.Services
             }
             List<DateTime> dates = selected.Where(p => p.StartDate.HasValue)
                 .Select(p => p.StartDate.Value.Date).ToList();
+            int tolerance = OrtStartDateRules.NormalizeGraceDays(settings.OrtPlanStartToleranceDays);
             string dateFrom = from?.ToString("yyyyMMdd") ?? (dates.Count > 0 ? dates.Min().ToString("yyyyMMdd") : "");
-            string dateTo = to?.ToString("yyyyMMdd") ?? (dates.Count > 0 ? dates.Max().ToString("yyyyMMdd") : "");
+            string dateTo = dates.Count > 0
+                ? dates.Max().AddDays(tolerance).ToString("yyyyMMdd")
+                : (to?.ToString("yyyyMMdd") ?? "");
             try
             {
                 List<OrtReportRecord> elabRows = OrtReportStatusService.QueryElabByModels(_sap,
@@ -304,7 +307,9 @@ namespace ORT一键报告.Services
             }
             List<DateTime> dates = sources.Select(r => OrtRecordRules.NormalizeDate(r.StartDate))
                 .Where(d => d.HasValue).Select(d => d.Value.Date).ToList();
-            string dateFrom = dates.Count > 0 ? dates.Min().ToString("yyyyMMdd") : "";
+            int tolerance = OrtStartDateRules.NormalizeGraceDays(settings?.OrtPlanStartToleranceDays ?? 0);
+            // eLab 记录的开始日期（计划开始日）可能比报告开始日早一点点，查询下界往前放宽允许天数
+            string dateFrom = dates.Count > 0 ? dates.Min().AddDays(-tolerance).ToString("yyyyMMdd") : "";
             string dateTo = dates.Count > 0 ? dates.Max().ToString("yyyyMMdd") : "";
             try
             {
@@ -338,11 +343,12 @@ namespace ORT一键报告.Services
             };
             if (row.Model.Length == 0 || row.StartDate.Length == 0)
                 return SkipReport(row, "报告清单缺少机种或开始日期");
-            List<OrtReportRecord> matches = OrtElabMatchRules.UploadMatches(elabRows, row.Model, row.StartDate);
+            int matchTolerance = OrtStartDateRules.NormalizeGraceDays(settings?.OrtPlanStartToleranceDays ?? 0);
+            List<OrtReportRecord> matches = OrtElabMatchRules.UploadMatches(elabRows, row.Model, row.StartDate, matchTolerance);
             if (matches.Count == 0)
-                return SkipReport(row, "eLab 未找到同机种同开始日期的记录");
+                return SkipReport(row, "eLab 未找到同机种且开始日期在允许范围内的记录");
             if (matches.Count > 1)
-                return SkipReport(row, $"eLab 同机种同开始日期查到 {matches.Count} 条，无法区分");
+                return SkipReport(row, $"eLab 同机种且开始日期在允许范围内查到 {matches.Count} 条，无法区分");
             OrtReportRecord record = matches[0];
             FillMatched(row, record);
             if (OrtElabMatchRules.IsUploaded(record))
@@ -415,12 +421,22 @@ namespace ORT一键报告.Services
                     ? (string.IsNullOrWhiteSpace(settings.OrtReportVersion) ? "A01" : settings.OrtReportVersion.Trim())
                     : row.FileVer.Trim();
 
+                int tolerance = OrtStartDateRules.NormalizeGraceDays(settings.OrtPlanStartToleranceDays);
+                DateTime? reportDate = OrtRecordRules.NormalizeDate(row.StartDate);
+                string queryFrom = reportDate.HasValue ? reportDate.Value.AddDays(-tolerance).ToString("yyyyMMdd") : row.StartDate;
+                string queryTo = reportDate.HasValue ? reportDate.Value.ToString("yyyyMMdd") : row.StartDate;
                 List<OrtReportRecord> elabRows = OrtReportStatusService.QueryElabByModels(_sap,
-                    new[] { row.Model }, row.StartDate, row.StartDate, out string queryError);
+                    new[] { row.Model }, queryFrom, queryTo, out string queryError);
                 if (queryError.Length > 0) return FailReport(row, queryError);
-                List<OrtReportRecord> matches = OrtElabMatchRules.UploadMatches(elabRows, row.Model, row.StartDate);
-                if (matches.Count == 0) return FailReport(row, "eLab 未找到同机种同开始日期的记录");
-                if (matches.Count > 1) return FailReport(row, $"eLab 同机种同开始日期查到 {matches.Count} 条，无法区分");
+                // 预览/配对时已经确定了具体的 eLab 记录（例如工令+条码强匹配）就直接用那个 ROWID，
+                // 避免同机种在允许日期范围内另有记录时被误判成多条；
+                // 没带 ROWID 时才按「机种 + 开始日期在允许范围内」匹配。
+                string matchedRowId = (row.MatchedRowId ?? "").Trim();
+                List<OrtReportRecord> matches = matchedRowId.Length > 0
+                    ? elabRows.Where(r => r != null && OrtPlanPairRules.SameText(r.RowId, matchedRowId)).ToList()
+                    : OrtElabMatchRules.UploadMatches(elabRows, row.Model, row.StartDate, tolerance);
+                if (matches.Count == 0) return FailReport(row, "eLab 未找到同机种且开始日期在允许范围内的记录");
+                if (matches.Count > 1) return FailReport(row, $"eLab 同机种且开始日期在允许范围内查到 {matches.Count} 条，无法区分");
                 OrtReportRecord record = matches[0];
                 FillMatched(row, record);
                 if (OrtElabMatchRules.IsUploaded(record))
@@ -473,7 +489,7 @@ namespace ORT一键报告.Services
                     row.Source.ReportName = row.ReportName;
                     row.Source.TestResult = finalResult;
                 }
-                List<long> planIds = MarkUploadedPlans(record, row, DateTime.Now);
+                List<long> planIds = MarkUploadedPlans(record, row, DateTime.Now, tolerance);
                 if (row.Source != null)
                 {
                     _ = OrtReportPackageService.AppendDoneRecord(LedgerPath(_db), row.Source,
@@ -499,13 +515,14 @@ namespace ORT一键报告.Services
             return row;
         }
 
-        private List<long> MarkUploadedPlans(OrtReportRecord record, OrtAutoReportRow row, DateTime now)
+        private List<long> MarkUploadedPlans(OrtReportRecord record, OrtAutoReportRow row, DateTime now, int toleranceDays)
         {
             List<Plan> all = LoadPlans();
             List<Plan> plans = all.Where(p =>
                     (!string.IsNullOrWhiteSpace(record.PalletNo) && OrtPlanPairRules.SameText(p.OrtNo, record.PalletNo))
                     || (OrtPlanPairRules.SameText(p.ModelName, row.Model)
-                        && OrtPlanPairRules.DateKey(p.StartDate) == row.StartDate))
+                        && OrtStartDateRules.IsReportStartAllowed(OrtPlanPairRules.DateKey(p.StartDate),
+                            row.StartDate, toleranceDays, out _)))
                 .ToList();
             string text = "已上傳 " + now.ToString("yyyyMMdd");
             foreach (Plan plan in plans)
@@ -618,7 +635,13 @@ namespace ORT一键报告.Services
                     outcome.Message = $"报告打包目录不可用：{packageOutDir}（{ex.Message}）";
                     return outcome;
                 }
-                OrtReportCheckOptions options = new() { OutDir = packageOutDir };
+                int planGraceDays = OrtStartDateRules.NormalizeGraceDays(settings.OrtPlanStartToleranceDays);
+                OrtReportCheckOptions options = new()
+                {
+                    OutDir = packageOutDir,
+                    PlanStartDate = OrtPlanPairRules.DateKey(dbPlan.StartDate),
+                    PlanStartGraceDays = planGraceDays
+                };
                 OrtReportCheckResult check = OrtReportCheckService.CheckAndPack(reportFolder, options, log);
                 if (!check.Ok)
                 {
@@ -645,9 +668,14 @@ namespace ORT一键报告.Services
                     outcome.Message = "报告检查没有给出完整的报告名/机种/开始日期";
                     return outcome;
                 }
-                if (!OrtPlanPairRules.SameText(reportModel, dbPlan.ModelName) || reportStart != planStart)
+                if (!OrtPlanPairRules.SameText(reportModel, dbPlan.ModelName))
                 {
-                    outcome.Message = $"报告（{reportModel}/{reportStart}）与计划（{dbPlan.ModelName}/{planStart}）不一致";
+                    outcome.Message = $"报告机种（{reportModel}）与计划机种（{dbPlan.ModelName}）不一致";
+                    return outcome;
+                }
+                if (!OrtStartDateRules.IsReportStartAllowed(planStart, reportStart, planGraceDays, out string startError))
+                {
+                    outcome.Message = startError;
                     return outcome;
                 }
                 if (!Directory.Exists(OrtUploadService.ReportShareRoot))
@@ -712,6 +740,10 @@ namespace ORT一键报告.Services
                         TestResult = check.TestResult ?? ""
                     }
                 };
+                if (existing != null)
+                {
+                    reportRow.MatchedRowId = existing.RowId ?? "";
+                }
                 // 覆盖上传：在 eLab 现有版本上递增（与手工上传窗口一样 A01 → A02），不沿用旧版本号
                 if (overwrite && !string.IsNullOrWhiteSpace(reportRow.FileVer) && existing != null
                     && OrtElabMatchRules.IsUploaded(existing))

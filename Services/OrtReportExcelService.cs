@@ -474,6 +474,21 @@ namespace ORT一键报告.Services
 
                 result.StartDate = FmtNum(firstDate);
 
+                // 报告开始日期（Waterfall 第一天）与计划开始日期：可以晚一点（允许范围内），
+                // 但绝不允许早于计划开始日期。只有调用方提供了 PlanStartDate（检查完成情况/自动上传）才校验。
+                if (!string.IsNullOrWhiteSpace(opts.PlanStartDate) && !string.IsNullOrWhiteSpace(result.StartDate))
+                {
+                    if (!OrtStartDateRules.IsReportStartAllowed(opts.PlanStartDate, result.StartDate,
+                            opts.PlanStartGraceDays, out string startReason))
+                    {
+                        result.Issues.Add("报告开始日期与计划开始日期校验：" + startReason);
+                    }
+                    else if (startReason.Length > 0)
+                    {
+                        result.Warnings.Add(startReason);
+                    }
+                }
+
                 // ---------- 第二层：Report 子文件夹 ----------
                 string reportDir = FindReportDir(folder);
                 if (reportDir == null)

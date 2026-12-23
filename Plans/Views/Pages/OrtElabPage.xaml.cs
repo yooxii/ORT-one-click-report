@@ -261,6 +261,50 @@ namespace ORT一键报告.Plans.Views
             DoQuery();
         }
 
+        /// <summary>
+        /// 计划表右键「查找测试记录」调用：只带机种和日期区间，其它条件全部清空，自动查询
+        /// （不勾「只列已上传报告」，未上传/已上传的测试记录都会列出）。
+        /// </summary>
+        public void SearchModel(string model, DateTime from, DateTime to)
+        {
+            string partNo = (model ?? "").Trim();
+            if (partNo.Length == 0)
+            {
+                return;
+            }
+            if (_mode != EditMode.None)
+            {
+                SetStatus("請先按「確認」儲存或按「放棄」取消目前編輯，再查詢。");
+                return;
+            }
+            txt_qPartNo.Text = partNo;
+            txt_qMoNo.Text = "";
+            txt_qTestProject.Text = "";
+            txt_qTestUser.Text = "";
+            txt_qBarCode.Text = "";
+            txt_qInternalSr.Text = "";
+            dp_from.SelectedDate = from.Date;
+            dp_to.SelectedDate = to.Date;
+            chk_uploadedOnly.IsChecked = false;
+            if (IsLoaded)
+            {
+                DoQuery();
+            }
+            else
+            {
+                RoutedEventHandler onLoaded = null;
+                onLoaded = (_, _) =>
+                {
+                    Loaded -= onLoaded;
+                    if (_mode == EditMode.None)
+                    {
+                        DoQuery();
+                    }
+                };
+                Loaded += onLoaded;
+            }
+        }
+
         private void DoQuery()
         {
             if (!EnsureLogin())

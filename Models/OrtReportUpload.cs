@@ -16,6 +16,12 @@ namespace ORT一键报告.Models
         /// <summary>F6 允许比 Waterfall 早的天数（默认 0，早一天都不行）</summary>
         public int StartToleranceDays { get; set; }
 
+        /// <summary>对应计划表的开始日期（yyyyMMdd）；有值时校验报告开始日期不得早于它，最多可晚 PlanStartGraceDays 天</summary>
+        public string PlanStartDate { get; set; } = string.Empty;
+
+        /// <summary>报告开始日期最多可比计划开始日期晚几天（不能早于计划开始日期）</summary>
+        public int PlanStartGraceDays { get; set; }
+
         /// <summary>严格模式：TOTAL == UNITS 时还要求 FAIL == 0</summary>
         public bool StrictTotal { get; set; }
 

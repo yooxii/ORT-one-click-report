@@ -141,18 +141,44 @@ namespace ORT一键报告.Models
             return result;
         }
 
-        /// <summary>第二步上传的严格匹配：机种 + 开始日期都相同（去空白、yyyyMMdd 归一）。</summary>
-        public static List<OrtReportRecord> UploadMatches(IEnumerable<OrtReportRecord> rows, string model, string startDate)
+        /// <summary>
+        /// 第二步上传的匹配：机种相同，且 eLab 记录的开始日期不晚于报告开始日期、也不早于报告开始日期超过
+        /// toleranceDays 天（默认 0 = 严格同一天）。也就是允许「计划/eLab 开始日比报告开始日早一点点」，
+        /// 但不允许 eLab 记录开始日比报告开始日还晚（报告早于计划的情况不会在这里被接受）。
+        /// </summary>
+        public static List<OrtReportRecord> UploadMatches(IEnumerable<OrtReportRecord> rows, string model, string startDate,
+            int toleranceDays = 0)
         {
             string date = OrtRecordRules.NormalizeDateText(startDate);
             if (rows == null || string.IsNullOrWhiteSpace(model) || string.IsNullOrEmpty(date))
             {
                 return new List<OrtReportRecord>();
             }
-            return rows.Where(r => r != null
-                                   && OrtPlanPairRules.SameText(r.PartNo, model)
-                                   && OrtRecordRules.NormalizeDateText(r.StartDate) == date)
-                .ToList();
+            DateTime? reportDate = OrtRecordRules.NormalizeDate(date);
+            if (!reportDate.HasValue)
+            {
+                return new List<OrtReportRecord>();
+            }
+            int grace = OrtStartDateRules.NormalizeGraceDays(toleranceDays);
+            var result = new List<OrtReportRecord>();
+            foreach (OrtReportRecord row in rows)
+            {
+                if (row == null || !OrtPlanPairRules.SameText(row.PartNo, model))
+                {
+                    continue;
+                }
+                DateTime? rowDate = OrtRecordRules.NormalizeDate(row.StartDate);
+                if (!rowDate.HasValue)
+                {
+                    continue;
+                }
+                int delta = (reportDate.Value.Date - rowDate.Value.Date).Days;
+                if (delta >= 0 && delta <= grace)
+                {
+                    result.Add(row);
+                }
+            }
+            return result;
         }
 
         /// <summary>
@@ -160,7 +186,7 @@ namespace ORT一键报告.Models
         /// 也只在唯一命中时采用。只要有匹配记录且 FILE_NAME / FILE_PATH 都有值才算「已上传」。
         /// </summary>
         public static OrtElabStatusResult EvaluatePlanStatus(Plan plan, Requisition requisition,
-            IEnumerable<OrtReportRecord> rows)
+            IEnumerable<OrtReportRecord> rows, int toleranceDays = 0)
         {
             var result = new OrtElabStatusResult { Status = ReportStatusKind.InProgress };
             if (plan == null)
@@ -182,9 +208,24 @@ namespace ORT一键报告.Models
             else
             {
                 string date = OrtPlanPairRules.DateKey(plan.StartDate);
-                List<OrtReportRecord> weak = OrtRecordRules.NormalizeDateText(date).Length == 0
-                    ? new List<OrtReportRecord>()
-                    : modelRows.Where(r => OrtRecordRules.NormalizeDateText(r.StartDate) == date).ToList();
+                DateTime? planDate = OrtRecordRules.NormalizeDate(date);
+                int grace = OrtStartDateRules.NormalizeGraceDays(toleranceDays);
+                List<OrtReportRecord> weak = new List<OrtReportRecord>();
+                if (planDate.HasValue)
+                {
+                    // eLab 记录的开始日期可以在计划开始日当天 ~ 之后 grace 天内（报告开始日比计划晚一点），
+                    // 但早于计划开始日期的不接受。
+                    weak = modelRows.Where(r =>
+                    {
+                        DateTime? recordDate = OrtRecordRules.NormalizeDate(r.StartDate);
+                        if (!recordDate.HasValue)
+                        {
+                            return false;
+                        }
+                        int delta = (recordDate.Value.Date - planDate.Value.Date).Days;
+                        return delta >= 0 && delta <= grace;
+                    }).ToList();
+                }
                 if (weak.Count == 1)
                 {
                     basis = "机种+开始日期";

@@ -120,8 +120,10 @@ namespace ORT一键报告.Services
                 }
                 List<DateTime> dates = targets.Where(p => p.StartDate.HasValue)
                     .Select(p => p.StartDate.Value.Date).ToList();
+                int tolerance = OrtStartDateRules.NormalizeGraceDays(SapService.ReadSettings().OrtPlanStartToleranceDays);
                 string dateFrom = dates.Count > 0 ? dates.Min().ToString("yyyyMMdd") : "";
-                string dateTo = dates.Count > 0 ? dates.Max().ToString("yyyyMMdd") : "";
+                // eLab 记录的开始日期可能比计划开始日晚一点（允许范围内），查询上界要往后放宽
+                string dateTo = dates.Count > 0 ? dates.Max().AddDays(tolerance).ToString("yyyyMMdd") : "";
                 List<OrtReportRecord> elabRows = QueryElabByModels(_sap,
                     targets.Select(p => p.ModelName), dateFrom, dateTo, out error);
                 if (error.Length > 0)
@@ -146,7 +148,7 @@ namespace ORT一键报告.Services
                     Requisition req = pairs.Count == 1 ? pairs[0] : null;
                     List<OrtReportRecord> modelRows = elabRows
                         .Where(r => OrtPlanPairRules.SameText(r.PartNo, plan.ModelName)).ToList();
-                    OrtElabStatusResult verdict = OrtElabMatchRules.EvaluatePlanStatus(plan, req, modelRows);
+                    OrtElabStatusResult verdict = OrtElabMatchRules.EvaluatePlanStatus(plan, req, modelRows, tolerance);
                     string planStatus = verdict.Uploaded
                         ? ReportVerdictRules.PlanStatusClosed
                         : ReportVerdictRules.PlanStatusOngoing;

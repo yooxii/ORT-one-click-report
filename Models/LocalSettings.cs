@@ -133,6 +133,12 @@ namespace ORT一键报告.Models
         public string OrtReportVersion { get; set; } = "A01";
 
         /// <summary>
+        /// 报告开始日期（Waterfall 第一天）最多可比计划开始日期晚几天；默认 3 天。
+        /// 无论设多少天，报告开始日期都**不允许早于**计划开始日期。
+        /// </summary>
+        public int OrtPlanStartToleranceDays { get; set; } = OrtStartDateRules.DefaultGraceDays;
+
+        /// <summary>
         /// 报告检查通过后的 zip 打包输出目录（检查完成情况、右键自动上传和报告检查窗口共用）；
         /// 留空时使用 OrtReportCheckService.DefaultPackageOutDir（当前现场的「初始報告(待審核)」目录）。
         /// </summary>

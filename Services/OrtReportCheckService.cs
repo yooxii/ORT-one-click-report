@@ -100,7 +100,9 @@ namespace ORT一键报告.Services
                 settings ??= SapService.ReadSettings();
                 var options = new OrtReportCheckOptions
                 {
-                    OutDir = ResolvePackageOutDir(settings)
+                    OutDir = ResolvePackageOutDir(settings),
+                    PlanStartDate = OrtPlanPairRules.DateKey(plan?.StartDate),
+                    PlanStartGraceDays = OrtStartDateRules.NormalizeGraceDays(settings.OrtPlanStartToleranceDays)
                 };
                 item.Result = CheckAndPack(item.ReportFolder, options, log);
                 item.CheckedAt = DateTime.Now;

@@ -1590,6 +1590,28 @@ namespace ORT一键报告.Plans.Views
             WindowSpPrograms.ShowSingle(this, ORT一键报告.Models.SpProgramCatalog.OrtElabId);
         }
 
+        /// <summary>
+        /// 计划表右键「查找测试记录」：跳到 SAP和BAP 程序的 ORT e-Lab 页面，只按该机种
+        /// 查近一年（今天往前一年 ~ 今天）的测试记录，其它查询条件清空、包含未上传的记录。
+        /// </summary>
+        private void Menu_FindElabRecords_Click(object sender, RoutedEventArgs e)
+        {
+            Plan plan = CurrentPlan;
+            if (plan == null)
+            {
+                ToastService.Show("请先右键选中一条计划", ToastType.Warning);
+                return;
+            }
+            string model = (plan.ModelName ?? "").Trim();
+            if (model.Length == 0)
+            {
+                ToastService.Show("这条计划没有机种，无法查找测试记录", ToastType.Warning);
+                return;
+            }
+            DateTime today = DateTime.Today;
+            WindowSpPrograms.ShowOrtElabSearch(this, model, today.AddYears(-1), today);
+        }
+
         private void Menu_ReturnRtCheck_Click(object sender, RoutedEventArgs e)
         {
             DatabaseService db = App.ServiceProvider.GetRequiredService<DatabaseService>();
@@ -2658,6 +2680,7 @@ namespace ORT一键报告.Plans.Views
                     return result;
                 }
                 HashSet<long> ids = plans.Select(p => p.Id).ToHashSet();
+                int tolerance = OrtStartDateRules.NormalizeGraceDays(SapService.ReadSettings().OrtPlanStartToleranceDays);
                 return await Task.Run(() =>
                 {
                     List<Plan> allPlans = _autoUpload.LoadPlans();
@@ -2670,7 +2693,7 @@ namespace ORT一键报告.Plans.Views
                     List<DateTime> dates = targets.Where(p => p.StartDate.HasValue)
                         .Select(p => p.StartDate.Value.Date).ToList();
                     string dateFrom = dates.Count > 0 ? dates.Min().ToString("yyyyMMdd") : "";
-                    string dateTo = dates.Count > 0 ? dates.Max().ToString("yyyyMMdd") : "";
+                    string dateTo = dates.Count > 0 ? dates.Max().AddDays(tolerance).ToString("yyyyMMdd") : "";
                     List<OrtReportRecord> elabRows = OrtReportStatusService.QueryElabByModels(_sap,
                         targets.Select(p => p.ModelName), dateFrom, dateTo, out string error);
                     if (error.Length > 0)
@@ -2678,7 +2701,7 @@ namespace ORT一键报告.Plans.Views
                         _logger.Warn("检查完成情况时查询 eLab 失败：" + error);
                         return new Dictionary<long, OrtReportRecord>();
                     }
-                    return OrtReportCompletionElabRules.UploadedRecords(targets, allReqs, elabRows);
+                    return OrtReportCompletionElabRules.UploadedRecords(targets, allReqs, elabRows, tolerance);
                 });
             }
             catch (Exception ex)

@@ -463,6 +463,8 @@
                             <MenuItem Header="筛选同机种系列" Click="Menu_FilterSameModelSeries_Click"/>
                             <MenuItem Header="检查完成情况" Click="Menu_CheckPlanCompletion_Click"/>
                             <MenuItem Header="自动上传报告" Click="Menu_AutoUploadPlan_Click"/>
+                            <MenuItem Header="查找测试记录" Click="Menu_FindElabRecords_Click"
+                                      ToolTip="打开 ORT e-Lab 并查找该机种近一年的测试记录"/>
                             <Separator/>
                             <MenuItem Header="{lex:Loc Common_CopyRow}" Click="Menu_CopyPlanRow_Click"/>
                             <MenuItem Header="{lex:Loc Common_CopyCell}" Click="Menu_CopyPlanCell_Click"/>

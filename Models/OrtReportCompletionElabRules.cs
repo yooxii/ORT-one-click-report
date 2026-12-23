@@ -11,7 +11,7 @@ namespace ORT一键报告.Models
     public static class OrtReportCompletionElabRules
     {
         public static Dictionary<long, OrtReportRecord> UploadedRecords(IEnumerable<Plan> plans,
-            IEnumerable<Requisition> requisitions, IEnumerable<OrtReportRecord> elabRows)
+            IEnumerable<Requisition> requisitions, IEnumerable<OrtReportRecord> elabRows, int startToleranceDays = 0)
         {
             Dictionary<long, OrtReportRecord> result = new();
             List<Requisition> allReqs = (requisitions ?? Enumerable.Empty<Requisition>()).Where(r => r != null).ToList();
@@ -26,7 +26,7 @@ namespace ORT一键报告.Models
                 Requisition req = pairs.Count == 1 ? pairs[0] : null;
                 List<OrtReportRecord> modelRows = allRows
                     .Where(r => OrtPlanPairRules.SameText(r.PartNo, plan.ModelName)).ToList();
-                OrtElabStatusResult verdict = OrtElabMatchRules.EvaluatePlanStatus(plan, req, modelRows);
+                OrtElabStatusResult verdict = OrtElabMatchRules.EvaluatePlanStatus(plan, req, modelRows, startToleranceDays);
                 if (verdict.Uploaded && verdict.Record != null)
                 {
                     result[plan.Id] = verdict.Record;

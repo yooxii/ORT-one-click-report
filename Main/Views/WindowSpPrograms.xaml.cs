@@ -64,6 +64,7 @@ namespace ORT一键报告.Main.Views
         private readonly Dictionary<string, UserControl> _pages = new(StringComparer.OrdinalIgnoreCase);
 
         private string _pendingSelectId;
+        private (string Model, DateTime From, DateTime To)? _pendingElabSearch;
         private readonly DispatcherTimer _loginTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
         public WindowSpPrograms()
@@ -84,6 +85,7 @@ namespace ORT一键报告.Main.Views
                     _pendingSelectId = null;
                     SelectProgram(id);
                 }
+                ApplyPendingElabSearch();
             };
             Activated += (_, _) => UpdateLoginState();
             Closed += (_, _) =>
@@ -116,6 +118,35 @@ namespace ORT一键报告.Main.Views
             if (!string.IsNullOrWhiteSpace(programId))
             {
                 _instance.SelectProgram(programId);
+            }
+        }
+
+        /// <summary>
+        /// 计划表右键「查找测试记录」：打开（或聚焦）SAP和BAP程序窗口并切到 ORT e-Lab，
+        /// 用指定机种和近一年日期区间自动查询。若窗口还没建好，先记下请求，等 e-Lab 页面加载后再查。
+        /// </summary>
+        public static void ShowOrtElabSearch(Window owner, string model, DateTime from, DateTime to)
+        {
+            ShowSingle(owner, SpProgramCatalog.OrtElabId);
+            if (_instance == null)
+            {
+                return;
+            }
+            _instance._pendingElabSearch = (model, from, to);
+            _instance.ApplyPendingElabSearch();
+        }
+
+        private void ApplyPendingElabSearch()
+        {
+            if (!_pendingElabSearch.HasValue || tree_programs.Items.Count == 0)
+            {
+                return;
+            }
+            if (GetOrCreatePage(SpProgramCatalog.OrtElabId) is OrtElabPage page)
+            {
+                (string Model, DateTime From, DateTime To) request = _pendingElabSearch.Value;
+                _pendingElabSearch = null;
+                page.SearchModel(request.Model, request.From, request.To);
             }
         }
 

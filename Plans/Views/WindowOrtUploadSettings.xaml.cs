@@ -20,6 +20,7 @@ namespace ORT一键报告.Plans.Views
             txt_packageOutDir.Text = OrtReportCheckService.ResolvePackageOutDir(settings);
             cb_testType.Text = string.IsNullOrWhiteSpace(settings.OrtTestType) ? "Reliability" : settings.OrtTestType;
             cb_division.Text = string.IsNullOrWhiteSpace(settings.OrtDivisionCode) ? "H" : settings.OrtDivisionCode;
+            txt_planStartTolerance.Text = OrtStartDateRules.NormalizeGraceDays(settings.OrtPlanStartToleranceDays).ToString();
         }
 
         private void Btn_BrowsePackageDir_Click(object sender, RoutedEventArgs e)
@@ -52,6 +53,11 @@ namespace ORT一键报告.Plans.Views
             if (packageOutDir.Length == 0) packageOutDir = OrtReportCheckService.DefaultPackageOutDir;
             if (testType.Length == 0) testType = "Reliability";
             if (division.Length == 0) division = "H";
+            int startTolerance = OrtStartDateRules.DefaultGraceDays;
+            if (int.TryParse((txt_planStartTolerance.Text ?? "").Trim(), out int parsedTolerance) && parsedTolerance >= 0)
+            {
+                startTolerance = OrtStartDateRules.NormalizeGraceDays(parsedTolerance);
+            }
             SapService.SaveSettings(s =>
             {
                 s.OrtTestUser = testUser;
@@ -60,6 +66,7 @@ namespace ORT一键报告.Plans.Views
                 s.OrtPackageOutDir = packageOutDir;
                 s.OrtTestType = testType;
                 s.OrtDivisionCode = division;
+                s.OrtPlanStartToleranceDays = startTolerance;
             });
             DialogResult = true;
         }

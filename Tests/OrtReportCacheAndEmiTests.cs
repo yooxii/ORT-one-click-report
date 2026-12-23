@@ -179,6 +179,59 @@ namespace ORT一键报告.Tests
             }
         }
 
+        [Test]
+        public void 报告开始日期与计划开始日期_晚一点允许_早于计划或超出允许天数不通过()
+        {
+            string root = NewTempDir("ort-plan-start-");
+            try
+            {
+                string main = Path.Combine(root, "FSH092-4B0G ORT Test Report (WK2626)_RT260702.xlsx");
+                WriteOverviewWorkbook(main, "Conducted Emission Test", "Conducted EMI Measurement");
+                string reportDir = Path.Combine(root, "Report");
+                Directory.CreateDirectory(reportDir);
+                WriteItemWorkbook(Path.Combine(reportDir, "1.1 Thermal Shock Test.xlsx"), new DateTime(2026, 7, 3));
+                WriteItemWorkbook(Path.Combine(reportDir, "1.2 Burn In Test.xlsx"), new DateTime(2026, 7, 4));
+                WriteItemWorkbook(Path.Combine(reportDir, "2.1 Conducted EMI Measurement.xlsx"), new DateTime(2026, 7, 5));
+
+                // 报告开始日（Waterfall 首日）= 2026/07/03；计划 2026/07/02，晚 1 天，允许 3 天 → 通过并有提醒
+                OrtReportCheckResult ok = OrtReportExcelService.Analyze(root, new OrtReportCheckOptions
+                {
+                    PlanStartDate = "20260702",
+                    PlanStartGraceDays = 3
+                });
+                Assert.That(ok.Ok, Is.True, string.Join(" | ", ok.Issues));
+                Assert.That(ok.Warnings.Any(w => w.Contains("晚 1 天") && w.Contains("允许范围内")), Is.True);
+
+                // 计划 2026/07/04：报告 07/03 早于计划一天 → 不通过
+                OrtReportCheckResult early = OrtReportExcelService.Analyze(root, new OrtReportCheckOptions
+                {
+                    PlanStartDate = "20260704",
+                    PlanStartGraceDays = 3
+                });
+                Assert.That(early.Ok, Is.False);
+                Assert.That(early.Issues.Any(i => i.Contains("早于计划开始日 20260704") && i.Contains("不允许早于计划开始日期")), Is.True,
+                    string.Join(" | ", early.Issues));
+
+                // 计划 2026/06/29：报告晚 4 天，超过允许 3 天 → 不通过
+                OrtReportCheckResult late = OrtReportExcelService.Analyze(root, new OrtReportCheckOptions
+                {
+                    PlanStartDate = "20260629",
+                    PlanStartGraceDays = 3
+                });
+                Assert.That(late.Ok, Is.False);
+                Assert.That(late.Issues.Any(i => i.Contains("晚 4 天") && i.Contains("超过允许的 3 天")), Is.True,
+                    string.Join(" | ", late.Issues));
+
+                // 没有计划开始日（如批量报告检查窗口没有绑定计划）：不做这条校验
+                OrtReportCheckResult noPlan = OrtReportExcelService.Analyze(root, new OrtReportCheckOptions());
+                Assert.That(noPlan.Ok, Is.True, string.Join(" | ", noPlan.Issues));
+            }
+            finally
+            {
+                TryDelete(root);
+            }
+        }
+
         private static bool ormDisposeDbFile(string dbFile)
         {
             try { System.Data.SQLite.SQLiteConnection.ClearAllPools(); } catch { }

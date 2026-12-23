@@ -20,6 +20,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <TextBlock Grid.ColumnSpan="2" TextWrapping="Wrap" Margin="0,0,0,12"
                    Text="检查完成情况、自动上传报告使用下面的预设；检查通过后的 zip 会打包到「报告打包输出目录」，随后才上传。测试人员或上传人员为空时对应步骤不会执行。"/>
@@ -41,7 +42,12 @@
         <Label Grid.Row="7" Content="固定上传共享" VerticalContentAlignment="Center"/>
         <TextBox Grid.Row="7" Grid.Column="1" Margin="8,3" IsReadOnly="True"
                  Text="\\bnt56\e-lab$\"/>
-        <StackPanel Grid.Row="8" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+        <Label Grid.Row="8" Content="报告开始日最多可晚于计划开始日（天）" VerticalContentAlignment="Center"
+               ToolTip="只允许报告开始日期比计划开始日期晚这个天数以内；早于计划开始日期一律不允许"/>
+        <TextBox x:Name="txt_planStartTolerance" Grid.Row="8" Grid.Column="1" Margin="8,3" Width="70"
+                 HorizontalAlignment="Left" VerticalContentAlignment="Center" TextAlignment="Center"
+                 ToolTip="允许报告开始日期比计划开始日期晚的天数（默认 3；不能早于计划开始日期）"/>
+        <StackPanel Grid.Row="9" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
             <Button Content="保存" Width="84" Margin="0,0,8,0" IsDefault="True" Click="Btn_Save_Click"/>
             <Button Content="取消" Width="84" IsCancel="True"/>
         </StackPanel>
