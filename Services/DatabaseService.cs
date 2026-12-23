@@ -473,6 +473,11 @@ namespace ORT一键报告.Services
             }
             lock (_freeSqlGate)
             {
+                // 正在替换库文件（还原）时不能在旁边新建连接，否则可能打开/占用正在被替换的文件
+                if (_maintenance)
+                {
+                    return false;
+                }
                 _recoveryNeeded = true;
                 return RecoverLocked(reason);
             }
@@ -509,7 +514,9 @@ namespace ORT一键报告.Services
                 fresh = null;
                 _recoveryNeeded = false;
                 ConfigureJournal(_freeSql);
-                _logger.Info($"数据库连接已重新打开（{reason}），日志模式: {CurrentJournalMode() ?? "未知"}");
+                // 注意：这里仍处于还原的维护状态（_maintenance=true），必须直接使用刚建好的连接，
+                // 不能走 FreeSql 属性——它会在维护期间等待维护结束（同一线程等待自己 -> 死锁）。
+                _logger.Info($"数据库连接已重新打开（{reason}），日志模式: {CurrentJournalMode(_freeSql) ?? "未知"}");
                 return true;
             }
             catch (Exception ex)
@@ -569,7 +576,7 @@ namespace ORT一键报告.Services
                 fresh.Ado.ExecuteScalar("SELECT COUNT(*) FROM sqlite_master;");
                 ConfigureJournal(fresh);
                 _recoveryCount++;
-                _logger.Info($"数据库连接已自动恢复（本次运行累计恢复 {_recoveryCount} 次），当前日志模式: {CurrentJournalMode() ?? "未知"}");
+                _logger.Info($"数据库连接已自动恢复（本次运行累计恢复 {_recoveryCount} 次），当前日志模式: {CurrentJournalMode(fresh) ?? "未知"}");
                 return true;
             }
             catch (Exception ex)
@@ -583,11 +590,12 @@ namespace ORT一键报告.Services
         /// <summary>
         /// 当前日志模式（诊断用）
         /// </summary>
-        private string CurrentJournalMode()
+        private string CurrentJournalMode(IFreeSql fsql = null)
         {
             try
             {
-                return FreeSql.Ado.ExecuteScalar("PRAGMA journal_mode;") as string;
+                fsql ??= FreeSql;
+                return fsql.Ado.ExecuteScalar("PRAGMA journal_mode;") as string;
             }
             catch
             {
@@ -1038,6 +1046,7 @@ namespace ORT一键报告.Services
                 catch
                 {
                 }
+                Monitor.PulseAll(_freeSqlGate);
             }
             _logger.Info("数据库连接已释放");
         }
