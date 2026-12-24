@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,8 +21,15 @@ namespace ORT一键报告.Plans.Views
     public partial class WindowOrtReportCompletion : Window
     {
         private readonly List<OrtReportCompletionItem> _items;
+        private readonly Func<IProgress<string>, CancellationToken, Task<OrtReportCompletionLoadResult>> _loader;
         private readonly Func<OrtReportCompletionItem, Task> _refreshElab;
         private bool _busy;
+        private bool _closed;
+        private bool _initialLoadStarted;
+        private CancellationTokenSource _loadCts;
+
+        /// <summary>窗口打开后启动的初始检查任务；父窗口在对话框关闭后（含加载途中关闭）等待它收尾，避免后台仍在跑时又开一轮。</summary>
+        public Task InitialLoadTask { get; private set; }
 
         /// <summary>点「自动上传」后带出的选中项；窗口关闭后由调用方执行真正的自动补录+上传</summary>
         public OrtReportCompletionItem AutoUploadItem { get; private set; }
@@ -32,20 +40,109 @@ namespace ORT一键报告.Plans.Views
         /// <summary>窗口内重新检查后出现 No Pass，已把计划报告状态改为进行中；调用方可据此刷新计划表</summary>
         public bool ReportStatusChanged { get; private set; }
 
-        public WindowOrtReportCompletion(IEnumerable<OrtReportCompletionItem> items, string sourceLabel,
+        public WindowOrtReportCompletion(string sourceLabel,
+            Func<IProgress<string>, CancellationToken, Task<OrtReportCompletionLoadResult>> loader,
             Func<OrtReportCompletionItem, Task> refreshElab = null)
         {
             InitializeComponent();
-            _items = items == null ? new List<OrtReportCompletionItem>() : items.ToList();
+            _items = new List<OrtReportCompletionItem>();
+            _loader = loader;
             _refreshElab = refreshElab;
             txt_source.Text = sourceLabel ?? string.Empty;
-            grid_results.ItemsSource = _items;
-            if (_items.Count > 0)
+            ContentRendered += Window_ContentRendered;
+            Closed += (_, _) =>
             {
-                grid_results.SelectedIndex = 0;
+                _closed = true;
+                try { _loadCts?.Cancel(); } catch { }
+            };
+            ShowSelected();
+        }
+
+        /// <summary>窗口先画出来，再启动后台检查；在此之前关闭窗口会取消后续结果的应用。</summary>
+        private async void Window_ContentRendered(object sender, EventArgs e)
+        {
+            if (_initialLoadStarted)
+            {
+                return;
+            }
+            _initialLoadStarted = true;
+            InitialLoadTask = LoadInitialAsync();
+            await InitialLoadTask;
+        }
+
+        private async Task LoadInitialAsync()
+        {
+            if (_loader == null)
+            {
+                SetBusy(false, null);
+                return;
+            }
+            _loadCts = new CancellationTokenSource();
+            SetBusy(true, "正在检查完成情况…");
+            try
+            {
+                var progress = new Progress<string>(message =>
+                {
+                    if (!_closed) txt_progress.Text = message ?? "";
+                });
+                OrtReportCompletionLoadResult result = await _loader(progress, _loadCts.Token);
+                if (_closed || _loadCts.IsCancellationRequested || result == null)
+                {
+                    return;
+                }
+                _items.Clear();
+                _items.AddRange(result.Items ?? new List<OrtReportCompletionItem>());
+                ReportStatusChanged = result.ReportStatusChanged;
+                grid_results.ItemsSource = _items;
+                if (_items.Count > 0)
+                {
+                    grid_results.SelectedIndex = 0;
+                }
+                else
+                {
+                    ShowSelected();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // 用户在加载途中关闭窗口：结果丢弃
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(ex);
+                if (!_closed)
+                {
+                    SetBusy(false, null);
+                    MessageBoxEx.Show(this, "检查完成情况失败：" + ex.Message, "检查完成情况");
+                }
+            }
+            finally
+            {
+                if (!_closed)
+                {
+                    SetBusy(false, null);
+                }
+            }
+        }
+
+        /// <summary>加载/刷新/重新检查时显示窗口内进度条；false 时隐藏并恢复按钮可用状态。</summary>
+        private void SetBusy(bool busy, string message)
+        {
+            _busy = busy;
+            panel_progress.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+            if (busy)
+            {
+                txt_progress.Text = message ?? "正在处理…";
+                grid_results.IsEnabled = false;
+                btn_refresh.IsEnabled = false;
+                btn_manualPass.IsEnabled = false;
+                btn_autoUpload.IsEnabled = false;
+                btn_openFolder.IsEnabled = false;
+                btn_openPackage.IsEnabled = false;
             }
             else
             {
+                grid_results.IsEnabled = true;
                 ShowSelected();
             }
         }
@@ -57,14 +154,15 @@ namespace ORT一键报告.Plans.Views
             OrtReportCompletionItem item = grid_results.SelectedItem as OrtReportCompletionItem;
             grid_items.ItemsSource = item?.Result?.Items ?? new List<OrtReportTestItem>();
             txt_details.Text = BuildDetails(item);
-            btn_openFolder.IsEnabled = item != null && item.FolderExists;
-            btn_openPackage.IsEnabled = item != null && !string.IsNullOrWhiteSpace(item.PackagePath)
+            bool idle = !_busy;
+            btn_openFolder.IsEnabled = idle && item != null && item.FolderExists;
+            btn_openPackage.IsEnabled = idle && item != null && !string.IsNullOrWhiteSpace(item.PackagePath)
                                         && System.IO.File.Exists(item.PackagePath);
-            btn_autoUpload.IsEnabled = item != null && item.PlanId > 0 && item.FolderExists;
+            btn_autoUpload.IsEnabled = idle && item != null && item.PlanId > 0 && item.FolderExists;
             btn_autoUpload.Content = item?.ElabPackageExists == true ? "覆盖上传" : "自动上传";
-            btn_refresh.IsEnabled = item != null && item.PlanId > 0 && !_busy;
+            btn_refresh.IsEnabled = idle && item != null && item.PlanId > 0;
             OrtReportCheckResult result = item?.Result;
-            btn_manualPass.IsEnabled = item != null && item.FolderExists && result != null
+            btn_manualPass.IsEnabled = idle && item != null && item.FolderExists && result != null
                                        && (result.ManualPass || (!result.Ok && result.Issues.Count > 0));
             btn_manualPass.Content = result?.ManualPass == true ? "取消人工判定" : "人工判定 PASS";
         }
@@ -224,14 +322,8 @@ namespace ORT一键报告.Plans.Views
                 return;
             }
             int index = grid_results.SelectedIndex;
-            _busy = true;
+            SetBusy(true, "正在重新检查并打包当前报告…");
             btn_refresh.Content = "刷新中…";
-            btn_refresh.IsEnabled = false;
-            btn_manualPass.IsEnabled = false;
-            btn_autoUpload.IsEnabled = false;
-            btn_openFolder.IsEnabled = false;
-            btn_openPackage.IsEnabled = false;
-            grid_results.IsEnabled = false;
             try
             {
                 SapSettings settings = SapService.ReadSettings();
@@ -282,10 +374,8 @@ namespace ORT一键报告.Plans.Views
             }
             finally
             {
-                _busy = false;
                 btn_refresh.Content = "刷新";
-                grid_results.IsEnabled = true;
-                ShowSelected();
+                SetBusy(false, null);
             }
         }
 
@@ -411,11 +501,7 @@ namespace ORT一键报告.Plans.Views
                 }
             }
 
-            btn_manualPass.IsEnabled = false;
-            btn_autoUpload.IsEnabled = false;
-            btn_refresh.IsEnabled = false;
-            btn_openFolder.IsEnabled = false;
-            btn_openPackage.IsEnabled = false;
+            SetBusy(true, "正在重新检查并打包当前报告…");
             try
             {
                 SapSettings settings = SapService.ReadSettings();
@@ -467,7 +553,7 @@ namespace ORT一键报告.Plans.Views
             }
             finally
             {
-                ShowSelected();
+                SetBusy(false, null);
             }
         }
 

@@ -12,6 +12,70 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <!-- 搜索栏右侧状况统计徽章：可点击筛选，当前生效的徽章加边框、满透明度 -->
+        <Style x:Key="StatusBadgeButton" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Padding" Value="8,1"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Opacity" Value="0.82"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="{DynamicResource CornerRadiusSmall}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Opacity" Value="0.9"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Opacity" Value="0.65"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="StatusBadgeOngoing" TargetType="Button" BasedOn="{StaticResource StatusBadgeButton}">
+            <Setter Property="Background" Value="{DynamicResource StatusOngoingBgBrush}"/>
+            <Setter Property="ToolTip" Value="{lex:Loc Plans_StatusFilterHint}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsOngoingStatusFilterActive}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource StatusOngoingBrush}"/>
+                    <Setter Property="Opacity" Value="1"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="StatusBadgePending" TargetType="Button" BasedOn="{StaticResource StatusBadgeButton}">
+            <Setter Property="Background" Value="{DynamicResource StatusPendingBgBrush}"/>
+            <Setter Property="ToolTip" Value="{lex:Loc Plans_StatusFilterHint}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsPendingStatusFilterActive}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource StatusPendingBrush}"/>
+                    <Setter Property="Opacity" Value="1"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="StatusBadgeClosed" TargetType="Button" BasedOn="{StaticResource StatusBadgeButton}">
+            <Setter Property="Background" Value="{DynamicResource StatusClosedBgBrush}"/>
+            <Setter Property="ToolTip" Value="{lex:Loc Plans_StatusFilterHint}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsClosedStatusFilterActive}" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource StatusClosedBrush}"/>
+                    <Setter Property="Opacity" Value="1"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <!-- 文本列浏览样式：文字水平垂直居中，无内边距与边框 -->
         <Style x:Key="CenterText" TargetType="TextBlock">
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -199,24 +263,24 @@
                 <!--搜索框右侧：计划表状况统计（按当前搜索与列筛选后可见的记录统计，配色与状况列一致）-->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0"
                             ToolTip="{lex:Loc Plans_StatusSummaryHint}">
-                    <Border Background="{DynamicResource StatusOngoingBgBrush}" CornerRadius="{DynamicResource CornerRadiusSmall}"
-                            Padding="8,1" Margin="0,0,6,0">
+                    <Button x:Name="btn_status_ongoing" Style="{StaticResource StatusBadgeOngoing}" Tag="ongoing"
+                            Click="Btn_PlanStatusFilter_Click">
                         <TextBlock Foreground="{DynamicResource StatusOngoingBrush}">
                             <Run Text="{lex:Loc Plans_StatusOngoing}"/><Run Text=" "/><Run Text="{Binding OngoingCount, Mode=OneWay}" FontWeight="Bold"/>
                         </TextBlock>
-                    </Border>
-                    <Border Background="{DynamicResource StatusPendingBgBrush}" CornerRadius="{DynamicResource CornerRadiusSmall}"
-                            Padding="8,1" Margin="0,0,6,0">
+                    </Button>
+                    <Button x:Name="btn_status_pending" Style="{StaticResource StatusBadgePending}" Tag="pending"
+                            Click="Btn_PlanStatusFilter_Click">
                         <TextBlock Foreground="{DynamicResource StatusPendingBrush}">
                             <Run Text="{lex:Loc Plans_StatusPending}"/><Run Text=" "/><Run Text="{Binding PendingCount, Mode=OneWay}" FontWeight="Bold"/>
                         </TextBlock>
-                    </Border>
-                    <Border Background="{DynamicResource StatusClosedBgBrush}" CornerRadius="{DynamicResource CornerRadiusSmall}"
-                            Padding="8,1">
+                    </Button>
+                    <Button x:Name="btn_status_closed" Style="{StaticResource StatusBadgeClosed}" Tag="closed"
+                            Click="Btn_PlanStatusFilter_Click">
                         <TextBlock Foreground="{DynamicResource StatusClosedBrush}">
                             <Run Text="{lex:Loc Plans_StatusClosed}"/><Run Text=" "/><Run Text="{Binding ClosedCount, Mode=OneWay}" FontWeight="Bold"/>
                         </TextBlock>
-                    </Border>
+                    </Button>
                 </StackPanel>
                 <!--搜索工具：最近搜索记忆（本机保存）+ 清空关键字；必须排在搜索框之前（DockPanel 最后一个子元素填充剩余宽度）-->
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,0,3">
@@ -448,33 +512,41 @@
                             <MenuItem Header="{lex:Loc Plans_EditDialog}" Click="Menu_EditPlan_Click"/>
                             <MenuItem Header="{lex:Loc Plans_MarkDelete}" Click="Menu_DeletePlan_Click"/>
                             <Separator/>
-                            <MenuItem Header="指定目录作为报告文件夹" Click="Menu_AssignReportFolder_Click"/>
-                            <MenuItem Header="{lex:Loc Plans_OpenReportFolder}" Click="Menu_OpenReportFolder_Click" ToolTip="{lex:Loc Plans_ToolTip_OpenFolder}"/>
-                            <MenuItem Header="{lex:Loc Plans_OpenOverview}" Click="Menu_OpenReportOverview_Click" ToolTip="{lex:Loc Plans_ToolTip_OpenOverview}"/>
-                            <MenuItem Header="{lex:Loc Plans_OpenMainReport}" Click="Menu_OpenMainReport_Click" ToolTip="{lex:Loc Plans_ToolTip_OpenMainReport}"/>
-                            <MenuItem x:Name="menu_buildTemplate" Header="{lex:Loc Plans_Menu_BuildTemplate}" Click="Menu_BuildReportTemplate_Click" ToolTip="{lex:Loc Plans_ToolTip_BuildTemplate}"/>
-                            <!--其他部门申请测试（QRT）：登记单体归还日期（完成报告后、结案前）-->
-                            <MenuItem Header="{lex:Loc Plans_Menu_UnitReturn}" Click="Menu_PlanUnitReturn_Click"
-                                      ToolTip="{lex:Loc Plans_ToolTip_UnitReturn}"/>
-                            <Separator/>
-                            <MenuItem Header="{lex:Loc Plans_Menu_ViewFlow}" Click="Menu_ViewPlanFlow_Click"
-                                      ToolTip="{lex:Loc Plans_ToolTip_ViewFlow}"/>
-                            <!--转到领退表：按 回线RT工令/WorkOrder/机种+日期 匹配后切 Tab 定位-->
-                            <MenuItem Header="{lex:Loc Plans_Menu_GoToReq}" Click="Menu_GoToReq_Click"
-                                      ToolTip="{lex:Loc Plans_ToolTip_GoToReq}"/>
-                            <MenuItem Header="筛选同机种系列" Click="Menu_FilterSameModelSeries_Click"
-                                      ToolTip="把机种系列填进搜索栏，计划表和领退表一起筛选"/>
+                            <!--常用操作直接放顶层；报告相关、领退/eLab 相关分到子菜单，避免一级菜单过长-->
                             <MenuItem Header="检查完成情况" Click="Menu_CheckPlanCompletion_Click"/>
                             <MenuItem Header="自动上传报告" Click="Menu_AutoUploadPlan_Click"/>
-                            <MenuItem Header="领退配对…" Click="Menu_PlanRequisitionPair_Click"
-                                      ToolTip="查看并人工指定这条计划对应的领退记录（人工指定优先于自动评分）"/>
-                            <MenuItem Header="指定 eLab 报告…" Click="Menu_PlanElabRecord_Click"
-                                      ToolTip="当 eLab 有多条候选报告时，人工选定这条计划使用的 ROWID"/>
-                            <MenuItem Header="查找测试记录" Click="Menu_FindElabRecords_Click"
-                                      ToolTip="打开 ORT e-Lab 并查找该机种近一年的测试记录"/>
+                            <MenuItem Header="报告文档">
+                                <MenuItem Header="{lex:Loc Plans_OpenReportFolder}" Click="Menu_OpenReportFolder_Click" ToolTip="{lex:Loc Plans_ToolTip_OpenFolder}"/>
+                                <MenuItem Header="{lex:Loc Plans_OpenOverview}" Click="Menu_OpenReportOverview_Click" ToolTip="{lex:Loc Plans_ToolTip_OpenOverview}"/>
+                                <MenuItem Header="{lex:Loc Plans_OpenMainReport}" Click="Menu_OpenMainReport_Click" ToolTip="{lex:Loc Plans_ToolTip_OpenMainReport}"/>
+                                <MenuItem x:Name="menu_buildTemplate" Header="{lex:Loc Plans_Menu_BuildTemplate}" Click="Menu_BuildReportTemplate_Click" ToolTip="{lex:Loc Plans_ToolTip_BuildTemplate}"/>
+                                <Separator/>
+                                <MenuItem Header="指定目录作为报告文件夹" Click="Menu_AssignReportFolder_Click"/>
+                                <Separator x:Name="sep_planUnitReturn"/>
+                                <!--其他部门申请测试（QRT）：登记单体归还日期（完成报告后、结案前）-->
+                                <MenuItem x:Name="menu_planUnitReturn" Header="{lex:Loc Plans_Menu_UnitReturn}" Click="Menu_PlanUnitReturn_Click"
+                                          ToolTip="{lex:Loc Plans_ToolTip_UnitReturn}"/>
+                            </MenuItem>
+                            <MenuItem Header="领退与 eLab">
+                                <!--转到领退表：按 回线RT工令/WorkOrder/机种+日期 匹配后切 Tab 定位-->
+                                <MenuItem Header="{lex:Loc Plans_Menu_GoToReq}" Click="Menu_GoToReq_Click"
+                                          ToolTip="{lex:Loc Plans_ToolTip_GoToReq}"/>
+                                <MenuItem Header="领退配对…" Click="Menu_PlanRequisitionPair_Click"
+                                          ToolTip="查看并人工指定这条计划对应的领退记录（人工指定优先于自动评分）"/>
+                                <MenuItem Header="指定 eLab 报告…" Click="Menu_PlanElabRecord_Click"
+                                          ToolTip="当 eLab 有多条候选报告时，人工选定这条计划使用的 ROWID"/>
+                                <MenuItem Header="查找测试记录" Click="Menu_FindElabRecords_Click"
+                                          ToolTip="打开 ORT e-Lab 并查找该机种近一年的测试记录"/>
+                            </MenuItem>
+                            <MenuItem Header="{lex:Loc Plans_Menu_ViewFlow}" Click="Menu_ViewPlanFlow_Click"
+                                      ToolTip="{lex:Loc Plans_ToolTip_ViewFlow}"/>
+                            <MenuItem Header="筛选同机种系列" Click="Menu_FilterSameModelSeries_Click"
+                                      ToolTip="把机种系列填进搜索栏，计划表和领退表一起筛选"/>
                             <Separator/>
-                            <MenuItem Header="{lex:Loc Common_CopyRow}" Click="Menu_CopyPlanRow_Click"/>
-                            <MenuItem Header="{lex:Loc Common_CopyCell}" Click="Menu_CopyPlanCell_Click"/>
+                            <MenuItem Header="复制">
+                                <MenuItem Header="{lex:Loc Common_CopyRow}" Click="Menu_CopyPlanRow_Click"/>
+                                <MenuItem Header="{lex:Loc Common_CopyCell}" Click="Menu_CopyPlanCell_Click"/>
+                            </MenuItem>
                             <MenuItem Header="{lex:Loc Common_Paste}" Click="Menu_PastePlan_Click"/>
                             <Separator/>
                             <MenuItem x:Name="menu_plan_sort" Header="{lex:Loc Common_Sort}" Tag="plan" SubmenuOpened="Menu_ContextSort_SubmenuOpened"/>

@@ -91,4 +91,13 @@ namespace ORT一键报告.Models
             }
         }
     }
+
+    /// <summary>「检查完成情况」窗口异步加载的最终结果（窗口打开后才执行检查）。</summary>
+    public sealed class OrtReportCompletionLoadResult
+    {
+        public List<OrtReportCompletionItem> Items { get; set; } = new List<OrtReportCompletionItem>();
+
+        /// <summary>加载过程中是否把检查未通过的计划报告状态改成了「进行中」/Ongoing。</summary>
+        public bool ReportStatusChanged { get; set; }
+    }
 }

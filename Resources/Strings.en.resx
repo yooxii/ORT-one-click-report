@@ -2505,8 +2505,11 @@ Build the plan index now (compress repeated text into shared templates)?</value>
   <data name="Plans_StatusClosed" xml:space="preserve">
     <value>Close</value>
   </data>
-  <data name="Plans_StatusSummaryHint" xml:space="preserve">
-    <value>Plan status counts for the rows currently visible after search and column filters (Ongoing / Pending / Close)</value>
+    <data name="Plans_StatusFilterHint" xml:space="preserve">
+    <value>Click to show only plans with this status; click again to clear (current search and other column filters stay).</value>
+  </data>
+<data name="Plans_StatusSummaryHint" xml:space="preserve">
+    <value>Plan status summary: click to show only plans with that status; click again to clear. Counts follow the current search and column filters (the status badge filter itself is excluded).</value>
   </data>
   <data name="Common_RequiredHint" xml:space="preserve">
     <value>Fields marked * are required</value>

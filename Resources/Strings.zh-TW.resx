@@ -2505,8 +2505,11 @@
   <data name="Plans_StatusClosed" xml:space="preserve">
     <value>已結案</value>
   </data>
-  <data name="Plans_StatusSummaryHint" xml:space="preserve">
-    <value>計劃表狀況統計：依目前搜尋與欄篩選後可見的記錄統計（進行中 / 預排測試 / 已結案）</value>
+    <data name="Plans_StatusFilterHint" xml:space="preserve">
+    <value>點擊只顯示該狀況的計劃；再點一次取消（保留目前搜尋和其它欄篩選）</value>
+  </data>
+<data name="Plans_StatusSummaryHint" xml:space="preserve">
+    <value>計劃表狀況統計：點擊可只看對應狀況的計劃，再點一次取消；數字依目前搜尋與欄篩選統計（不含徽章篩選本身）</value>
   </data>
   <data name="Common_RequiredHint" xml:space="preserve">
     <value>帶 * 為必填項</value>

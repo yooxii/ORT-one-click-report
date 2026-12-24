@@ -11,6 +11,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="180"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -20,10 +21,21 @@
         <TextBlock x:Name="txt_source" Grid.Row="0" FontSize="15" FontWeight="SemiBold"
                    TextWrapping="Wrap" Margin="0,0,0,8"/>
 
-        <TextBlock Grid.Row="1" Text="打开时优先显示上次保存的检查结果（没有记录才自动检查）；点「刷新」重新检查并打包当前选中的报告；点「自动上传」会重新检查、补录 eLab 并上传"
+        <TextBlock Grid.Row="1" Text="打开窗口后自动检查：有上次保存的检查结果会直接显示，没有保存记录的报告才检查并打包；检查期间上方显示进度条；点「刷新」重新检查并打包当前选中的报告；点「自动上传」会重新检查、补录 eLab 并上传"
                    Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4"/>
 
-        <DataGrid x:Name="grid_results" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True"
+        <!-- 打开窗口后才开始检查：这里的进度条先显示，结果为异步填入 -->
+        <Border x:Name="panel_progress" Grid.Row="2" Visibility="Collapsed" Margin="0,6,0,4"
+                Padding="10,8" CornerRadius="3" BorderThickness="1"
+                BorderBrush="{DynamicResource BorderSubtleBrush}" Background="{DynamicResource MenuBackgroundBrush}">
+            <StackPanel>
+                <TextBlock x:Name="txt_progress" Text="正在检查完成情况…" Margin="0,0,0,6" FontWeight="SemiBold"
+                           TextWrapping="Wrap"/>
+                <ProgressBar x:Name="pb_progress" Height="16" IsIndeterminate="True"/>
+            </StackPanel>
+        </Border>
+
+        <DataGrid x:Name="grid_results" Grid.Row="3" AutoGenerateColumns="False" IsReadOnly="True"
                   CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                   SelectionMode="Single" SelectionUnit="FullRow"
                   SelectionChanged="Grid_Results_SelectionChanged">
@@ -40,9 +52,9 @@
             </DataGrid.Columns>
         </DataGrid>
 
-        <TextBlock Grid.Row="3" Text="检查明细" FontWeight="SemiBold" Margin="0,8,0,4"/>
+        <TextBlock Grid.Row="4" Text="检查明细" FontWeight="SemiBold" Margin="0,8,0,4"/>
 
-        <Grid Grid.Row="4">
+        <Grid Grid.Row="5">
             <Grid.RowDefinitions>
                 <RowDefinition Height="2*"/>
                 <RowDefinition Height="*"/>
@@ -78,7 +90,7 @@
                      FontFamily="Consolas, 微软雅黑" FontSize="12"/>
         </Grid>
 
-        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+        <StackPanel Grid.Row="6" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
             <Button x:Name="btn_refresh" Content="刷新" Padding="16,3" Margin="0,0,8,0"
                     Click="Btn_Refresh_Click"
                     ToolTip="重新检查当前选中的报告并打包，同时更新保存的检查结果；也会重新查询 eLab 是否已有压缩包"/>

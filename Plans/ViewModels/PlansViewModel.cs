@@ -78,6 +78,9 @@ namespace ORT一键报告.Plans.ViewModels
         /// </summary>
         private readonly Dictionary<string, ColumnFilter> _planFilters = new(StringComparer.Ordinal);
 
+        /// <summary>计划表状况徽章快捷筛选：空 = 全部；否则为 PlanStatusKind.Ongoing / Pending / Closed。</summary>
+        private string _planStatusFilter = "";
+
         /// <summary>
         /// 领退表列筛选：列属性名 → 筛选条件（与计划表互不影响）
         /// </summary>
@@ -143,14 +146,73 @@ namespace ORT一键报告.Plans.ViewModels
         /// <summary>当前可见的计划里「已结案」的条数</summary>
         public int ClosedCount { get => _closedCount; private set => SetProperty(ref _closedCount, value); }
 
+        /// <summary>当前生效的计划状况徽章筛选（空表示未按状况徽章筛选）。</summary>
+        public string PlanStatusFilter => _planStatusFilter;
+
+        public bool IsOngoingStatusFilterActive => string.Equals(_planStatusFilter, PlanStatusKind.Ongoing, StringComparison.OrdinalIgnoreCase);
+        public bool IsPendingStatusFilterActive => string.Equals(_planStatusFilter, PlanStatusKind.Pending, StringComparison.OrdinalIgnoreCase);
+        public bool IsClosedStatusFilterActive => string.Equals(_planStatusFilter, PlanStatusKind.Closed, StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>状况徽章筛选的匹配规则（纯规则，便于单元测试）。</summary>
+        public static bool MatchesPlanStatusFilter(string status, string filter)
+        {
+            if (string.IsNullOrWhiteSpace(filter))
+            {
+                return true;
+            }
+            return string.Equals(PlanStatusKind.Of(status), filter.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>状况徽章点击后的下一个筛选值：同一徽章再点取消，另一个徽章直接切换（纯规则）。</summary>
+        public static string TogglePlanStatusFilterValue(string current, string kind)
+        {
+            string normalized = (kind ?? "").Trim().ToLowerInvariant();
+            if (normalized != PlanStatusKind.Ongoing && normalized != PlanStatusKind.Pending && normalized != PlanStatusKind.Closed)
+            {
+                return current ?? "";
+            }
+            return string.Equals((current ?? "").Trim(), normalized, StringComparison.OrdinalIgnoreCase) ? "" : normalized;
+        }
+
+        private void NotifyPlanStatusFilterChanged()
+        {
+            OnPropertyChanged(nameof(PlanStatusFilter));
+            OnPropertyChanged(nameof(IsOngoingStatusFilterActive));
+            OnPropertyChanged(nameof(IsPendingStatusFilterActive));
+            OnPropertyChanged(nameof(IsClosedStatusFilterActive));
+        }
+
         /// <summary>
-        /// 刷新状况统计：只统计当前搜索与列筛选后仍然可见的计划（与表格所见一致）
+        /// 点右上角状况徽章：没筛选→筛选该状况；同一徽章→取消；另一个徽章→直接切换。
+        /// 徽章与列头的「状况」列筛选互斥，避免两个状况条件叠加出空表；其它筛选保持不动。
+        /// </summary>
+        public void TogglePlanStatusFilter(string kind)
+        {
+            string next = TogglePlanStatusFilterValue(_planStatusFilter, kind);
+            if (string.Equals(next, _planStatusFilter, StringComparison.Ordinal))
+            {
+                return;
+            }
+            _planStatusFilter = next;
+            _planFilters.Remove(nameof(Plan.Status));
+            NotifyPlanStatusFilterChanged();
+            SafeRefresh(PlansView);
+            UpdateStatusCounts();
+        }
+
+        /// <summary>
+        /// 刷新状况统计：统计当前搜索与列筛选后的计划（不含右上角徽章筛选本身），
+        /// 这样点了「进行中」后，另外两个徽章数字仍然可用于直接切换。
         /// </summary>
         public void UpdateStatusCounts()
         {
             int ongoing = 0, pending = 0, closed = 0;
-            foreach (Plan plan in PlansView.OfType<Plan>())
+            foreach (Plan plan in Plans)
             {
+                if (!MatchesPlanBaseFilters(plan))
+                {
+                    continue;
+                }
                 switch (PlanStatusKind.Of(plan.Status))
                 {
                     case PlanStatusKind.Ongoing:
@@ -571,7 +633,9 @@ namespace ORT一键报告.Plans.ViewModels
         /// <summary>
         /// 该表是否有任何生效的筛选
         /// </summary>
-        public bool HasFilters(bool planTable) => (planTable ? _planFilters : _reqFilters).Values.Any(f => f.IsActive);
+        public bool HasFilters(bool planTable) =>
+            (planTable ? _planFilters : _reqFilters).Values.Any(f => f.IsActive)
+            || (planTable && !string.IsNullOrEmpty(_planStatusFilter));
 
         /// <summary>
         /// 某列的去重取值（按表格显示文本，日期为 yyyy/M/d；数字/日期按数值排序）。
@@ -617,6 +681,12 @@ namespace ORT一键报告.Plans.ViewModels
             }
             else
             {
+                // 列头「状况」筛选与右上角状况徽章是同一维度的筛选，设列筛选时取消徽章筛选。
+                if (planTable && property == nameof(Plan.Status) && !string.IsNullOrEmpty(_planStatusFilter))
+                {
+                    _planStatusFilter = "";
+                    NotifyPlanStatusFilterChanged();
+                }
                 if (!filters.TryGetValue(property, out ColumnFilter filter))
                 {
                     filter = new ColumnFilter(property, label);
@@ -654,11 +724,17 @@ namespace ORT一键报告.Plans.ViewModels
         public void ClearAllFilters(bool planTable)
         {
             Dictionary<string, ColumnFilter> filters = planTable ? _planFilters : _reqFilters;
-            if (filters.Count == 0)
+            bool statusFilterCleared = planTable && !string.IsNullOrEmpty(_planStatusFilter);
+            if (filters.Count == 0 && !statusFilterCleared)
             {
                 return;
             }
             filters.Clear();
+            if (statusFilterCleared)
+            {
+                _planStatusFilter = "";
+                NotifyPlanStatusFilterChanged();
+            }
             RefreshTable(planTable);
         }
 
@@ -1291,9 +1367,10 @@ namespace ORT一键报告.Plans.ViewModels
         /// <summary>
         /// 计划表筛选：本表列筛选 + 公共搜索关键字
         /// </summary>
-        private bool PlanFilter(object obj)
+        /// <summary>计划表基础筛选：列筛选 + 公共搜索关键字（不含右上角状况徽章筛选）。</summary>
+        private bool MatchesPlanBaseFilters(Plan plan)
         {
-            if (obj is not Plan plan || !PassesColumnFilters(_planFilters.Values, plan))
+            if (plan == null || !PassesColumnFilters(_planFilters.Values, plan))
             {
                 return false;
             }
@@ -1304,6 +1381,14 @@ namespace ORT一键报告.Plans.ViewModels
             return _searchMatcher.IsMatch(plan.ModelName) || _searchMatcher.IsMatch(plan.JobNo)
                 || _searchMatcher.IsMatch(plan.TestItem) || _searchMatcher.IsMatch(plan.Owner)
                 || _searchMatcher.IsMatch(plan.Product) || _searchMatcher.IsMatch(plan.Customer);
+        }
+
+        /// <summary>计划表筛选：基础筛选 + 右上角状况徽章筛选。</summary>
+        private bool PlanFilter(object obj)
+        {
+            return obj is Plan plan
+                && MatchesPlanBaseFilters(plan)
+                && MatchesPlanStatusFilter(plan.Status, _planStatusFilter);
         }
 
         /// <summary>

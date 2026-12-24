@@ -118,6 +118,13 @@ namespace ORT一键报告.Plans.Views
                 BuildColumnMenu(menu_plan_columns, dg_plans);
                 // 已有报告的记录：入口改成「查看报告模板」（打开报告文件夹里的报告文件）
                 UpdateTemplateMenuItem();
+                // 单体归还仅其他部门申请测试（QRT）流程适用：RT 计划不显示这个无效入口
+                Plan menuPlan = CurrentPlan;
+                menu_planUnitReturn.Visibility = (menuPlan?.JobNo ?? "").TrimStart()
+                    .StartsWith("QRT", StringComparison.OrdinalIgnoreCase)
+                    ? Visibility.Visible
+                    : Visibility.Collapsed;
+                sep_planUnitReturn.Visibility = menu_planUnitReturn.Visibility;
             };
             Closing += (s, e) =>
             {
@@ -217,7 +224,7 @@ namespace ORT一键报告.Plans.Views
                             _vm.ClearSearch();
                             cleared = true;
                         }
-                        if ((isPlan ? _vm.PlanFilters : _vm.ReqFilters).Count > 0)
+                        if (_vm.HasFilters(isPlan))
                         {
                             _vm.ClearAllFilters(isPlan);
                             cleared = true;
@@ -1805,6 +1812,20 @@ namespace ORT一键报告.Plans.Views
             txt_search.Focus();
         }
 
+        /// <summary>搜索栏右侧「进行中 / 预排测试 / 已结案」徽章：点击按对应状况筛选计划表，再点取消。</summary>
+        private void Btn_PlanStatusFilter_Click(object sender, RoutedEventArgs e)
+        {
+            string kind = (sender as FrameworkElement)?.Tag as string ?? "";
+            if (kind.Length == 0)
+            {
+                return;
+            }
+            // 徽章在搜索栏右侧，领退表/预领页签也看得到；点击后直接切到计划表，让筛选结果马上可见
+            ActivatePane(PanePlans);
+            _vm.TogglePlanStatusFilter(kind);
+            RefreshHeaderStyles();
+        }
+
         /// <summary>「最近搜索」：点开列出本机保存的历史关键字，选中即套用</summary>
         private void Btn_SearchHistory_Click(object sender, RoutedEventArgs e)
         {
@@ -2524,72 +2545,12 @@ namespace ORT一键报告.Plans.Views
             }
             try
             {
-                var snapshots = plans.Select(p => new
+                // 只做轻量快照，窗口立即打开；检查/打包/eLab 查询在窗口内异步执行并显示进度
+                List<CompletionSnapshot> snapshots = plans.Select(p => new CompletionSnapshot
                 {
                     Plan = new Plan { Id = p.Id, JobNo = p.JobNo, ModelName = p.ModelName, TestItem = p.TestItem },
                     Link = _vm.FindReportLink(p.JobNo)
                 }).ToList();
-                var completionSettings = SapService.ReadSettings();
-                // 先读数据库里上次保存的检查结果：有就直接显示，没有记录的报告才在打开时检查。
-                // 想重新检查时点窗口里的「刷新」（只重查当前选中的那份）。
-                OrtReportCompletionItem[] itemSlots = new OrtReportCompletionItem[snapshots.Count];
-                List<int> pending = new();
-                for (int i = 0; i < snapshots.Count; i++)
-                {
-                    var snap = snapshots[i];
-                    string folder = OrtReportCheckService.ResolveReportFolder(snap.Link);
-                    if (folder.Length > 0 && System.IO.Directory.Exists(folder))
-                    {
-                        StoredOrtReportCheck cached = OrtReportCheckStore.Load(folder, _db.FreeSql);
-                        if (cached?.Result != null)
-                        {
-                            itemSlots[i] = new OrtReportCompletionItem
-                            {
-                                PlanId = snap.Plan.Id,
-                                JobNo = snap.Plan.JobNo ?? "",
-                                Model = snap.Plan.ModelName ?? "",
-                                TestProject = snap.Plan.TestItem ?? "",
-                                ReportFolder = folder,
-                                FolderExists = true,
-                                Result = cached.Result,
-                                CheckedAt = cached.CheckedAt,
-                                CheckedBy = cached.CheckedBy ?? "",
-                                FromCache = true,
-                            };
-                            continue;
-                        }
-                    }
-                    pending.Add(i);
-                }
-                List<OrtReportCompletionItem> freshItems = new();
-                if (pending.Count > 0)
-                {
-                    ToastService.Show(pending.Count == snapshots.Count
-                        ? "正在检查并打包报告…"
-                        : "正在检查还没有保存记录的报告…", ToastType.Info);
-                    freshItems = await Task.Run(() =>
-                        pending.Select(i => OrtReportCheckService.CheckCompletion(
-                            snapshots[i].Plan, snapshots[i].Link, completionSettings)).ToList());
-                    for (int j = 0; j < pending.Count; j++)
-                    {
-                        itemSlots[pending[j]] = freshItems[j];
-                    }
-                    // 检查完成情况为 No Pass：把对应计划的报告状态改为「进行中」、状况改为 Ongoing。
-                    // 用数据库里旧记录直接显示时不重复改状态（当时保存检查结果后已经处理过）。
-                    MarkFailedCompletionStatus(freshItems);
-                }
-                List<OrtReportCompletionItem> items = itemSlots.Where(x => x != null).ToList();
-                // 打开窗口前先查 eLab：已有压缩包的计划，把按钮显示成「覆盖上传」并确认后才覆盖
-                Dictionary<long, OrtReportRecord> existingPackages = await FindElabUploadedPackagesAsync(plans);
-                foreach (OrtReportCompletionItem item in items)
-                {
-                    if (existingPackages.TryGetValue(item.PlanId, out OrtReportRecord existing) && existing != null)
-                    {
-                        item.ElabPackageExists = true;
-                        item.ElabPackageName = existing.FileName ?? "";
-                        item.ElabPackageVersion = existing.FileVer ?? "";
-                    }
-                }
                 Func<OrtReportCompletionItem, Task> refreshElab = async item =>
                 {
                     try
@@ -2615,11 +2576,19 @@ namespace ORT一键报告.Plans.Views
                         _logger.Warn(ex, "刷新报告检查时查询 eLab 压缩包失败：planId={0}", item?.PlanId);
                     }
                 };
-                WindowOrtReportCompletion window = new(items, sourceLabel, refreshElab)
+                Func<IProgress<string>, CancellationToken, Task<OrtReportCompletionLoadResult>> loader =
+                    (progress, ct) => LoadCompletionResultsAsync(snapshots, progress, ct);
+                WindowOrtReportCompletion window = new(sourceLabel, loader, refreshElab)
                 {
                     Owner = this
                 };
                 window.ShowDialog();
+                // 若用户在加载途中关闭窗口，这里等后台检查收尾后再释放防重复键，避免同一计划被并发检查两次
+                Task initialLoad = window.InitialLoadTask;
+                if (initialLoad != null)
+                {
+                    try { await initialLoad; } catch { }
+                }
                 if (window.AutoUploadItem != null)
                 {
                     // 「检查完成情况」窗口里点了「自动上传」/「覆盖上传」：对选中的那条计划走与右键自动上传相同的流程
@@ -2642,28 +2611,116 @@ namespace ORT一键报告.Plans.Views
             }
         }
 
+        /// <summary>窗口异步加载的轻量计划快照（避免在创建窗口前做文件/网络检查）。</summary>
+        private sealed class CompletionSnapshot
+        {
+            public Plan Plan { get; set; }
+            public ReportLink Link { get; set; }
+        }
+
+        /// <summary>
+        /// 窗口打开后才执行的原「打开前检查」逻辑：缓存结果 → 逐条检查/打包 → 回写未通过状态 → 查询 eLab。
+        /// 进度文字通过 IProgress 回到窗口 UI；取消时阶段/条目之间立即停止，不把结果应用到已关闭窗口。
+        /// </summary>
+        private async Task<OrtReportCompletionLoadResult> LoadCompletionResultsAsync(
+            IReadOnlyList<CompletionSnapshot> snapshots, IProgress<string> progress, CancellationToken ct)
+        {
+            var result = new OrtReportCompletionLoadResult();
+            OrtReportCompletionItem[] itemSlots = new OrtReportCompletionItem[snapshots.Count];
+            List<int> pending = new();
+            progress?.Report("正在读取上次检查结果…");
+            for (int i = 0; i < snapshots.Count; i++)
+            {
+                ct.ThrowIfCancellationRequested();
+                CompletionSnapshot snap = snapshots[i];
+                string folder = OrtReportCheckService.ResolveReportFolder(snap.Link);
+                if (folder.Length > 0 && System.IO.Directory.Exists(folder))
+                {
+                    StoredOrtReportCheck cached = OrtReportCheckStore.Load(folder, _db.FreeSql);
+                    if (cached?.Result != null)
+                    {
+                        itemSlots[i] = new OrtReportCompletionItem
+                        {
+                            PlanId = snap.Plan.Id,
+                            JobNo = snap.Plan.JobNo ?? "",
+                            Model = snap.Plan.ModelName ?? "",
+                            TestProject = snap.Plan.TestItem ?? "",
+                            ReportFolder = folder,
+                            FolderExists = true,
+                            Result = cached.Result,
+                            CheckedAt = cached.CheckedAt,
+                            CheckedBy = cached.CheckedBy ?? "",
+                            FromCache = true,
+                        };
+                        continue;
+                    }
+                }
+                pending.Add(i);
+            }
+            if (pending.Count > 0)
+            {
+                SapSettings completionSettings = SapService.ReadSettings();
+                List<OrtReportCompletionItem> freshItems = new();
+                for (int j = 0; j < pending.Count; j++)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    int index = pending[j];
+                    CompletionSnapshot snap = snapshots[index];
+                    progress?.Report($"正在检查并打包报告（{j + 1}/{pending.Count}）：{snap.Plan.JobNo} / {snap.Plan.ModelName}");
+                    OrtReportCompletionItem fresh = await Task.Run(() =>
+                        OrtReportCheckService.CheckCompletion(snap.Plan, snap.Link, completionSettings), ct);
+                    itemSlots[index] = fresh;
+                    freshItems.Add(fresh);
+                }
+                ct.ThrowIfCancellationRequested();
+                // 检查完成情况为 No Pass：把对应计划的报告状态改为「进行中」、状况改为 Ongoing。
+                // 用数据库里旧记录直接显示时不重复改状态（当时保存检查结果后已经处理过）。
+                result.ReportStatusChanged = MarkFailedCompletionStatus(freshItems);
+            }
+            List<OrtReportCompletionItem> items = itemSlots.Where(x => x != null).ToList();
+            ct.ThrowIfCancellationRequested();
+            progress?.Report(items.Count > 1
+                ? $"正在查询 eLab 已有压缩包（{items.Count} 条计划）…"
+                : "正在查询 eLab 已有压缩包…");
+            Dictionary<long, OrtReportRecord> existingPackages =
+                await FindElabUploadedPackagesAsync(snapshots.Select(s => s.Plan).ToList());
+            ct.ThrowIfCancellationRequested();
+            foreach (OrtReportCompletionItem item in items)
+            {
+                if (existingPackages.TryGetValue(item.PlanId, out OrtReportRecord existing) && existing != null)
+                {
+                    item.ElabPackageExists = true;
+                    item.ElabPackageName = existing.FileName ?? "";
+                    item.ElabPackageVersion = existing.FileVer ?? "";
+                }
+            }
+            result.Items = items;
+            return result;
+        }
+
         /// <summary>
         /// 检查完成情况为 No Pass 的计划：把计划表「报告状态」改成「进行中」（对应 Ongoing），
         /// 完成状况改成 Ongoing；成功/人工通过的计划不动。
         /// </summary>
-        private void MarkFailedCompletionStatus(IReadOnlyList<OrtReportCompletionItem> items)
+        private bool MarkFailedCompletionStatus(IReadOnlyList<OrtReportCompletionItem> items)
         {
             List<long> failedIds = (items ?? Array.Empty<OrtReportCompletionItem>())
                 .Where(i => i != null && i.PlanId > 0 && i.Result != null && !i.Result.Ok)
                 .Select(i => i.PlanId).Distinct().ToList();
             if (failedIds.Count == 0)
             {
-                return;
+                return false;
             }
             try
             {
                 OrtReportStatusService status = App.ServiceProvider.GetRequiredService<OrtReportStatusService>();
                 status.MarkLocalCheckNotPass(failedIds);
-                _vm.Refresh();
+                return true;
             }
             catch (Exception ex)
             {
                 _logger.Warn(ex, "检查完成情况未通过后更新计划报告状态失败");
+                return false;
             }
         }
 
