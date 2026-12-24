@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.24.2</ApplicationVersion>
+    <ApplicationVersion>0.6.24.3</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -179,6 +179,7 @@
     <Compile Include="Models\ReportVerdictRules.cs" />
     <Compile Include="Models\ReportCheckCache.cs" />
     <Compile Include="Models\OrtRecord.cs" />
+    <Compile Include="Models\OrtLookupRules.cs" />
     <Compile Include="Models\OqcQueryColumns.cs" />
     <Compile Include="Services\OrtRegistrationService.cs" />
     <Compile Include="Services\OrtUploadService.cs" />

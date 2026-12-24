@@ -606,7 +606,7 @@ namespace ORT一键报告.Services.Sap
         /// 返回响应里的 row；可选表取不到时 row["warnings"] 里会有提示（不影响其它字段）。
         /// </summary>
         public JObject OrtLookup(string barcode, string partNo, string empNo, string internalSr = null,
-            int timeoutMs = 30000)
+            string expectedMo = null, int timeoutMs = 30000)
         {
             JObject reply = Send(new JObject
             {
@@ -615,6 +615,7 @@ namespace ORT一键报告.Services.Sap
                 ["partNo"] = partNo ?? "",
                 ["empNo"] = empNo ?? "",
                 ["internalSr"] = internalSr ?? "",
+                ["expectedMo"] = expectedMo ?? "",
             }, timeoutMs);
             return reply["row"] as JObject ?? new JObject();
         }

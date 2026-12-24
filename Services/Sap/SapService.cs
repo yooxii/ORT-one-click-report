@@ -400,10 +400,11 @@ namespace ORT一键报告.Services.Sap
         /// 并判断工令是否在 ORT 排程内、取下一个序号。口令与原程式一致（见 docs/legacy-sql/C_SIM529.txt）。
         /// 表不可访问时对应字段留空，原因放进 <see cref="OrtLookupResult.Warnings"/>。
         /// </summary>
-        public OrtLookupResult LookupOrt(string barcode, string partNo, string empNo, string internalSr = null)
+        public OrtLookupResult LookupOrt(string barcode, string partNo, string empNo, string internalSr = null,
+            string expectedMo = null)
         {
             RequireLogin();
-            JObject row = _client.OrtLookup(barcode ?? "", partNo ?? "", empNo ?? "", internalSr ?? "");
+            JObject row = _client.OrtLookup(barcode ?? "", partNo ?? "", empNo ?? "", internalSr ?? "", expectedMo ?? "");
             var result = new OrtLookupResult
             {
                 PalletNo = JsonText(row, "palletNo"),
@@ -417,11 +418,30 @@ namespace ORT一键报告.Services.Sap
                 EmpName = JsonText(row, "empName"),
                 Week = JsonText(row, "week"),
                 SeqNo = int.TryParse(JsonText(row, "seqNo"), out int seq) ? seq : 0,
-                OrtPlanned = string.Equals(JsonText(row, "ortPlanned"), "true", StringComparison.OrdinalIgnoreCase)
+                OrtPlanned = string.Equals(JsonText(row, "ortPlanned"), "true", StringComparison.OrdinalIgnoreCase),
+                ExpectedMoMatched = !string.Equals(JsonText(row, "expectedMoMatched"), "false",
+                    StringComparison.OrdinalIgnoreCase),
+                CandidateAmbiguous = string.Equals(JsonText(row, "candidateAmbiguous"), "true",
+                    StringComparison.OrdinalIgnoreCase)
             };
             foreach (JToken warning in row?["warnings"] as JArray ?? new JArray())
             {
                 result.Warnings.Add(warning.ToString());
+            }
+            foreach (JToken item in row?["candidates"] as JArray ?? new JArray())
+            {
+                if (item is JObject candidate)
+                {
+                    result.Candidates.Add(new OrtLookupCandidate
+                    {
+                        MoNo = JsonText(candidate, "moNo"),
+                        PalletNo = JsonText(candidate, "palletNo"),
+                        InternalSr = JsonText(candidate, "internalSr"),
+                        PartNo = JsonText(candidate, "partNo"),
+                        RwYn = JsonText(candidate, "rwYn"),
+                        SeqNo = JsonText(candidate, "seqNo"),
+                    });
+                }
             }
             return result;
         }

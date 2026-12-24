@@ -118,7 +118,7 @@ namespace ORT一键报告.Services
         /// <summary>
         /// 用条码把 SAP和BAP 里的栈板/内控/工令/版本/品名规格/客户/产品别补齐（查不到就保留原值）。
         /// </summary>
-        public (bool ok, string message) FillFromSap(OrtRecordRequest request)
+        public (bool ok, string message) FillFromSap(OrtRecordRequest request, OrtLookupResult selectedLookup = null)
         {
             if (request == null)
             {
@@ -126,7 +126,10 @@ namespace ORT一键报告.Services
             }
             try
             {
-                OrtLookupResult lookup = _sap.LookupOrt(request.BarCode, request.PartNo, request.TestUser);
+                // 已经由上一步选好 SIM94 行的，直接复用，避免再次查询或回退到默认正常行；
+                // 手工登记则按 request.MoNo 让桥接在同条码多行中选对应的工令行。
+                OrtLookupResult lookup = selectedLookup
+                    ?? _sap.LookupOrt(request.BarCode, request.PartNo, request.TestUser, null, request.MoNo);
                 if (!string.IsNullOrWhiteSpace(lookup.PalletNo))
                 {
                     request.PalletNo = lookup.PalletNo;
@@ -135,9 +138,10 @@ namespace ORT一键报告.Services
                 {
                     request.InternalSr = lookup.InternalSr;
                 }
-                if (!string.IsNullOrWhiteSpace(lookup.MoNo) && string.IsNullOrWhiteSpace(request.MoNo))
+                if (!string.IsNullOrWhiteSpace(lookup.MoNo)
+                    && (selectedLookup != null || lookup.ExpectedMoMatched || string.IsNullOrWhiteSpace(request.MoNo)))
                 {
-                    request.MoNo = lookup.MoNo;
+                    request.MoNo = lookup.MoNo.Trim();
                 }
                 if (!string.IsNullOrWhiteSpace(lookup.PartNo) && string.IsNullOrWhiteSpace(request.PartNo))
                 {
@@ -180,7 +184,8 @@ namespace ORT一键报告.Services
         /// 登记一笔：先补齐带出信息 → 必填校验 → 查重（同栈板+同工令）→ 插入。
         /// 返回 (是否成功, 提示)；成功时 request 里的 PalletNo/SeqNo 已回填。
         /// </summary>
-        public (bool ok, string message) Register(OrtRecordRequest request, bool skipIfExists = true)
+        public (bool ok, string message) Register(OrtRecordRequest request, bool skipIfExists = true,
+            OrtLookupResult selectedLookup = null)
         {
             if (request == null)
             {
@@ -188,7 +193,7 @@ namespace ORT一键报告.Services
             }
             try
             {
-                (bool fillOk, string fillMessage) = FillFromSap(request);
+                (bool fillOk, string fillMessage) = FillFromSap(request, selectedLookup);
                 if (!fillOk)
                 {
                     return (false, fillMessage);

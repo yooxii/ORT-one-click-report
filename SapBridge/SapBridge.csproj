@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -45,6 +45,9 @@
   <ItemGroup>
     <Compile Include="OqcRepository.cs" />
     <Compile Include="OrtRepository.cs" />
+    <Compile Include="..\Models\OrtLookupRules.cs">
+      <Link>OrtLookupRules.cs</Link>
+    </Compile>
     <Compile Include="InventoryRepository.cs" />
     <Compile Include="ProductionRepository.cs" />
     <Compile Include="Program.cs" />

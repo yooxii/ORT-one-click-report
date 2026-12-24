@@ -456,7 +456,8 @@ namespace SapBridge
                         BridgeProtocol.Str(request, "barcode"),
                         BridgeProtocol.Str(request, "partNo"),
                         BridgeProtocol.Str(request, "empNo"),
-                        BridgeProtocol.Str(request, "internalSr"));
+                        BridgeProtocol.Str(request, "internalSr"),
+                        BridgeProtocol.Str(request, "expectedMo"));
                     Write(new Dictionary<string, object> { ["ok"] = true, ["row"] = payload });
                     return;
                 }

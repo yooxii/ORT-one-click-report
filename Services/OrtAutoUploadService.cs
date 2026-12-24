@@ -288,33 +288,54 @@ namespace ORT一键报告.Services
                 request.TestProject = plan.TestItem.Trim();
                 request.Qty = plan.SampleSize.Trim();
 
-                OrtLookupResult lookup = _sap.LookupOrt(sn, plan.ModelName, request.TestUser);
                 List<string> workOrders = OrtPlanPairRules.Lines(req.WorkOrder);
-                string lookupMo = (lookup.MoNo ?? "").Trim();
-                if (lookupMo.Length > 0)
+                if (workOrders.Count == 0) return FailPlan(row, "领退表没有 WorkOrder，无法确定工令");
+                OrtLookupResult lookup = _sap.LookupOrt(sn, plan.ModelName, request.TestUser, null,
+                    string.Join("\n", workOrders));
+                if (lookup.Candidates.Count > 0)
                 {
-                    if (!workOrders.Any(mo => OrtPlanPairRules.SameText(mo, lookupMo)))
-                        return FailPlan(row, $"条码带出的工令 {lookupMo} 不在领退表 WorkOrder 里");
-                    request.MoNo = lookupMo;
-                }
-                else if (workOrders.Count == 1)
-                {
-                    // 原程序很多条码在 SIM94 没有对照，工令带不出来；此时用领退表的 WorkOrder 补齐。
-                    request.MoNo = workOrders[0];
-                }
-                else if (workOrders.Count == 0)
-                {
-                    return FailPlan(row, "领退表没有 WorkOrder，无法确定工令");
+                    if (!lookup.ExpectedMoMatched)
+                        return FailPlan(row, BuildLookupMismatchMessage(workOrders, lookup.Candidates));
+                    if (lookup.CandidateAmbiguous)
+                    {
+                        List<OrtLookupCandidate> matched = lookup.Candidates
+                            .Where(c => workOrders.Any(mo => OrtPlanPairRules.SameText(mo, c.MoNo))).ToList();
+                        return FailPlan(row, "SIM94 查到多条符合领退工令的记录，无法唯一确定："
+                                             + DescribeLookupCandidates(matched) + "；请人工确认工令资料后重试");
+                    }
+                    if (!string.IsNullOrWhiteSpace(lookup.MoNo)) request.MoNo = lookup.MoNo.Trim();
+                    OrtLookupCandidate chosen = lookup.Candidates.FirstOrDefault(c =>
+                        OrtPlanPairRules.SameText(c.MoNo, lookup.MoNo)
+                        && OrtPlanPairRules.SameText(c.PalletNo, lookup.PalletNo));
+                    if (chosen != null && !string.IsNullOrWhiteSpace(chosen.PartNo)
+                        && !OrtPlanPairRules.SameText(chosen.PartNo, plan.ModelName))
+                        return FailPlan(row, $"条码带出的机种 {chosen.PartNo} 与计划机种 {plan.ModelName} 不一致");
                 }
                 else
                 {
-                    return FailPlan(row, "条码带不出工令且领退表有多个 WorkOrder，无法确定工令");
+                    string lookupMo = (lookup.MoNo ?? "").Trim();
+                    if (lookupMo.Length > 0)
+                    {
+                        if (!workOrders.Any(mo => OrtPlanPairRules.SameText(mo, lookupMo)))
+                            return FailPlan(row, $"条码带出的工令 {lookupMo} 不在领退表 WorkOrder 里");
+                        request.MoNo = lookupMo;
+                    }
+                    else if (workOrders.Count == 1)
+                    {
+                        // 原程序很多条码在 SIM94 没有对照，工令带不出来；此时用领退表的 WorkOrder 补齐。
+                        request.MoNo = workOrders[0];
+                    }
+                    else
+                    {
+                        return FailPlan(row, "条码带不出工令且领退表有多个 WorkOrder，无法确定工令");
+                    }
                 }
                 if (!string.IsNullOrWhiteSpace(lookup.PartNo)
                     && !OrtPlanPairRules.SameText(lookup.PartNo, plan.ModelName))
                     return FailPlan(row, $"条码带出的机种 {lookup.PartNo} 与计划机种 {plan.ModelName} 不一致");
 
-                (bool ok, string message) = _registration.Register(request, skipIfExists: true);
+                (bool ok, string message) = _registration.Register(request, skipIfExists: true,
+                    selectedLookup: lookup.Candidates.Count > 0 ? lookup : null);
                 if (!ok) return FailPlan(row, message);
                 bool already = message != null && message.Contains("已经登记过");
                 row.Status = already ? "已存在" : "新增成功";
@@ -351,6 +372,26 @@ namespace ORT一键报告.Services
             row.Message = message ?? "";
             row.CanInsert = false;
             return row;
+        }
+
+        /// <summary>把 SIM94 候选行简要列出，用来解释为什么没有自动选中。</summary>
+        private static string DescribeLookupCandidates(IEnumerable<OrtLookupCandidate> candidates)
+        {
+            List<OrtLookupCandidate> list = (candidates ?? Enumerable.Empty<OrtLookupCandidate>())
+                .Where(c => c != null).ToList();
+            const int max = 8;
+            string text = string.Join("；", list.Take(max).Select(c =>
+                $"{(c.IsRework ? "重工" : "正常")}工令 {c.MoNo} / 棧板 {c.PalletNo}"));
+            if (list.Count > max) text += $" … 共 {list.Count} 条";
+            return text;
+        }
+
+        private static string BuildLookupMismatchMessage(IEnumerable<string> workOrders,
+            IEnumerable<OrtLookupCandidate> candidates)
+        {
+            string expected = string.Join("/", (workOrders ?? Enumerable.Empty<string>())
+                .Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()));
+            return $"领退工令 {expected} 在 SIM94 没有对应行；条码查到：{DescribeLookupCandidates(candidates)}";
         }
 
         /* ###############################  第二步  ################################ */

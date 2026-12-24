@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Data.OracleClient;
 using System.Globalization;
+using System.Linq;
+using ORT一键报告.Models;
 
 namespace SapBridge
 {
@@ -50,7 +52,7 @@ namespace SapBridge
         /// 每一路都能查就查、查不到就跳过；只有 SIM621 之外的可选表才允许「留空 + warning」。
         /// </summary>
         internal Dictionary<string, object> Lookup(string barcode, string partNo, string empNo,
-            string internalSrInput = "")
+            string internalSrInput = "", string expectedMo = "")
         {
             List<string> warnings = new List<string>();
             string palletNo = "";
@@ -69,6 +71,9 @@ namespace SapBridge
 
             // 1. 外控条码 → 栈板 / 内控 / 工令 / 机种（SELECT *，列名大小写不一致，按名字取）
             string sim94 = OptionalTable("SIM94", warnings);
+            var candidates = new List<OrtLookupCandidate>();
+            OrtLookupSelection selection = null;
+            bool hasInternalSr = true;
             if (sim94 != null && barc.Length > 0)
             {
                 try
@@ -81,74 +86,34 @@ namespace SapBridge
                         using (OracleDataReader reader = cmd.ExecuteReader())
                         {
                             // 同一个外控条码在 SIM94 里可能有多行：原生产记录（RW_YN='N'，MO 为 AH…）
-                            // 与回线重工记录（RW_YN='Y'，MO 为 RTAH…，原工令放在 N_MO_NO）共用条码。
-                            // 旧程式 CHKSIM94 用 UNION（会按 PALLET_NO 等列排序去重）取第一行，拿到的正是原生产
-                            // 记录；这里不能无条件取 SELECT 返回的第一行（Oracle 可能先返回重工行），要显式按
-                            // 原来的语义选：优先非重工行（RW_YN<>'Y' 且工令不是 RT 开头），同优先级再按
-                            // PALLET_NO / SEQ_NO 升序（对应 UNION 的排序结果）。
+                            // 与回线重工记录（RW_YN='Y'，MO 为 RWAH/RTAH…，原工令放在 N_MO_NO）共用条码。
+                            // 旧程式 CHKSIM94 取原生产行；但计划/领退驱动的上传必须按领退工令选对应重工行。
+                            // 这里先把全部候选收齐，再交给主程序和桥接共用的 OrtLookupSelector 选。
                             bool hasRw = HasColumn(reader, "RW_YN");
                             bool hasSeq = HasColumn(reader, "SEQ_NO");
-                            bool found = false;
-                            bool bestRework = false;
-                            string bestPallet = "";
-                            string bestSeq = "";
                             bool firstRow = true;
-                            bool missingInternalSr = false;
                             while (reader.Read())
                             {
                                 string rowPallet = Cell(reader, "PALLET_NO");
                                 string rowMo = Cell(reader, "MO_NO");
                                 string rowPart = Cell(reader, "PART_NO");
                                 string rowRw = hasRw ? Cell(reader, "RW_YN") : "";
-                                bool rework = string.Equals(rowRw, "Y", StringComparison.OrdinalIgnoreCase)
-                                              || rowMo.StartsWith("RT", StringComparison.OrdinalIgnoreCase);
-                                bool better;
-                                if (!found)
-                                {
-                                    better = true;
-                                }
-                                else if (rework != bestRework)
-                                {
-                                    better = !rework;
-                                }
-                                else
-                                {
-                                    int cmp = string.Compare(rowPallet, bestPallet, StringComparison.OrdinalIgnoreCase);
-                                    if (cmp == 0 && hasSeq)
-                                    {
-                                        cmp = string.Compare(Cell(reader, "SEQ_NO"), bestSeq, StringComparison.OrdinalIgnoreCase);
-                                    }
-                                    better = cmp < 0;
-                                }
                                 if (firstRow)
                                 {
                                     firstRow = false;
-                                    missingInternalSr = !HasColumn(reader, "INTERNAL_SR");
+                                    hasInternalSr = HasColumn(reader, "INTERNAL_SR");
                                 }
-                                if (better)
+                                candidates.Add(new OrtLookupCandidate
                                 {
-                                    found = true;
-                                    bestRework = rework;
-                                    bestPallet = rowPallet;
-                                    bestSeq = hasSeq ? Cell(reader, "SEQ_NO") : "";
-                                    palletNo = rowPallet;
-                                    moNo = rowMo;
-                                    if (part.Length == 0)
-                                    {
-                                        // 调用方没给机种时用 SIM94 带出来的（给了就以调用方为准）
-                                        part = rowPart;
-                                    }
-                                    if (missingInternalSr)
-                                    {
-                                        internalSr = "";
-                                    }
-                                    else
-                                    {
-                                        internalSr = Cell(reader, "INTERNAL_SR");
-                                    }
-                                }
+                                    PalletNo = rowPallet,
+                                    MoNo = rowMo,
+                                    PartNo = rowPart,
+                                    RwYn = rowRw,
+                                    SeqNo = hasSeq ? Cell(reader, "SEQ_NO") : "",
+                                    InternalSr = hasInternalSr ? Cell(reader, "INTERNAL_SR") : "",
+                                });
                             }
-                            if (found && missingInternalSr)
+                            if (candidates.Count > 0 && !hasInternalSr)
                             {
                                 Warn(warnings, "SIM94 没有 INTERNAL_SR 列，内控未带出");
                             }
@@ -158,6 +123,27 @@ namespace SapBridge
                 catch (OracleException ex)
                 {
                     Warn(warnings, "SIM94 查询失败：" + OraText(ex));
+                }
+            }
+            if (candidates.Count > 0)
+            {
+                selection = OrtLookupSelector.Select(candidates, new[] { expectedMo });
+                OrtLookupCandidate selected = selection.Selected;
+                if (selected != null)
+                {
+                    palletNo = selected.PalletNo ?? "";
+                    moNo = selected.MoNo ?? "";
+                    internalSr = hasInternalSr ? selected.InternalSr ?? "" : "";
+                    if (part.Length == 0)
+                    {
+                        // 调用方没给机种时用选中的 SIM94 行机种（给了就以调用方为准）
+                        part = selected.PartNo ?? "";
+                    }
+                }
+                if (!selection.ExpectedMoMatched)
+                {
+                    Warn(warnings, "SIM94 查到的工令 " + string.Join("/", candidates.Select(c => c.MoNo).Where(m => !string.IsNullOrWhiteSpace(m)).Distinct(StringComparer.OrdinalIgnoreCase))
+                                     + " 不在指定工令 " + string.Join("/", OrtLookupSelector.WorkOrderTokens(new[] { expectedMo })) + " 里，未采用这些候选行");
                 }
             }
 
@@ -242,6 +228,17 @@ namespace SapBridge
                 ["seqNo"] = seqNo,
                 ["ortPlanned"] = ortPlanned,
                 ["warnings"] = warnings,
+                ["candidates"] = candidates.Select(c => new Dictionary<string, object>
+                {
+                    ["moNo"] = c.MoNo,
+                    ["palletNo"] = c.PalletNo,
+                    ["internalSr"] = c.InternalSr,
+                    ["partNo"] = c.PartNo,
+                    ["rwYn"] = c.RwYn,
+                    ["seqNo"] = c.SeqNo,
+                }).ToList(),
+                ["expectedMoMatched"] = selection == null || selection.ExpectedMoMatched,
+                ["candidateAmbiguous"] = selection != null && selection.Ambiguous,
             };
         }
 

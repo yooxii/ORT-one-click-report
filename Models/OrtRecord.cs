@@ -109,6 +109,15 @@ namespace ORT一键报告.Models
 
         /// <summary>带不出来时的说明（哪张表不可访问等），界面上原样显示</summary>
         public List<string> Warnings { get; } = new List<string>();
+
+        /// <summary>同一外控条码在 SIM94 查到的全部候选行（正常生产行 + 重工行等）。</summary>
+        public List<OrtLookupCandidate> Candidates { get; } = new List<OrtLookupCandidate>();
+
+        /// <summary>调用方指定了领退工令时，SIM94 里是否有工令命中的行。</summary>
+        public bool ExpectedMoMatched { get; set; } = true;
+
+        /// <summary>命中的同类 SIM94 行不唯一（不应当作确定结果写入）。</summary>
+        public bool CandidateAmbiguous { get; set; }
     }
 
     /// <summary>
