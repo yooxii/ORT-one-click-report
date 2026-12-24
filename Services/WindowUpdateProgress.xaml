@@ -1,0 +1,22 @@
+<Window x:Class="ORT一键报告.Services.WindowUpdateProgress"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="正在更新 ORT实验室管理系统" Height="310" Width="540"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStyle="SingleBorderWindow" Closing="Window_Closing"
+        Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}">
+    <StackPanel Margin="24">
+        <TextBlock x:Name="txt_title" Text="正在更新 ORT实验室管理系统" FontSize="18" FontWeight="SemiBold"/>
+        <TextBlock x:Name="txt_version" Margin="0,6,0,0" Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+        <TextBlock Text="下载进度" Margin="0,20,0,4" FontWeight="SemiBold"/>
+        <ProgressBar x:Name="pb_download" Height="18" Minimum="0" Maximum="100" Value="0"/>
+        <TextBlock x:Name="txt_download" Margin="0,4,0,0" Foreground="{DynamicResource TextSecondaryBrush}" Text="准备下载…"/>
+
+        <TextBlock Text="解压进度" Margin="0,16,0,4" FontWeight="SemiBold"/>
+        <ProgressBar x:Name="pb_extract" Height="18" Minimum="0" Maximum="100" Value="0"/>
+        <TextBlock x:Name="txt_extract" Margin="0,4,0,0" Foreground="{DynamicResource TextSecondaryBrush}" Text="等待下载完成…"/>
+
+        <TextBlock x:Name="txt_status" Margin="0,18,0,0" TextWrapping="Wrap" FontWeight="SemiBold" Text="准备中…"/>
+    </StackPanel>
+</Window>

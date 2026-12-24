@@ -29,12 +29,14 @@ function New-TestPackage([string]$path, [string[]]$extraNames) {
     } finally { $zip.Dispose() }
 }
 
-function Invoke-TestUpdate([string]$install, [string]$zip, [int]$expectedExit, [string]$hashOverride, [string]$versionOverride) {
+function Invoke-TestUpdate([string]$install, [string]$zip, [int]$expectedExit, [string]$hashOverride, [string]$versionOverride, [string]$preparedDir = '') {
     $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
     if ($hashOverride) { $hash = $hashOverride }
     $requestedVersion = $version
     if ($versionOverride) { $requestedVersion = $versionOverride }
-    & $ps -NoProfile -ExecutionPolicy Bypass -File $helper -ProcessId 2147483647 -ZipPath $zip -InstallDir $install -ExeName $exeName -ExpectedVersion $requestedVersion -ExpectedHash $hash -NoPrompt
+    $extra = @()
+    if ($preparedDir) { $extra += @('-PreparedDir', $preparedDir) }
+    & $ps -NoProfile -ExecutionPolicy Bypass -File $helper -ProcessId 2147483647 -ZipPath $zip -InstallDir $install -ExeName $exeName -ExpectedVersion $requestedVersion -ExpectedHash $hash -NoPrompt @extra
     if ($LASTEXITCODE -ne $expectedExit) { throw "Expected exit $expectedExit, got $LASTEXITCODE" }
 }
 
@@ -47,6 +49,20 @@ function New-TestInstall([string]$name) {
     New-Item -ItemType Directory -Path $install -Force | Out-Null
     [IO.File]::WriteAllText((Join-Path $install $exeName), 'OLD-EXE')
     return $install
+}
+
+function Expand-TestPrepared([string]$zip, [string]$target) {
+    New-Item -ItemType Directory -Path $target -Force | Out-Null
+    $archive = [IO.Compression.ZipFile]::OpenRead($zip)
+    try {
+        foreach ($entry in $archive.Entries) {
+            if ($entry.FullName.EndsWith('/')) { continue }
+            $relative = $entry.FullName.Substring('package/'.Length)
+            $path = Join-Path $target $relative
+            New-Item -ItemType Directory -Path (Split-Path $path -Parent) -Force | Out-Null
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $path, $true)
+        }
+    } finally { $archive.Dispose() }
 }
 
 # Successful recursive installation keeps all user-owned directories and files.
@@ -106,5 +122,24 @@ Assert-Text (Join-Path $install $exeName) 'OLD-EXE'
 Assert-Text (Join-Path $install 'SapBridge') 'USER-BLOCKER'
 if (Test-Path -LiteralPath (Join-Path $install 'new.dll')) { throw 'Rollback did not remove a newly installed file' }
 $script:passed++; Write-Output 'PASS partial installation rollback'
+
+# The app extracts with progress and passes the prepared folder; the helper validates it and installs directly.
+$preparedZip = Join-Path $testRoot 'prepared.zip'
+New-TestPackage $preparedZip @('new.dll','SapBridge/bridge.dll')
+$preparedDir = Join-Path $testRoot 'prepared-files'
+Expand-TestPrepared $preparedZip $preparedDir
+$install = New-TestInstall 'prepared'
+Invoke-TestUpdate $install $preparedZip 0 '' '' $preparedDir
+Assert-Text (Join-Path $install 'new.dll') 'NEW:new.dll'
+Assert-Text (Join-Path $install 'SapBridge/bridge.dll') 'NEW:SapBridge/bridge.dll'
+$script:passed++; Write-Output 'PASS prepared folder update without re-extracting'
+
+$preparedBad = Join-Path $testRoot 'prepared-bad-files'
+New-Item -ItemType Directory -Path $preparedBad -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $preparedDir $exeName) -Destination (Join-Path $preparedBad $exeName)
+$install = New-TestInstall 'prepared-missing'
+Invoke-TestUpdate $install $preparedZip 1 '' '' $preparedBad
+Assert-Text (Join-Path $install $exeName) 'OLD-EXE'
+$script:passed++; Write-Output 'PASS prepared folder missing file rejected'
 Write-Output "UPDATE_TESTS_PASSED=$script:passed TEST_ROOT=$testRoot"
 exit 0

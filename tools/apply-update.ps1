@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory=$true)][string]$ExeName,
     [Parameter(Mandatory=$true)][string]$ExpectedVersion,
     [Parameter(Mandatory=$true)][string]$ExpectedHash,
+    [string]$PreparedDir = '',
     [switch]$NoPrompt
 )
 
@@ -53,7 +54,13 @@ try {
         throw 'Automatic update is limited to a local installation; shared program folders are not modified.'
     }
     Assert-NoReparsePoint $install
-    New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    if ($PreparedDir) {
+        $PreparedDir = [IO.Path]::GetFullPath($PreparedDir).TrimEnd([char]92)
+        if (-not (Test-Path -LiteralPath $PreparedDir -PathType Container)) { throw 'Prepared update folder does not exist.' }
+        $stage = $PreparedDir
+    } else {
+        New-Item -ItemType Directory -Path $stage -Force | Out-Null
+    }
     New-Item -ItemType Directory -Path $backup -Force | Out-Null
     if ((Get-FileHash -LiteralPath $ZipPath -Algorithm SHA256).Hash -ne $ExpectedHash) { throw 'Update archive hash mismatch.' }
 
@@ -80,12 +87,19 @@ try {
             if (-not $dest.StartsWith($stage + '\', [StringComparison]::OrdinalIgnoreCase)) { throw 'Archive escapes staging folder.' }
             $total += $entry.Length
             if ($total -gt 2GB) { throw 'Update archive exceeds size limit.' }
-            New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
-            $inputStream = $entry.Open()
-            try {
-                $outputStream = [IO.File]::Create($dest)
-                try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
-            } finally { $inputStream.Dispose() }
+            if ($PreparedDir) {
+                # The app already extracted the archive with progress and passed the prepared folder.
+                # The zip is still validated above; verify each prepared file matches its entry before use.
+                if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) { throw "Prepared update file is missing: $relative" }
+                if ((Get-Item -LiteralPath $dest -Force).Length -ne [long]$entry.Length) { throw "Prepared update file size mismatch: $relative" }
+            } else {
+                New-Item -ItemType Directory -Path (Split-Path -Parent $dest) -Force | Out-Null
+                $inputStream = $entry.Open()
+                try {
+                    $outputStream = [IO.File]::Create($dest)
+                    try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+                } finally { $inputStream.Dispose() }
+            }
             $fileList.Add($relative)
         }
     } finally { $zip.Dispose() }

@@ -2441,7 +2441,10 @@ namespace ORT一键报告.Plans.Views
 
         private Plan CurrentPlan => (dg_plans.CurrentCell.Item as Plan) ?? dg_plans.SelectedItem as Plan;
 
-        /// <summary>右键「筛选同机种系列」：取所点机种的前 6 个字符，只保留同前缀的机种（不弹提示）。</summary>
+        /// <summary>
+        /// 右键「筛选同机种系列」：取所点机种的前 6 个字符填进搜索栏（等同直接在搜索栏输入机种系列），
+        /// 由公共搜索同时筛选计划表和领退表。不再只给计划表加后台列筛选，否则领退表不会跟着筛。
+        /// </summary>
         private void Menu_FilterSameModelSeries_Click(object sender, RoutedEventArgs e)
         {
             Plan plan = CurrentPlan;
@@ -2450,11 +2453,13 @@ namespace ORT一键报告.Plans.Views
             {
                 return;
             }
-            List<string> options = _vm.GetColumnValues(true, nameof(Plan.ModelName));
-            List<string> selected = options
-                .Where(value => string.Equals(OrtPlanPairRules.ModelSeriesKey(value), series, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            _vm.SetColumnFilter(true, nameof(Plan.ModelName), LanguageService.Get("Plans_ModelName"), options, selected);
+            // 清掉之前可能在计划表生效的「机种名称」列筛选，让搜索栏成为这次同系列筛选的唯一依据；
+            // 其它列的筛选保持不动。
+            _vm.ClearColumnFilter(true, nameof(Plan.ModelName));
+            _vm.SearchKeyword = series;
+            _vm.RememberSearch();
+            txt_search.Focus();
+            txt_search.CaretIndex = txt_search.Text.Length;
             RefreshHeaderStyles();
         }
 
