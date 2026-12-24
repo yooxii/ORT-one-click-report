@@ -98,7 +98,10 @@ namespace ORT一键报告.Main.Views
             };
         }
 
-        /// <summary>打開（或聚焦）唯一的 SAP和BAP程序 統一介面，不阻塞主視窗；可同時指定要選中的程式 id</summary>
+        /// <summary>
+        /// 打開（或聚焦）唯一的 SAP和BAP程序 統一介面：独立非模态窗口，不归主視窗/計劃表所有，
+        /// 不阻塞主視窗且可與其它視窗同時操作；可同時指定要選中的程式 id。
+        /// </summary>
         public static void ShowSingle(Window owner, string programId = null)
         {
             if (_instance != null)
@@ -112,7 +115,8 @@ namespace ORT一键报告.Main.Views
             }
             else
             {
-                _instance = new WindowSpPrograms { Owner = owner };
+                // 不设置 Owner：成为独立顶层窗口，主窗口/计划表仍可操作，也不随它们关闭而被动关闭。
+                _instance = new WindowSpPrograms();
                 _instance.Show();
             }
             if (!string.IsNullOrWhiteSpace(programId))

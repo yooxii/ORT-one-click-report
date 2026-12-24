@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
         Title="{lex:Loc SpPrograms_Title}" Width="1440" Height="880" MinWidth="1120" MinHeight="700"
-        WindowStartupLocation="CenterOwner">
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="True">
 
     <Grid>
         <Grid.RowDefinitions>
