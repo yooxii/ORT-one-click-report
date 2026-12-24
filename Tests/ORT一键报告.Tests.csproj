@@ -87,6 +87,8 @@
     <Compile Include="OrtReportCacheAndEmiTests.cs" />
     <Compile Include="OqcAndReportStatusFilterTests.cs" />
     <Compile Include="OrtLookupSelectorTests.cs" />
+    <Compile Include="OrtReportHyperlinkSelectionTests.cs" />
+    <Compile Include="OrtReportNameMatchingTests.cs" />
     <Compile Include="PlanStatusBadgeFilterTests.cs" />
     <Compile Include="OrtPlanPairingTests.cs" />
     <Compile Include="ElabStatusJobFallbackTests.cs" />

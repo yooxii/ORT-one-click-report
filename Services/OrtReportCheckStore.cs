@@ -115,6 +115,10 @@ namespace ORT一键报告.Services
             }
             try
             {
+                if (result.RuleVersion <= 0)
+                {
+                    result.RuleVersion = OrtReportCheckResult.CurrentRuleVersion;
+                }
                 string json = JsonConvert.SerializeObject(result);
                 DateTime now = DateTime.Now;
                 string by = operatorName ?? ResolveOperator();
@@ -176,6 +180,10 @@ namespace ORT一键报告.Services
                 if (result == null)
                 {
                     return null;
+                }
+                if (result.RuleVersion < OrtReportCheckResult.CurrentRuleVersion)
+                {
+                    return null; // 旧规则缓存：首次打开时重新检查
                 }
                 return new StoredOrtReportCheck
                 {

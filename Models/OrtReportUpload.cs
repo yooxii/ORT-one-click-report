@@ -90,6 +90,14 @@ namespace ORT一键报告.Models
     /// <summary>单个报告文件夹的检查结果。</summary>
     public sealed class OrtReportCheckResult
     {
+        /// <summary>
+        /// 报告解析/文件匹配规则版本。旧缓存没有该字段（0）或小于当前版本时自动失效，首次打开重新检查；
+        /// 以后更改报告匹配/名称解析规则时递增这里。
+        /// </summary>
+        public const int CurrentRuleVersion = 2;
+
+        public int RuleVersion { get; set; }
+
         /// <summary>报告文件夹的完整路径</summary>
         public string Folder { get; set; } = string.Empty;
 

@@ -23,6 +23,7 @@ namespace ORT一键报告.Plans.Views
         private readonly List<OrtReportCompletionItem> _items;
         private readonly Func<IProgress<string>, CancellationToken, Task<OrtReportCompletionLoadResult>> _loader;
         private readonly Func<OrtReportCompletionItem, Task> _refreshElab;
+        private readonly Dictionary<long, List<string>> _uploadLogs = new();
         private bool _busy;
         private bool _closed;
         private bool _initialLoadStarted;
@@ -31,7 +32,7 @@ namespace ORT一键报告.Plans.Views
         /// <summary>窗口打开后启动的初始检查任务；父窗口在对话框关闭后（含加载途中关闭）等待它收尾，避免后台仍在跑时又开一轮。</summary>
         public Task InitialLoadTask { get; private set; }
 
-        /// <summary>点「自动上传」后带出的选中项；窗口关闭后由调用方执行真正的自动补录+上传</summary>
+        /// <summary>点「自动上传」后带出的选中项；关闭本窗口后由调用方执行真正的自动补录+上传</summary>
         public OrtReportCompletionItem AutoUploadItem { get; private set; }
 
         /// <summary>点的是「覆盖上传」并已确认：调用方上传时允许覆盖 eLab 已有压缩包 / 共享同名 zip</summary>
@@ -39,6 +40,9 @@ namespace ORT一键报告.Plans.Views
 
         /// <summary>窗口内重新检查后出现 No Pass，已把计划报告状态改为进行中；调用方可据此刷新计划表</summary>
         public bool ReportStatusChanged { get; private set; }
+
+        /// <summary>用户点了「自动上传 / 覆盖上传」：由调用方在计划窗口执行上传，结果再回添到本窗口底部日志</summary>
+        public event Action<OrtReportCompletionItem, bool> AutoUploadRequested;
 
         public WindowOrtReportCompletion(string sourceLabel,
             Func<IProgress<string>, CancellationToken, Task<OrtReportCompletionLoadResult>> loader,
@@ -167,7 +171,35 @@ namespace ORT一键报告.Plans.Views
             btn_manualPass.Content = result?.ManualPass == true ? "取消人工判定" : "人工判定 PASS";
         }
 
-        private static string BuildDetails(OrtReportCompletionItem item)
+        /// <summary>上传进行中：本窗口显示进度并禁用按钮；不影响计划表/领退表继续操作。</summary>
+        public void SetUploading(bool uploading, string message = null)
+        {
+            if (_closed)
+            {
+                return;
+            }
+            SetBusy(uploading, message ?? "正在自动上传…");
+        }
+
+        /// <summary>把自动上传的成功/失败原因追加到本窗口底部日志；失败原因不再只在会消失的提示里。</summary>
+        public void AppendUploadLog(long planId, bool ok, string message)
+        {
+            if (_closed)
+            {
+                return;
+            }
+            if (!_uploadLogs.TryGetValue(planId, out List<string> logs))
+            {
+                logs = new List<string>();
+                _uploadLogs[planId] = logs;
+            }
+            string prefix = ok ? "自动上传完成：" : "自动上传失败：";
+            logs.Add(prefix + (message ?? ""));
+            txt_details.Text = BuildDetails(grid_results.SelectedItem as OrtReportCompletionItem);
+            txt_details.ScrollToEnd();
+        }
+
+        private string BuildDetails(OrtReportCompletionItem item)
         {
             if (item == null)
             {
@@ -229,6 +261,16 @@ namespace ORT一键报告.Plans.Views
                     {
                         sb.AppendLine("  - " + warning);
                     }
+                }
+            }
+            if (item.PlanId > 0 && _uploadLogs.TryGetValue(item.PlanId, out List<string> uploadLogs)
+                && uploadLogs.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("上传记录：");
+                foreach (string log in uploadLogs)
+                {
+                    sb.AppendLine("  - " + log);
                 }
             }
             return sb.ToString();
@@ -419,7 +461,15 @@ namespace ORT一键报告.Plans.Views
                 OverwriteUpload = false;
             }
             AutoUploadItem = item;
-            DialogResult = true;
+            if (AutoUploadRequested != null)
+            {
+                // 窗口保持打开，由调用方执行上传并把结果/失败原因回添到底部日志
+                AutoUploadRequested.Invoke(item, OverwriteUpload);
+            }
+            else
+            {
+                Close();
+            }
         }
 
         /// <summary>操作人名称：优先当前程序登录人的显示名 + 账号，取不到留空。</summary>

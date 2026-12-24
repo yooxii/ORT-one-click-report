@@ -249,7 +249,7 @@ namespace ORT一键报告.Services
         public static OrtReportCheckResult Analyze(string folder, OrtReportCheckOptions options)
         {
             OrtReportCheckOptions opts = options ?? new OrtReportCheckOptions();
-            var result = new OrtReportCheckResult();
+            var result = new OrtReportCheckResult { RuleVersion = OrtReportCheckResult.CurrentRuleVersion };
             if (string.IsNullOrWhiteSpace(folder))
             {
                 result.Issues.Add("报告文件夹路径为空");
@@ -500,7 +500,15 @@ namespace ORT一键报告.Services
                 }
                 else if (opts.CheckLayer2)
                 {
-                    CheckReports(reportDir, waterfall, opts, result);
+                    var reportLinksByRow = new Dictionary<int, string>();
+                    foreach (RawTestItem raw in rawItems)
+                    {
+                        if (!string.IsNullOrWhiteSpace(raw.ReportLink))
+                        {
+                            reportLinksByRow[raw.Row] = raw.ReportLink;
+                        }
+                    }
+                    CheckReports(reportDir, waterfall, opts, result, reportLinksByRow);
                 }
             }
             finally
@@ -513,12 +521,15 @@ namespace ORT一键报告.Services
         /// 第二层：每个测试项目到 Report 里找报告文件，读 F6 与 Waterfall 日期比对。
         /// </summary>
         private static void CheckReports(string reportDir, WaterfallInfo waterfall,
-            OrtReportCheckOptions opts, OrtReportCheckResult result)
+            OrtReportCheckOptions opts, OrtReportCheckResult result,
+            IReadOnlyDictionary<int, string> reportLinksByRow = null)
         {
             foreach (OrtReportTestItem item in result.Items)
             {
                 string label = $"{item.Sub} {item.Name}";
-                string fileName = MatchReportFile(reportDir, item.Sub, item.Name);
+                string hyperlink = null;
+                reportLinksByRow?.TryGetValue(item.Row, out hyperlink);
+                string fileName = MatchReportFile(reportDir, item.Sub, item.Name, hyperlink);
                 if (fileName == null)
                 {
                     item.ReportFile = string.Empty;
@@ -553,9 +564,7 @@ namespace ORT一键报告.Services
                         continue;
                     }
 
-                    string pdfKey = ItemKey(item.Name);
-                    List<DateTime> pdfWaterfallDates = null;
-                    waterfall.DatesByItem.TryGetValue(pdfKey, out pdfWaterfallDates);
+                    List<DateTime> pdfWaterfallDates = WaterfallDatesFor(waterfall, item.Name);
                     item.WaterfallDate = pdfWaterfallDates != null && pdfWaterfallDates.Count > 0
                         ? FmtDate(pdfWaterfallDates[0])
                         : string.Empty;
@@ -600,9 +609,7 @@ namespace ORT一键报告.Services
                     continue;
                 }
 
-                string key = ItemKey(item.Name);
-                List<DateTime> waterfallDates = null;
-                waterfall.DatesByItem.TryGetValue(key, out waterfallDates);
+                List<DateTime> waterfallDates = WaterfallDatesFor(waterfall, item.Name);
                 item.WaterfallDate = waterfallDates != null && waterfallDates.Count > 0
                     ? FmtDate(waterfallDates[0])
                     : string.Empty;
@@ -692,6 +699,9 @@ namespace ORT一键报告.Services
             public object Sub { get; set; }
 
             public string Name { get; set; }
+
+            /// <summary>TestStatus 对应测试项目单元格的 Excel 超链接地址（原样，未解码）</summary>
+            public string ReportLink { get; set; } = string.Empty;
 
             public object Units { get; set; }
 
@@ -788,11 +798,31 @@ namespace ORT一键报告.Services
                     continue;
                 }
 
+                string reportLink = view.HyperlinkAddress(row, itemCol);
+                if (string.IsNullOrWhiteSpace(reportLink))
+                {
+                    // 极少数报告把超链接放在同一行的其它单元格；只接受指向报告文件的链接
+                    for (int col = 1; col <= Math.Min(view.MaxColumn, 30); col++)
+                    {
+                        if (col == itemCol)
+                        {
+                            continue;
+                        }
+                        string other = view.HyperlinkAddress(row, col);
+                        if (LooksLikeReportFileLink(other))
+                        {
+                            reportLink = other;
+                            break;
+                        }
+                    }
+                }
+
                 items.Add(new RawTestItem
                 {
                     Row = row,
                     Sub = sub,
                     Name = name,
+                    ReportLink = reportLink ?? string.Empty,
                     Units = view.Value(row, unitCol),
                     Total = view.Value(row, totalCol),
                     Fail = view.Value(row, failCol),
@@ -1003,17 +1033,17 @@ namespace ORT一键报告.Services
         }
 
         /// <summary>
-        /// 项目名归一化：小写后只留 [a-z0-9]，再删掉 ort / testreport / report / test 这些噪声词。
+        /// 项目名归一化：按词拆分（空白、连字符、下划线、标点等作分隔）后小写拼接，
+        /// 只去掉 ORT / TEST / REPORT 这类独立的噪声词。
+        /// 不能直接对整串做 Replace("ort"/"test")：那样会把 Report 去掉 ort 变成 rep，
+        /// 导致 TestStatus 的「ORT Burn-In Test Report」和 Waterfall 的「Burn In Test」对不上。
         /// </summary>
         private static string NormKey(string name)
         {
-            string text = NonKeyChar.Replace((name ?? string.Empty).ToLowerInvariant(), string.Empty);
-            foreach (string word in new[] { "ort", "testreport", "report", "test" })
-            {
-                text = text.Replace(word, string.Empty);
-            }
-
-            return text;
+            string[] words = WordSplit.Split((name ?? string.Empty).ToLowerInvariant());
+            return string.Concat(words.Where(word => word.Length > 0
+                && word != "ort" && word != "test" && word != "tests"
+                && word != "report" && word != "reports"));
         }
 
         /// <summary>
@@ -1034,6 +1064,50 @@ namespace ORT一键报告.Services
                 return "conductedemi";
             }
             return key;
+        }
+
+        /// <summary>
+        /// 按 TestStatus 的项目名取 Waterfall 对应日期：
+        /// 1) 先按归一化项目键精确命中（ORT Burn-In Test Report / Burn In Test 都是 burnin）；
+        /// 2) 报告里同一项目的写法确实变了（如多了 168H、EMI/EMISSION 等），再尝试唯一的包含关系；
+        /// 有多个可能时不猜，让检查报出「Waterfall 找不到」。
+        /// </summary>
+        private static List<DateTime> WaterfallDatesFor(WaterfallInfo waterfall, string itemName)
+        {
+            if (waterfall == null)
+            {
+                return null;
+            }
+            string key = ItemKey(itemName);
+            if (key.Length > 0 && waterfall.DatesByItem.TryGetValue(key, out List<DateTime> exact))
+            {
+                return exact;
+            }
+            if (key.Length < 4)
+            {
+                return null;
+            }
+            string matchedKey = null;
+            foreach (string candidate in waterfall.DatesByItem.Keys)
+            {
+                if (candidate.Length < 4)
+                {
+                    continue;
+                }
+                if (candidate.IndexOf(key, StringComparison.Ordinal) < 0
+                    && key.IndexOf(candidate, StringComparison.Ordinal) < 0)
+                {
+                    continue;
+                }
+                if (matchedKey != null && !string.Equals(matchedKey, candidate, StringComparison.Ordinal))
+                {
+                    return null; // 包含多个 Waterfall 项目，不能猜
+                }
+                matchedKey = candidate;
+            }
+            return matchedKey != null && waterfall.DatesByItem.TryGetValue(matchedKey, out List<DateTime> found)
+                ? found
+                : null;
         }
 
         /// <summary>Cover 的测试日期与结束日期（「APPROVED BY」同行右侧含 DATE 的表头，其下方第一个非空值）</summary>
@@ -1515,10 +1589,14 @@ namespace ORT一键报告.Services
         /* ##################################  报告文件匹配  ################################## */
 
         /// <summary>
-        /// 在 Report 子文件夹里找某个测试项目的报告文件：先按子编号前缀（1.1 / 1.1. / 1.1_），
-        /// 再按归一化名称包含，最后按名称关键词全覆盖；候选统一按文件名长度升序（稳定排序）。
+        /// 在 Report 子文件夹里找某个测试项目的报告文件：
+        /// 1) TestStatus 该项的超链接指向的文件优先（同项目多份同名/相似报告时，以表里的链接为准）；
+        /// 2) 链接缺失/断了，再按 TestStatus 的项目名（归一化名称包含 → 名称关键词全覆盖）匹配；
+        ///    报告文件开头的子编号在 TestStatus 里可能重排，所以子编号前缀只作最后兜底；
+        /// 同一匹配层有多份时，最后修改日期最新的那版优先（时间相同再优先 Excel、短文件名）。
         /// </summary>
-        private static string MatchReportFile(string reportDir, string subLabel, string itemName)
+        private static string MatchReportFile(string reportDir, string subLabel, string itemName,
+            string hyperlink = null)
         {
             if (string.IsNullOrWhiteSpace(reportDir) || !Directory.Exists(reportDir))
             {
@@ -1547,9 +1625,7 @@ namespace ORT一键报告.Services
                     return extension == ".xlsx" || extension == ".xls"
                            || (allowPdf && extension == ".pdf");
                 })
-                // 同一项目如果 Excel 和 PDF 都在，优先选 Excel（才能读 F6 做日期比对）
-                .OrderBy(name => string.Equals(Path.GetExtension(name), ".pdf", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
-                .ThenBy(name => name.Length)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 
             if (files.Length == 0)
@@ -1557,36 +1633,28 @@ namespace ORT一键报告.Services
                 return null;
             }
 
-            // 1) 子编号前缀 1.1 xxx.xlsx / 1.1.xxx.xlsx / 1.1_xxx.xlsx
-            string label = (subLabel ?? string.Empty).Trim();
-            if (label.Length > 0)
+            // 0) TestStatus 对应测试项目的超链接 > 任何文件名/日期规则
+            string linked = ResolveLinkedReportFile(hyperlink, files);
+            if (linked != null)
             {
-                foreach (string file in files)
-                {
-                    if (file.StartsWith(label + " ", StringComparison.Ordinal)
-                        || file.StartsWith(label + ".", StringComparison.Ordinal)
-                        || file.StartsWith(label + "_", StringComparison.Ordinal))
-                    {
-                        return file;
-                    }
-                }
+                return linked;
             }
 
-            // 2) 归一化名称包含
+            // 1) 以 TestStatus 的测试项目名称为准：归一化名称包含
             string key = ItemKey(itemName);
             if (key.Length > 0)
             {
-                foreach (string file in files)
+                string[] byName = files
+                    .Where(file => NormKey(Path.GetFileNameWithoutExtension(file))
+                        .IndexOf(key, StringComparison.Ordinal) >= 0)
+                    .ToArray();
+                if (byName.Length > 0)
                 {
-                    string bare = NormKey(Path.GetFileNameWithoutExtension(file));
-                    if (bare.IndexOf(key, StringComparison.Ordinal) >= 0)
-                    {
-                        return file;
-                    }
+                    return PickNewestReportFile(reportDir, byName);
                 }
             }
 
-            // 3) 名称关键词全覆盖（忽略 ort / test / report 这类噪声词）
+            // 2) 名称关键词全覆盖（忽略 ort / test / report 这类噪声词）
             string[] words = WordSplit.Split((itemName ?? string.Empty).ToLowerInvariant())
                 .Where(word => word.Length > 2)
                 .Where(word => word != "ort" && word != "test" && word != "report")
@@ -1602,26 +1670,135 @@ namespace ORT一键报告.Services
                 return null;
             }
 
-            foreach (string file in files)
+            string[] byWords = files
+                .Where(file =>
+                {
+                    string lower = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
+                    return words.All(word => lower.IndexOf(word, StringComparison.Ordinal) >= 0);
+                })
+                .ToArray();
+            if (byWords.Length > 0)
             {
-                string lower = Path.GetFileNameWithoutExtension(file).ToLowerInvariant();
-                bool allHit = true;
-                foreach (string word in words)
-                {
-                    if (lower.IndexOf(word, StringComparison.Ordinal) < 0)
-                    {
-                        allHit = false;
-                        break;
-                    }
-                }
+                return PickNewestReportFile(reportDir, byWords);
+            }
 
-                if (allHit)
+            // 3) 最后才按子编号前缀兜底：1.1 xxx.xlsx / 1.1.xxx.xlsx / 1.1_xxx.xlsx
+            // TestStatus 的 Sub 编号与报告文件前缀不一定一致（例如 2.1 Thermal Shock 对应 1.1 文件），
+            // 所以只能在没有项目名匹配时用，避免把其它项目的报告当成本项目的。
+            string label = (subLabel ?? string.Empty).Trim();
+            if (label.Length > 0)
+            {
+                string[] byPrefix = files
+                    .Where(file => file.StartsWith(label + " ", StringComparison.Ordinal)
+                                   || file.StartsWith(label + ".", StringComparison.Ordinal)
+                                   || file.StartsWith(label + "_", StringComparison.Ordinal))
+                    .ToArray();
+                if (byPrefix.Length > 0)
                 {
-                    return file;
+                    return PickNewestReportFile(reportDir, byPrefix);
                 }
             }
 
             return null;
+        }
+
+        /// <summary>把 TestStatus 超链接地址解析成 Report 目录里真实存在的候选文件名；解析不到返回 null。</summary>
+        private static string ResolveLinkedReportFile(string hyperlink, string[] files)
+        {
+            if (string.IsNullOrWhiteSpace(hyperlink))
+            {
+                return null;
+            }
+            string decoded = hyperlink.Trim().Trim('"');
+            if (decoded.StartsWith("#", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            try
+            {
+                decoded = Uri.UnescapeDataString(decoded);
+            }
+            catch (Exception)
+            {
+                // 原样继续
+            }
+            if (decoded.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    decoded = new Uri(decoded).LocalPath;
+                }
+                catch (Exception)
+                {
+                    // 走文件名兜底
+                }
+            }
+            decoded = decoded.Replace('/', '\\');
+            string targetName = decoded.Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+            if (string.IsNullOrWhiteSpace(targetName))
+            {
+                return null;
+            }
+            string exact = files.FirstOrDefault(file =>
+                string.Equals(file, targetName, StringComparison.OrdinalIgnoreCase));
+            if (exact != null)
+            {
+                return exact;
+            }
+            try
+            {
+                string decodedName = Uri.UnescapeDataString(targetName);
+                return files.FirstOrDefault(file =>
+                    string.Equals(file, decodedName, StringComparison.OrdinalIgnoreCase));
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>同一匹配层有多份报告时：按最后修改日期选最新；日期相同再优先 Excel（能读 F6）与短文件名。</summary>
+        private static string PickNewestReportFile(string reportDir, IEnumerable<string> candidates)
+        {
+            return candidates
+                .Select(name =>
+                {
+                    DateTime modified = DateTime.MinValue;
+                    try
+                    {
+                        modified = File.GetLastWriteTimeUtc(Path.Combine(reportDir, name));
+                    }
+                    catch (Exception)
+                    {
+                        // 取不到修改时间按最旧处理
+                    }
+                    bool isPdf = string.Equals(Path.GetExtension(name), ".pdf", StringComparison.OrdinalIgnoreCase);
+                    return new { Name = name, Modified = modified, IsPdf = isPdf };
+                })
+                .OrderByDescending(x => x.Modified)
+                .ThenBy(x => x.IsPdf ? 1 : 0)
+                .ThenBy(x => x.Name.Length)
+                .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(x => x.Name)
+                .FirstOrDefault();
+        }
+
+        private static bool LooksLikeReportFileLink(string address)
+        {
+            if (string.IsNullOrWhiteSpace(address))
+            {
+                return false;
+            }
+            string lower = address.Trim().ToLowerInvariant();
+            int cut = lower.IndexOfAny(new[] { '?', '#' });
+            if (cut >= 0)
+            {
+                lower = lower.Substring(0, cut);
+            }
+            return lower.EndsWith(".xlsx", StringComparison.Ordinal)
+                   || lower.EndsWith(".xls", StringComparison.Ordinal)
+                   || lower.EndsWith(".xlsm", StringComparison.Ordinal)
+                   || lower.EndsWith(".pdf", StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -2173,6 +2350,31 @@ namespace ORT一键报告.Services
                 }
 
                 return ReadCell(_sheet, _evaluator, row1, col1);
+            }
+
+            /// <summary>读单元格的原生 Excel 超链接地址（TestStatus 测试项目指向 Report 文件）；没有返回 null。</summary>
+            public string HyperlinkAddress(int row1, int col1)
+            {
+                if (_sheet == null || row1 < 1 || col1 < 1)
+                {
+                    return null;
+                }
+                try
+                {
+                    IRow row = _sheet.GetRow(row1 - 1);
+                    if (row == null)
+                    {
+                        return null;
+                    }
+                    ICell cell = row.GetCell(col1 - 1);
+                    IHyperlink link = cell?.Hyperlink;
+                    string address = link?.Address;
+                    return string.IsNullOrWhiteSpace(address) ? null : address.Trim();
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
             }
 
             /// <summary>是不是合并区域里非锚点（非左上角）的格</summary>

@@ -55,7 +55,8 @@ namespace ORT一键报告.Plans.Views
         private readonly SapService _sap;
         private readonly DatabaseService _db;
         private readonly HashSet<long> _silentAutoRunning = new();
-        private readonly HashSet<string> _checkCompletionRunning = new();
+        /// <summary>已打开的「检查完成情况」非模态窗口（按计划主键集合去重，同一记录再次点击就激活原窗口）</summary>
+        private readonly Dictionary<string, WindowOrtReportCompletion> _completionWindows = new(StringComparer.Ordinal);
 
         /// <summary>
         /// 界面完全就绪（首次 Loaded 之后）才执行的一次性动作：托盘菜单让本窗口「新增领用 / 批量回线…」时用。
@@ -2484,7 +2485,7 @@ namespace ORT一键报告.Plans.Views
             RefreshHeaderStyles();
         }
 
-        private async void Menu_CheckPlanCompletion_Click(object sender, RoutedEventArgs e)
+        private void Menu_CheckPlanCompletion_Click(object sender, RoutedEventArgs e)
         {
             if (_vm.HasPendingChanges)
             {
@@ -2497,10 +2498,10 @@ namespace ORT一键报告.Plans.Views
                 ToastService.Show("请先右键选中一条计划记录", ToastType.Warning);
                 return;
             }
-            await RunCompletionCheckAsync(new[] { plan }, $"计划 {plan.JobNo} / {plan.ModelName}");
+            RunCompletionCheckAsync(new[] { plan }, $"计划 {plan.JobNo} / {plan.ModelName}");
         }
 
-        private async void Menu_CheckRequisitionCompletion_Click(object sender, RoutedEventArgs e)
+        private void Menu_CheckRequisitionCompletion_Click(object sender, RoutedEventArgs e)
         {
             if (_vm.HasPendingChanges)
             {
@@ -2527,20 +2528,24 @@ namespace ORT一键报告.Plans.Views
                 ToastService.Show("这条领退没有对应计划，无法检查报告完成情况", ToastType.Warning);
                 return;
             }
-            await RunCompletionCheckAsync(matches,
+            RunCompletionCheckAsync(matches,
                 $"领退 {req.RequisitionNo} / {req.ModelName}" + (matches.Count > 1 ? $"（{matches.Count} 条计划）" : ""));
         }
 
-        private async Task RunCompletionCheckAsync(IReadOnlyList<Plan> plans, string sourceLabel)
+        private void RunCompletionCheckAsync(IReadOnlyList<Plan> plans, string sourceLabel)
         {
             if (plans == null || plans.Count == 0)
             {
                 return;
             }
             string key = string.Join(",", plans.Select(p => p.Id));
-            if (!_checkCompletionRunning.Add(key))
+            if (_completionWindows.TryGetValue(key, out WindowOrtReportCompletion existing))
             {
-                ToastService.Show("这条记录正在检查报告完成情况，请稍候", ToastType.Info);
+                if (existing.WindowState == WindowState.Minimized)
+                {
+                    existing.WindowState = WindowState.Normal;
+                }
+                existing.Activate();
                 return;
             }
             try
@@ -2578,36 +2583,70 @@ namespace ORT一键报告.Plans.Views
                 };
                 Func<IProgress<string>, CancellationToken, Task<OrtReportCompletionLoadResult>> loader =
                     (progress, ct) => LoadCompletionResultsAsync(snapshots, progress, ct);
-                WindowOrtReportCompletion window = new(sourceLabel, loader, refreshElab)
+                WindowOrtReportCompletion window = new(sourceLabel, loader, refreshElab);
+                window.AutoUploadRequested += async (upload, overwrite) =>
                 {
-                    Owner = this
+                    if (_silentAutoRunning.Contains(upload.PlanId))
+                    {
+                        window.AppendUploadLog(upload.PlanId, false, "这条记录正在自动上传，请稍候");
+                        return;
+                    }
+                    window.SetUploading(true, $"正在自动上传：{upload.JobNo}…");
+                    try
+                    {
+                        (bool ok, string message) = await RunSilentAutoAsync(upload.PlanId, null,
+                            _vm.FindReportLink(upload.JobNo), overwrite, window);
+                        // 成功/失败原因都写进本窗口底部日志；失败原因不再只在会消失的 Toast 里
+                        window.AppendUploadLog(upload.PlanId, ok, message);
+                        if (ok)
+                        {
+                            try { await refreshElab(upload); } catch { }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Error(ex, "检查完成情况窗口自动上传异常");
+                        window.AppendUploadLog(upload.PlanId, false, "自动上传异常：" + ex.Message);
+                    }
+                    finally
+                    {
+                        window.SetUploading(false);
+                    }
                 };
-                window.ShowDialog();
-                // 若用户在加载途中关闭窗口，这里等后台检查收尾后再释放防重复键，避免同一计划被并发检查两次
-                Task initialLoad = window.InitialLoadTask;
-                if (initialLoad != null)
+                window.Closed += async (_, _) =>
                 {
-                    try { await initialLoad; } catch { }
-                }
-                if (window.AutoUploadItem != null)
-                {
-                    // 「检查完成情况」窗口里点了「自动上传」/「覆盖上传」：对选中的那条计划走与右键自动上传相同的流程
-                    OrtReportCompletionItem upload = window.AutoUploadItem;
-                    await RunSilentAutoAsync(upload.PlanId, null, _vm.FindReportLink(upload.JobNo), window.OverwriteUpload);
-                }
-                else if (window.ReportStatusChanged)
-                {
-                    _vm.Refresh();
-                }
+                    try
+                    {
+                        // 若用户在加载途中关闭窗口，等后台检查收尾后再释放，避免同一计划被并发检查两次
+                        Task initialLoad = window.InitialLoadTask;
+                        if (initialLoad != null)
+                        {
+                            try { await initialLoad; } catch { }
+                        }
+                        if (window.ReportStatusChanged)
+                        {
+                            _vm.Refresh();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.Error(ex, "检查报告完成情况失败");
+                        ToastService.Show("检查报告完成情况失败：" + ex.Message, ToastType.Warning);
+                    }
+                    finally
+                    {
+                        _completionWindows.Remove(key);
+                    }
+                };
+                _completionWindows[key] = window;
+                // 非模态显示：检查期间仍可操作计划表/领退表、打开其他记录的检查窗口
+                window.Show();
             }
             catch (Exception ex)
             {
+                _completionWindows.Remove(key);
                 _logger.Error(ex, "检查报告完成情况失败");
                 ToastService.Show("检查报告完成情况失败：" + ex.Message, ToastType.Warning);
-            }
-            finally
-            {
-                _ = _checkCompletionRunning.Remove(key);
             }
         }
 
@@ -2936,12 +2975,13 @@ namespace ORT一键报告.Plans.Views
             }
         }
 
-        private async Task RunSilentAutoAsync(long planId, long? requisitionId, ReportLink link, bool overwrite = false)
+        private async Task<(bool ok, string message)> RunSilentAutoAsync(long planId, long? requisitionId,
+            ReportLink link, bool overwrite = false, Window dialogOwner = null)
         {
             if (_silentAutoRunning.Contains(planId))
             {
                 ToastService.Show("这条记录正在自动上传，请稍候", ToastType.Info);
-                return;
+                return (false, "这条记录正在自动上传，请稍候");
             }
             if (!_autoUpload.IsLoggedIn)
             {
@@ -2950,7 +2990,7 @@ namespace ORT一键报告.Plans.Views
                 if (!autoLoggedIn)
                 {
                     ToastService.Show("请先登录 SAP和BAP，再自动上传报告", ToastType.Warning);
-                    return;
+                    return (false, "请先登录 SAP和BAP，再自动上传报告");
                 }
             }
             SapSettings settings = SapService.ReadSettings();
@@ -2959,18 +2999,18 @@ namespace ORT一键报告.Plans.Views
                 // 不是只弹提示：直接打开「ORT 上传预设」窗口，用户填好并按保存后继续本次自动上传
                 string missing = OrtUploadSettingsRules.MissingUsers(settings);
                 ToastService.Show($"请先填写{missing}，已为你打开「ORT 上传预设」窗口", ToastType.Info);
-                WindowOrtUploadSettings dialog = new() { Owner = this };
+                WindowOrtUploadSettings dialog = new() { Owner = dialogOwner ?? this };
                 if (dialog.ShowDialog() != true)
                 {
                     ToastService.Show("未保存上传预设，自动上传已取消", ToastType.Warning);
-                    return;
+                    return (false, "未保存上传预设，自动上传已取消");
                 }
                 settings = SapService.ReadSettings();
                 if (!OrtUploadSettingsRules.IsComplete(settings))
                 {
-                    ToastService.Show($"已保存，但{OrtUploadSettingsRules.MissingUsers(settings)}仍未填写，自动上传没有执行",
-                        ToastType.Warning);
-                    return;
+                    string stillMissing = OrtUploadSettingsRules.MissingUsers(settings);
+                    ToastService.Show($"已保存，但{stillMissing}仍未填写，自动上传没有执行", ToastType.Warning);
+                    return (false, $"已保存，但{stillMissing}仍未填写，自动上传没有执行");
                 }
             }
             _ = _silentAutoRunning.Add(planId);
@@ -2992,11 +3032,11 @@ namespace ORT一键报告.Plans.Views
                     if (prep.Plan == null)
                     {
                         ToastService.Show("自动上传未完成：" + prep.Pairing.Reason, ToastType.Warning);
-                        return;
+                        return (false, prep.Pairing.Reason);
                     }
                     if (!prep.Pairing.IsResolved)
                     {
-                        WindowOrtPlanPairing pairingDialog = new(_autoUpload, planId) { Owner = this };
+                        WindowOrtPlanPairing pairingDialog = new(_autoUpload, planId) { Owner = dialogOwner ?? this };
                         pairingDialog.ShowDialog();
                         if (pairingDialog.Changed)
                         {
@@ -3004,14 +3044,14 @@ namespace ORT一键报告.Plans.Views
                             continue;   // 保存人工绑定后重新解析，再继续这次上传
                         }
                         ToastService.Show("领退配对未明确：" + prep.Pairing.Reason, ToastType.Warning);
-                        return;
+                        return (false, "领退配对未明确：" + prep.Pairing.Reason);
                     }
                     Requisition chosenReq = prep.Pairing.Requisition;
                     if (requisitionId.HasValue && chosenReq.Id != requisitionId.Value)
                     {
-                        ToastService.Show($"计划 {prep.Plan.JobNo} 当前配对到领退 {chosenReq.RequisitionNo}，与所选领退不一致；请先在「领退配对…」确认",
-                            ToastType.Warning);
-                        return;
+                        string mismatch = $"计划 {prep.Plan.JobNo} 当前配对到领退 {chosenReq.RequisitionNo}，与所选领退不一致；请先在「领退配对…」确认";
+                        ToastService.Show(mismatch, ToastType.Warning);
+                        return (false, mismatch);
                     }
                     OrtAutoRunOutcome outcome = null;
                     for (int attempt = 0; ; attempt++)
@@ -3037,18 +3077,18 @@ namespace ORT一键报告.Plans.Views
                     if (outcome.ElabAmbiguous && !elabChoiceAsked && outcome.ElabCandidates.Count > 0)
                     {
                         elabChoiceAsked = true;
-                        WindowOrtElabRecordPicker picker = new(prep.Plan, outcome.ElabCandidates) { Owner = this };
+                        WindowOrtElabRecordPicker picker = new(prep.Plan, outcome.ElabCandidates) { Owner = dialogOwner ?? this };
                         if (picker.ShowDialog() != true)
                         {
                             ToastService.Show("未选择 eLab 报告，已取消自动上传：" + outcome.Message, ToastType.Warning);
-                            return;
+                            return (false, "未选择 eLab 报告，已取消自动上传：" + outcome.Message);
                         }
                         bool saved = _autoUpload.SaveManualElabRow(planId,
                             picker.ClearRequested ? null : picker.ChosenRowId, out string saveError);
                         if (!saved)
                         {
                             ToastService.Show("保存 eLab 报告选择失败：" + saveError, ToastType.Warning);
-                            return;
+                            return (false, "保存 eLab 报告选择失败：" + saveError);
                         }
                         _vm.Refresh();
                         continue;   // 用刚选定的 ROWID 重新走一次上传
@@ -3058,7 +3098,7 @@ namespace ORT一键报告.Plans.Views
                     ToastService.Show(outcome.Ok ? "自动上传完成：" + outcome.Message : "自动上传未完成：" + outcome.Message,
                         outcome.Ok ? ToastType.Success : ToastType.Warning);
                     _vm.Refresh();
-                    return;
+                    return (outcome.Ok, outcome.Message);
                 }
             }
             catch (Exception ex)
@@ -3068,6 +3108,7 @@ namespace ORT一键报告.Plans.Views
                     ? "数据库连接暂时中断，已自动重新连接仍失败；请稍后重试，或关闭本程序重新打开。"
                     : ex.Message;
                 ToastService.Show("自动上传失败：" + message, ToastType.Warning);
+                return (false, message);
             }
             finally
             {
