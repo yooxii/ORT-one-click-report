@@ -119,6 +119,7 @@ namespace ORT一键报告.Models
                 return result;
             }
             List<string> workOrders = OrtPlanPairRules.Lines(requisition.WorkOrder);
+            HashSet<string> workOrderTokens = OrtPlanPairing.Tokens(requisition.WorkOrder);
             string sn = OrtPlanPairRules.FirstLine(requisition.SN);
             if (workOrders.Count == 0 || string.IsNullOrWhiteSpace(sn))
             {
@@ -130,7 +131,9 @@ namespace ORT一键报告.Models
                 {
                     continue;
                 }
-                bool moMatch = workOrders.Any(mo => OrtPlanPairRules.SameText(mo, row.MoNo));
+                // 工令可能多行/用分隔符分隔：整行相等或整 token 命中都算（不拆子串、不跨工令）
+                bool moMatch = workOrders.Any(mo => OrtPlanPairRules.SameText(mo, row.MoNo))
+                               || (workOrderTokens.Count > 0 && OrtPlanPairing.Tokens(row.MoNo).Overlaps(workOrderTokens));
                 bool snMatch = OrtPlanPairRules.SameText(sn, row.BarCode)
                                || OrtPlanPairRules.SameText(sn, row.InternalSr);
                 if (moMatch && snMatch)
@@ -182,8 +185,116 @@ namespace ORT一键报告.Models
         }
 
         /// <summary>
-        /// 计划表报告状态的判定：先用工令+条码，唯一命中才采用；否则退回机种+开始日期，
-        /// 也只在唯一命中时采用。只要有匹配记录且 FILE_NAME / FILE_PATH 都有值才算「已上传」。
+        /// 按计划定位 eLab 记录（报告状态/检查完成情况/自动上传/覆盖上传共用同一套）：
+        /// 人工指定 ROWID 优先；其次报告文件名明确提到该计划的唯一报告；
+        /// 否则用「工令+条码」唯一命中；同工令同条码有多份报告时再按计划开始日期区间缩窄；
+        /// 最后才退回「同机种+唯一开始日期」。每一步都不唯一时返回候选，不猜。
+        /// </summary>
+        public static OrtElabResolution ResolveForPlan(Plan plan, Requisition requisition,
+            IEnumerable<OrtReportRecord> rows, int toleranceDays = 0)
+        {
+            var result = new OrtElabResolution();
+            if (plan == null)
+            {
+                result.Note = "没有计划记录";
+                return result;
+            }
+            List<OrtReportRecord> modelRows = (rows ?? Enumerable.Empty<OrtReportRecord>())
+                .Where(r => r != null && OrtPlanPairRules.SameText(r.PartNo, plan.ModelName))
+                .ToList();
+            int grace = OrtStartDateRules.NormalizeGraceDays(toleranceDays);
+            DateTime? planDate = OrtRecordRules.NormalizeDate(OrtPlanPairRules.DateKey(plan.StartDate));
+            bool WithinWindow(OrtReportRecord row)
+            {
+                if (!planDate.HasValue) return false;
+                DateTime? recordDate = OrtRecordRules.NormalizeDate(row.StartDate);
+                if (!recordDate.HasValue) return false;
+                int delta = (recordDate.Value.Date - planDate.Value.Date).Days;
+                return delta >= 0 && delta <= grace;
+            }
+
+            // 1) 人工指定 ROWID：最高优先，不再自动猜
+            if (!string.IsNullOrWhiteSpace(plan.ManualElabRowId))
+            {
+                string wanted = plan.ManualElabRowId.Trim();
+                OrtReportRecord manual = modelRows.FirstOrDefault(r => OrtPlanPairRules.SameText(r.RowId, wanted));
+                if (manual != null)
+                {
+                    result.Record = manual;
+                    result.Basis = "人工指定 eLab 记录";
+                    return result;
+                }
+                result.Note = $"人工指定的 eLab 记录（ROWID {wanted}）未在本次查询结果中找到，可能已删除或超出日期范围；请重新选择或清除人工指定";
+                result.Candidates = modelRows.Take(300).ToList();
+                return result;
+            }
+
+            // 2) 报告文件名/路径明确提到当前计划的唯一工令（共享同一领退/条码的多条计划靠这个区分）
+            List<OrtReportRecord> byJob = modelRows.Where(r => ReportMentionsJob(r, plan.JobNo)).ToList();
+            if (byJob.Count > 1)
+            {
+                List<OrtReportRecord> byJobInWindow = byJob.Where(WithinWindow).ToList();
+                if (byJobInWindow.Count == 1)
+                {
+                    result.Record = byJobInWindow[0];
+                    result.Basis = "报告文件名工令";
+                    return result;
+                }
+                result.Note = $"eLab 报告文件名含工令 {OrtPlanPairRules.Clean(plan.JobNo)} 查到 {byJob.Count} 条记录，无法唯一匹配";
+                result.Candidates = byJobInWindow.Count > 1 ? byJobInWindow : byJob;
+                return result;
+            }
+            if (byJob.Count == 1)
+            {
+                result.Record = byJob[0];
+                // 同一天命中的唯一记录同时符合原来「机种+开始日期」的依据，沿用原提示，避免无意义的文案变化
+                result.Basis = WithinWindow(byJob[0]) ? "机种+开始日期" : "报告文件名工令";
+                return result;
+            }
+
+            // 3) 领退工令+条码
+            List<OrtReportRecord> strong = StrongMatches(modelRows, requisition);
+            if (strong.Count == 1)
+            {
+                result.Record = strong[0];
+                result.Basis = "工令+条码";
+                return result;
+            }
+            if (strong.Count > 1)
+            {
+                List<OrtReportRecord> strongInWindow = strong.Where(WithinWindow).ToList();
+                if (strongInWindow.Count == 1)
+                {
+                    result.Record = strongInWindow[0];
+                    result.Basis = "工令+条码+开始日期";
+                    return result;
+                }
+                result.Note = $"eLab 工令+条码命中 {strong.Count} 条记录，无法唯一匹配";
+                result.Candidates = strongInWindow.Count > 1 ? strongInWindow : strong;
+                return result;
+            }
+
+            // 4) 同机种+开始日期窗口
+            List<OrtReportRecord> weak = modelRows.Where(WithinWindow).ToList();
+            if (weak.Count == 1)
+            {
+                result.Record = weak[0];
+                result.Basis = "机种+开始日期";
+                return result;
+            }
+            if (weak.Count > 1)
+            {
+                result.Note = $"eLab 同机种同开始日期查到 {weak.Count} 条记录，无法唯一匹配";
+                result.Candidates = weak;
+                return result;
+            }
+            result.Note = "eLab 未查到匹配记录";
+            return result;
+        }
+
+        /// <summary>
+        /// 计划表报告状态的判定：调用 <see cref="ResolveForPlan"/> 定位记录；
+        /// 只有 FILE_NAME / FILE_PATH 都有值才算「已上传」。
         /// </summary>
         public static OrtElabStatusResult EvaluatePlanStatus(Plan plan, Requisition requisition,
             IEnumerable<OrtReportRecord> rows, int toleranceDays = 0)
@@ -194,85 +305,23 @@ namespace ORT一键报告.Models
                 result.Note = "没有计划记录";
                 return result;
             }
-            List<OrtReportRecord> modelRows = (rows ?? Enumerable.Empty<OrtReportRecord>())
-                .Where(r => r != null && OrtPlanPairRules.SameText(r.PartNo, plan.ModelName))
-                .ToList();
-            List<OrtReportRecord> strong = OrtElabMatchRules.StrongMatches(modelRows, requisition);
-            string basis;
-            List<OrtReportRecord> chosen;
-            if (strong.Count == 1)
+            OrtElabResolution resolution = ResolveForPlan(plan, requisition, rows, toleranceDays);
+            result.Candidates = resolution.Candidates;
+            if (resolution.Record == null)
             {
-                basis = "工令+条码";
-                chosen = strong;
+                result.Note = resolution.Note;
+                return result;
             }
-            else
-            {
-                string date = OrtPlanPairRules.DateKey(plan.StartDate);
-                DateTime? planDate = OrtRecordRules.NormalizeDate(date);
-                int grace = OrtStartDateRules.NormalizeGraceDays(toleranceDays);
-                List<OrtReportRecord> weak = new List<OrtReportRecord>();
-                if (planDate.HasValue)
-                {
-                    // eLab 记录的开始日期可以在计划开始日当天 ~ 之后 grace 天内（报告开始日比计划晚一点），
-                    // 但早于计划开始日期的不接受。
-                    weak = modelRows.Where(r =>
-                    {
-                        DateTime? recordDate = OrtRecordRules.NormalizeDate(r.StartDate);
-                        if (!recordDate.HasValue)
-                        {
-                            return false;
-                        }
-                        int delta = (recordDate.Value.Date - planDate.Value.Date).Days;
-                        return delta >= 0 && delta <= grace;
-                    }).ToList();
-                }
-                if (weak.Count == 1)
-                {
-                    basis = "机种+开始日期";
-                    chosen = weak;
-                }
-                else if (weak.Count > 1)
-                {
-                    result.Note = $"eLab 同机种同开始日期查到 {weak.Count} 条记录，无法唯一匹配";
-                    return result;
-                }
-                else
-                {
-                    // 再兜底：eLab 报告名/路径里明确写了当前计划的工作编号（例如 ..._RT260142），
-                    // 即使日期或领退配对略有差异，这条记录也属于该计划；唯一命中才采用。
-                    List<OrtReportRecord> byJob = modelRows
-                        .Where(r => ReportMentionsJob(r, plan.JobNo))
-                        .ToList();
-                    if (byJob.Count == 1)
-                    {
-                        basis = "报告文件名工令";
-                        chosen = byJob;
-                    }
-                    else if (byJob.Count > 1)
-                    {
-                        result.Note = $"eLab 报告文件名含工令 {OrtPlanPairRules.Clean(plan.JobNo)} 查到 {byJob.Count} 条记录，无法唯一匹配";
-                        return result;
-                    }
-                    else
-                    {
-                        result.Note = strong.Count > 1
-                            ? $"eLab 工令+条码命中 {strong.Count} 条且机种+开始日期没有唯一记录"
-                            : "eLab 未查到匹配记录";
-                        return result;
-                    }
-                }
-            }
-
-            OrtReportRecord record = chosen[0];
+            OrtReportRecord record = resolution.Record;
             result.Record = record;
-            result.Basis = basis;
+            result.Basis = resolution.Basis;
             if (!IsUploaded(record))
             {
-                result.Note = $"eLab 已登记（{basis}，ROWID {record.RowId}），但报告未上传";
+                result.Note = $"eLab 已登记（{resolution.Basis}，ROWID {record.RowId}），但报告未上传";
                 return result;
             }
             result.Status = ReportStatusKind.Complete;
-            result.Note = $"eLab 已上传（{basis}）：{record.FileName}"
+            result.Note = $"eLab 已上传（{resolution.Basis}）：{record.FileName}"
                           + (string.IsNullOrWhiteSpace(record.FileVer) ? "" : " / " + record.FileVer)
                           + $" / ROWID {record.RowId}";
             if (result.Note.Length > 460)
@@ -316,12 +365,23 @@ namespace ORT一键报告.Models
         }
     }
 
+    /// <summary>一条计划在 eLab 查询结果中定位报告的结论；Record 为空且 Candidates 有多条表示需要人工选择。</summary>
+    public sealed class OrtElabResolution
+    {
+        public OrtReportRecord Record { get; set; }
+        public List<OrtReportRecord> Candidates { get; set; } = new();
+        public string Basis { get; set; } = string.Empty;
+        public string Note { get; set; } = string.Empty;
+        public bool Ambiguous => Record == null && Candidates.Count > 1;
+    }
+
     public sealed class OrtElabStatusResult
     {
         public string Status { get; set; } = ReportStatusKind.InProgress;
         public string Note { get; set; } = string.Empty;
         public string Basis { get; set; } = string.Empty;
         public OrtReportRecord Record { get; set; }
+        public List<OrtReportRecord> Candidates { get; set; } = new();
         public bool Uploaded => Status == ReportStatusKind.Complete;
     }
 

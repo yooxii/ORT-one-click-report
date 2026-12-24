@@ -119,6 +119,8 @@
                           ToolTip="{lex:Loc OrtUpload_MenuToolTip}"/>
                 <MenuItem Header="ORT e-Lab 主畫面…" Click="Menu_OrtElab_Click"
                           ToolTip="仿 C_SIM529 主界面：查詢、新增、修改、刪除 SIM621 測試記錄"/>
+                <MenuItem Header="领退配对检查…" Click="Menu_PlanPairingCheck_Click"
+                          ToolTip="按工令/回线RT工令/日期的匹配度检查计划↔领退配对；不唯一或冲突的逐条人工指定（一条领退可被多条计划共用）"/>
                 <Separator/>
                 <MenuItem Header="{lex:Loc Plans_ReturnTransfer}" Click="Btn_ReturnLine_Click"/>
                 <Separator/>
@@ -463,6 +465,10 @@
                             <MenuItem Header="筛选同机种系列" Click="Menu_FilterSameModelSeries_Click"/>
                             <MenuItem Header="检查完成情况" Click="Menu_CheckPlanCompletion_Click"/>
                             <MenuItem Header="自动上传报告" Click="Menu_AutoUploadPlan_Click"/>
+                            <MenuItem Header="领退配对…" Click="Menu_PlanRequisitionPair_Click"
+                                      ToolTip="查看并人工指定这条计划对应的领退记录（人工指定优先于自动评分）"/>
+                            <MenuItem Header="指定 eLab 报告…" Click="Menu_PlanElabRecord_Click"
+                                      ToolTip="当 eLab 有多条候选报告时，人工选定这条计划使用的 ROWID"/>
                             <MenuItem Header="查找测试记录" Click="Menu_FindElabRecords_Click"
                                       ToolTip="打开 ORT e-Lab 并查找该机种近一年的测试记录"/>
                             <Separator/>

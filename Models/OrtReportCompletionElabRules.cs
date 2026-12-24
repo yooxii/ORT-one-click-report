@@ -15,15 +15,19 @@ namespace ORT一键报告.Models
         {
             Dictionary<long, OrtReportRecord> result = new();
             List<Requisition> allReqs = (requisitions ?? Enumerable.Empty<Requisition>()).Where(r => r != null).ToList();
+            List<Plan> planList = (plans ?? Enumerable.Empty<Plan>()).Where(p => p != null).ToList();
             List<OrtReportRecord> allRows = (elabRows ?? Enumerable.Empty<OrtReportRecord>()).Where(r => r != null).ToList();
-            foreach (Plan plan in plans ?? Enumerable.Empty<Plan>())
+            Dictionary<long, OrtPlanPairingResult> pairings = OrtPlanPairing.ResolveAll(planList, allReqs);
+            foreach (Plan plan in planList)
             {
                 if (plan == null || plan.Id <= 0)
                 {
                     continue;
                 }
-                List<Requisition> pairs = OrtPlanPairRules.RequisitionsForPlan(plan, allReqs);
-                Requisition req = pairs.Count == 1 ? pairs[0] : null;
+                OrtPlanPairingResult pairing = pairings.TryGetValue(plan.Id, out OrtPlanPairingResult cached)
+                    ? cached
+                    : OrtPlanPairing.Resolve(plan, planList, allReqs);
+                Requisition req = pairing.IsResolved ? pairing.Requisition : null;
                 List<OrtReportRecord> modelRows = allRows
                     .Where(r => OrtPlanPairRules.SameText(r.PartNo, plan.ModelName)).ToList();
                 OrtElabStatusResult verdict = OrtElabMatchRules.EvaluatePlanStatus(plan, req, modelRows, startToleranceDays);

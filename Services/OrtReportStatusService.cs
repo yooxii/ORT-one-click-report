@@ -157,6 +157,7 @@ namespace ORT一键报告.Services
                 {
                     return 0;
                 }
+                Dictionary<long, OrtPlanPairingResult> pairings = OrtPlanPairing.ResolveAll(allPlans, allReqs);
 
                 int updated = 0;
                 foreach (Plan plan in targets)
@@ -165,8 +166,10 @@ namespace ORT一键报告.Services
                     {
                         break;
                     }
-                    List<Requisition> pairs = OrtPlanPairRules.RequisitionsForPlan(plan, allReqs);
-                    Requisition req = pairs.Count == 1 ? pairs[0] : null;
+                    OrtPlanPairingResult pairing = pairings.TryGetValue(plan.Id, out OrtPlanPairingResult cached)
+                        ? cached
+                        : OrtPlanPairing.Resolve(plan, allPlans, allReqs);
+                    Requisition req = pairing.IsResolved ? pairing.Requisition : null;
                     List<OrtReportRecord> modelRows = elabRows
                         .Where(r => OrtPlanPairRules.SameText(r.PartNo, plan.ModelName)).ToList();
                     OrtElabStatusResult verdict = OrtElabMatchRules.EvaluatePlanStatus(plan, req, modelRows, tolerance);

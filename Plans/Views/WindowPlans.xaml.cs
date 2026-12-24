@@ -2495,7 +2495,7 @@ namespace ORT一键报告.Plans.Views
                 ToastService.Show("领退记录已不存在", ToastType.Warning);
                 return;
             }
-            List<Plan> matches = OrtPlanPairRules.PlansForRequisition(req, plans);
+            List<Plan> matches = OrtPlanPairing.ResolvedPlansForRequisition(req, plans, reqs);
             if (matches.Count == 0)
             {
                 ToastService.Show("这条领退没有对应计划，无法检查报告完成情况", ToastType.Warning);
@@ -2748,7 +2748,7 @@ namespace ORT一键报告.Plans.Views
                 ToastService.Show("领退记录已不存在", ToastType.Warning);
                 return;
             }
-            List<Plan> matches = OrtPlanPairRules.PlansForRequisition(req, plans);
+            List<Plan> matches = OrtPlanPairing.ResolvedPlansForRequisition(req, plans, reqs);
             if (matches.Count == 0)
             {
                 ToastService.Show("这条领退没有对应计划，不能自动上传报告", ToastType.Warning);
@@ -2764,6 +2764,114 @@ namespace ORT一键报告.Plans.Views
             }
             Plan plan = matches[0];
             await RunSilentAutoAsync(plan.Id, req.Id, _vm.FindReportLink(plan.JobNo));
+        }
+
+        private void Menu_PlanRequisitionPair_Click(object sender, RoutedEventArgs e)
+        {
+            if (_vm.HasPendingChanges)
+            {
+                ToastService.Show("请先提交保存，再指定领退配对", ToastType.Warning);
+                return;
+            }
+            Plan plan = CurrentPlan;
+            if (plan == null)
+            {
+                ToastService.Show("请先右键选中一条计划记录", ToastType.Warning);
+                return;
+            }
+            WindowOrtPlanPairing dialog = new(_autoUpload, plan.Id) { Owner = this };
+            dialog.ShowDialog();
+            if (dialog.Changed)
+            {
+                _vm.Refresh();
+                ToastService.Show($"已更新 {plan.JobNo} 的领退配对", ToastType.Success);
+            }
+        }
+
+        private void Menu_PlanPairingCheck_Click(object sender, RoutedEventArgs e)
+        {
+            if (_vm.HasPendingChanges)
+            {
+                ToastService.Show("请先提交保存，再检查领退配对", ToastType.Warning);
+                return;
+            }
+            WindowOrtPlanPairing dialog = new(_autoUpload) { Owner = this };
+            dialog.ShowDialog();
+            if (dialog.Changed)
+            {
+                _vm.Refresh();
+            }
+        }
+
+        private async void Menu_PlanElabRecord_Click(object sender, RoutedEventArgs e)
+        {
+            if (_vm.HasPendingChanges)
+            {
+                ToastService.Show("请先提交保存，再指定 eLab 报告", ToastType.Warning);
+                return;
+            }
+            Plan plan = CurrentPlan;
+            if (plan == null)
+            {
+                ToastService.Show("请先右键选中一条计划记录", ToastType.Warning);
+                return;
+            }
+            if (!_autoUpload.IsLoggedIn && !await Task.Run(() => _sap.TryAutoLogin(out _)))
+            {
+                ToastService.Show("请先登录 SAP和BAP，再指定 eLab 报告", ToastType.Warning);
+                return;
+            }
+            try
+            {
+                var state = await Task.Run(() =>
+                {
+                    List<Plan> plans = _autoUpload.LoadPlans();
+                    List<Requisition> reqs = _autoUpload.LoadRequisitions();
+                    Plan fresh = plans.FirstOrDefault(p => p.Id == plan.Id);
+                    if (fresh == null) return new { Plan = (Plan)null, Candidates = new List<OrtReportRecord>(), Error = "计划记录已不存在" };
+                    OrtPlanPairingResult pairing = OrtPlanPairing.Resolve(fresh, plans, reqs);
+                    string sn = pairing.IsResolved ? OrtPlanPairRules.FirstLine(pairing.Requisition.SN) : "";
+                    List<OrtReportRecord> rows = _sap.QueryElabRecords(fresh.ModelName, "", "", "", sn, "",
+                        "00000000", "99999999", false, 5000);
+                    if (rows.Count == 0 && sn.Length > 0)
+                    {
+                        rows = _sap.QueryElabRecords(fresh.ModelName, "", "", "", "", "",
+                            "00000000", "99999999", false, 5000);
+                    }
+                    List<OrtReportRecord> candidates = rows
+                        .Where(r => r != null && OrtPlanPairRules.SameText(r.PartNo, fresh.ModelName))
+                        .OrderByDescending(r => OrtElabMatchRules.ReportMentionsJob(r, fresh.JobNo))
+                        .ThenByDescending(r => r.StartDate, StringComparer.Ordinal)
+                        .Take(500).ToList();
+                    return new { Plan = fresh, Candidates = candidates, Error = candidates.Count == 0 ? "没有查到该机种可选的 eLab 报告" : "" };
+                });
+                if (state.Plan == null || state.Error.Length > 0)
+                {
+                    ToastService.Show("无法指定 eLab 报告：" + state.Error, ToastType.Warning);
+                    return;
+                }
+                WindowOrtElabRecordPicker picker = new(state.Plan, state.Candidates) { Owner = this };
+                if (picker.ShowDialog() != true)
+                {
+                    return;
+                }
+                bool saved = _autoUpload.SaveManualElabRow(plan.Id,
+                    picker.ClearRequested ? null : picker.ChosenRowId, out string error);
+                if (!saved)
+                {
+                    ToastService.Show("保存 eLab 报告选择失败：" + error, ToastType.Warning);
+                    return;
+                }
+                _vm.Refresh();
+                ToastService.Show(picker.ClearRequested
+                    ? $"已清除 {plan.JobNo} 的人工 eLab 记录，恢复自动匹配"
+                    : $"已为 {plan.JobNo} 指定 eLab 记录 ROWID {picker.ChosenRowId}", ToastType.Success);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn(ex, "指定 eLab 报告失败");
+                ToastService.Show("指定 eLab 报告失败：" + ex.Message, ToastType.Warning);
+            }
         }
 
         private async Task RunSilentAutoAsync(long planId, long? requisitionId, ReportLink link, bool overwrite = false)
@@ -2806,40 +2914,90 @@ namespace ORT一键报告.Plans.Views
             _ = _silentAutoRunning.Add(planId);
             try
             {
-                OrtAutoRunOutcome outcome = null;
-                for (int attempt = 0; ; attempt++)
+                bool elabChoiceAsked = false;
+                while (true)
                 {
-                    try
+                    var prep = await Task.Run(() =>
                     {
-                        outcome = await Task.Run(() =>
-                        {
-                            List<Plan> plans = _autoUpload.LoadPlans();
-                            List<Requisition> reqs = _autoUpload.LoadRequisitions();
-                            Plan plan = plans.FirstOrDefault(p => p.Id == planId);
-                            Requisition req = requisitionId.HasValue
-                                ? reqs.FirstOrDefault(r => r.Id == requisitionId.Value)
-                                : (plan == null ? null : OrtPlanPairRules.RequisitionsForPlan(plan, reqs).FirstOrDefault());
-                            return _autoUpload.RunSinglePlan(plan, req, link, settings, overwrite: overwrite);
-                        });
-                        break;
+                        List<Plan> plans = _autoUpload.LoadPlans();
+                        List<Requisition> reqs = _autoUpload.LoadRequisitions();
+                        Plan found = plans.FirstOrDefault(p => p.Id == planId);
+                        OrtPlanPairingResult pairing = found == null
+                            ? new OrtPlanPairingResult { State = OrtPlanPairingState.NoCandidate, Reason = "计划记录已不存在" }
+                            : OrtPlanPairing.Resolve(found, plans, reqs);
+                        return new { Plan = found, Pairing = pairing };
+                    });
+                    if (prep.Plan == null)
+                    {
+                        ToastService.Show("自动上传未完成：" + prep.Pairing.Reason, ToastType.Warning);
+                        return;
                     }
-                    catch (Exception ex) when (attempt == 0 && DatabaseService.IsRecoverableSqliteError(ex))
+                    if (!prep.Pairing.IsResolved)
                     {
-                        // 网络共享偶发中断会留下失效的数据库连接句柄：清理连接池、重新打开（会自动回滚热日志）后重试一次
-                        _logger.Warn(ex, $"右键自动上传遇到数据库 I/O 错误，正在恢复数据库连接并重试一次：planId={planId}");
-                        ToastService.Show("数据库连接刚被中断，正在自动重新连接并重试上传…", ToastType.Info);
-                        bool recovered = await Task.Run(() => _db.TryRecoverFromIoError(ex.Message));
-                        if (!recovered)
+                        WindowOrtPlanPairing pairingDialog = new(_autoUpload, planId) { Owner = this };
+                        pairingDialog.ShowDialog();
+                        if (pairingDialog.Changed)
                         {
-                            throw;
+                            _vm.Refresh();
+                            continue;   // 保存人工绑定后重新解析，再继续这次上传
+                        }
+                        ToastService.Show("领退配对未明确：" + prep.Pairing.Reason, ToastType.Warning);
+                        return;
+                    }
+                    Requisition chosenReq = prep.Pairing.Requisition;
+                    if (requisitionId.HasValue && chosenReq.Id != requisitionId.Value)
+                    {
+                        ToastService.Show($"计划 {prep.Plan.JobNo} 当前配对到领退 {chosenReq.RequisitionNo}，与所选领退不一致；请先在「领退配对…」确认",
+                            ToastType.Warning);
+                        return;
+                    }
+                    OrtAutoRunOutcome outcome = null;
+                    for (int attempt = 0; ; attempt++)
+                    {
+                        try
+                        {
+                            outcome = await Task.Run(() =>
+                                _autoUpload.RunSinglePlan(prep.Plan, chosenReq, link, settings, overwrite: overwrite));
+                            break;
+                        }
+                        catch (Exception ex) when (attempt == 0 && DatabaseService.IsRecoverableSqliteError(ex))
+                        {
+                            // 网络共享偶发中断会留下失效的数据库连接句柄：清理连接池、重新打开（会自动回滚热日志）后重试一次
+                            _logger.Warn(ex, $"右键自动上传遇到数据库 I/O 错误，正在恢复数据库连接并重试一次：planId={planId}");
+                            ToastService.Show("数据库连接刚被中断，正在自动重新连接并重试上传…", ToastType.Info);
+                            bool recovered = await Task.Run(() => _db.TryRecoverFromIoError(ex.Message));
+                            if (!recovered)
+                            {
+                                throw;
+                            }
                         }
                     }
+                    if (outcome.ElabAmbiguous && !elabChoiceAsked && outcome.ElabCandidates.Count > 0)
+                    {
+                        elabChoiceAsked = true;
+                        WindowOrtElabRecordPicker picker = new(prep.Plan, outcome.ElabCandidates) { Owner = this };
+                        if (picker.ShowDialog() != true)
+                        {
+                            ToastService.Show("未选择 eLab 报告，已取消自动上传：" + outcome.Message, ToastType.Warning);
+                            return;
+                        }
+                        bool saved = _autoUpload.SaveManualElabRow(planId,
+                            picker.ClearRequested ? null : picker.ChosenRowId, out string saveError);
+                        if (!saved)
+                        {
+                            ToastService.Show("保存 eLab 报告选择失败：" + saveError, ToastType.Warning);
+                            return;
+                        }
+                        _vm.Refresh();
+                        continue;   // 用刚选定的 ROWID 重新走一次上传
+                    }
+                    _logger.Info($"右键自动上传 {planId}：ok={outcome.Ok} inserted={outcome.Inserted} "
+                                 + $"uploaded={outcome.Uploaded}，{outcome.Message}");
+                    ToastService.Show(outcome.Ok ? "自动上传完成：" + outcome.Message : "自动上传未完成：" + outcome.Message,
+                        outcome.Ok ? ToastType.Success : ToastType.Warning);
+                    _vm.Refresh();
+                    return;
                 }
-                _logger.Info($"右键自动上传 {planId}：ok={outcome.Ok} inserted={outcome.Inserted} "
-                             + $"uploaded={outcome.Uploaded}，{outcome.Message}");
-                ToastService.Show(outcome.Ok ? "自动上传完成：" + outcome.Message : "自动上传未完成：" + outcome.Message,
-                    outcome.Ok ? ToastType.Success : ToastType.Warning);
-                _vm.Refresh();
             }
             catch (Exception ex)
             {

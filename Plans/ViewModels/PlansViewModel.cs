@@ -1093,8 +1093,9 @@ namespace ORT一键报告.Plans.ViewModels
         }
 
         /// <summary>
-        /// 查找计划记录对应的领退记录（右键打开一键报告时携带）。
-        /// 匹配规则：备注含回线RT工令 → 备注含 WorkOrder → 机种相同且领用日期同开始日期。
+        /// 查找计划记录对应的领退记录（右键打开一键报告/查看流程时携带）。
+        /// 使用统一的新配对规则：人工指定优先，其次工令/回线工令 token 精确评分 + 日期；
+        /// 有歧义时不猜（返回 null，由「领退配对…」人工指定）。
         /// </summary>
         public Requisition FindRequisitionForPlan(Plan plan)
         {
@@ -1104,18 +1105,13 @@ namespace ORT一键报告.Plans.ViewModels
             }
             // 优先使用当前界面内存数据（含暂存新增/编辑），避免右键打开报告时读不到未提交的领退记录
             List<Requisition> reqs = Requisitions.ToList();
-            return reqs.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.ReturnRtOrder)
-                    && plan.Remark != null && plan.Remark.Contains(r.ReturnRtOrder))
-                ?? reqs.FirstOrDefault(r => !string.IsNullOrWhiteSpace(r.WorkOrder)
-                    && plan.Remark != null && plan.Remark.Contains(r.WorkOrder))
-                ?? reqs.FirstOrDefault(r => r.ModelName == plan.ModelName
-                    && r.RequisitionDate != null && plan.StartDate != null
-                    && r.RequisitionDate.Value.Date == plan.StartDate.Value.Date);
+            OrtPlanPairingResult result = OrtPlanPairing.Resolve(plan, Plans.ToList(), reqs);
+            return result.IsResolved ? result.Requisition : null;
         }
 
         /// <summary>
-        /// 查找领退记录对应的计划记录（查看流程用，与 <see cref="FindRequisitionForPlan"/> 互为反向）。
-        /// 匹配规则：备注含回线RT工令 → 备注含 WorkOrder → 机种相同且领用日期同开始日期。
+        /// 查找领退记录对应的计划记录（查看流程/转到计划表用）。一条领退可对应多条计划：
+        /// 优先人工指定的计划，否则取按新配对规则解析到这条领退的计划之一（按开始日期倒序）。
         /// </summary>
         public Plan FindPlanForRequisition(Requisition req)
         {
@@ -1124,13 +1120,10 @@ namespace ORT一键报告.Plans.ViewModels
                 return null;
             }
             List<Plan> plans = Plans.ToList();
-            return (!string.IsNullOrWhiteSpace(req.ReturnRtOrder)
-                    ? plans.FirstOrDefault(p => p.Remark != null && p.Remark.Contains(req.ReturnRtOrder)) : null)
-                ?? (!string.IsNullOrWhiteSpace(req.WorkOrder)
-                    ? plans.FirstOrDefault(p => p.Remark != null && p.Remark.Contains(req.WorkOrder)) : null)
-                ?? plans.FirstOrDefault(p => p.ModelName == req.ModelName
-                    && p.StartDate != null && req.RequisitionDate != null
-                    && p.StartDate.Value.Date == req.RequisitionDate.Value.Date);
+            List<Requisition> reqs = Requisitions.ToList();
+            List<Plan> resolved = OrtPlanPairing.ResolvedPlansForRequisition(req, plans, reqs);
+            return resolved.FirstOrDefault(p => p.ManualRequisitionId == req.Id)
+                   ?? resolved.OrderByDescending(p => p.StartDate ?? DateTime.MinValue).FirstOrDefault();
         }
 
         /// <summary>

@@ -17,6 +17,9 @@ namespace ORT一键报告.Services
         public bool Inserted { get; set; }
         public bool Uploaded { get; set; }
         public string Message { get; set; } = string.Empty;
+        /// <summary>eLab 找到多条无法自动区分、需要用户点选具体报告记录</summary>
+        public bool ElabAmbiguous { get; set; }
+        public List<OrtReportRecord> ElabCandidates { get; set; } = new();
     }
 
     /// <summary>
@@ -29,6 +32,7 @@ namespace ORT一键报告.Services
         private readonly Logger _logger = LogManager.GetCurrentClassLogger();
         private readonly DatabaseService _db;
         private readonly SapService _sap;
+        private readonly IPermissionService _permission;
         private readonly OrtRegistrationService _registration;
         private readonly OrtUploadService _upload;
         private readonly OrtReportStatusService _status;
@@ -37,6 +41,7 @@ namespace ORT一键报告.Services
         {
             _db = db ?? throw new ArgumentNullException(nameof(db));
             _sap = sap ?? throw new ArgumentNullException(nameof(sap));
+            _permission = permission;
             _registration = new OrtRegistrationService(sap, permission);
             _upload = new OrtUploadService(sap);
             _status = new OrtReportStatusService(db, sap);
@@ -56,6 +61,73 @@ namespace ORT一键报告.Services
 
         public List<Plan> LoadPlans() => _db.FreeSql.Select<Plan>().ToList();
         public List<Requisition> LoadRequisitions() => _db.FreeSql.Select<Requisition>().ToList();
+
+        /// <summary>
+        /// 保存人工指定的领退配对（null/0 = 清除人工指定，回到自动评分）。保存后持久化在计划表，
+        /// 重新扫描/导入/刷新不会覆盖；同一条领退允许被多条计划共用。
+        /// </summary>
+        public bool SaveManualRequisition(long planId, long? requisitionId, out string error)
+        {
+            error = string.Empty;
+            Plan plan = _db.FreeSql.Select<Plan>().Where(p => p.Id == planId).ToOne();
+            if (plan == null)
+            {
+                error = "计划记录已不存在";
+                return false;
+            }
+            long? value = requisitionId.HasValue && requisitionId.Value > 0 ? requisitionId : null;
+            if (value.HasValue)
+            {
+                Requisition req = _db.FreeSql.Select<Requisition>().Where(r => r.Id == value.Value).ToOne();
+                if (req == null)
+                {
+                    error = "所选领退记录已不存在";
+                    return false;
+                }
+                if (!OrtPlanPairRules.SameText(plan.ModelName, req.ModelName))
+                {
+                    error = $"领退 {req.RequisitionNo} 的机种（{req.ModelName}）与计划机种（{plan.ModelName}）不一致，不能配对";
+                    return false;
+                }
+            }
+            string user = _permission?.CurrentUser ?? "";
+            DateTime now = DateTime.Now;
+            _db.FreeSql.Update<Plan>()
+                .Set(p => p.ManualRequisitionId, value)
+                .Set(p => p.UpdatedAt, now)
+                .Set(p => p.UpdatedBy, user)
+                .Where(p => p.Id == planId)
+                .ExecuteAffrows();
+            _logger.Info($"计划 {plan.JobNo} 人工领退配对改为：{(value.HasValue ? value.Value.ToString() : "（清除，自动配对）")}，操作者 {user}");
+            return true;
+        }
+
+        /// <summary>保存人工指定的 eLab 记录 ROWID（空 = 清除，回到自动匹配）。</summary>
+        public bool SaveManualElabRow(long planId, string rowId, out string error)
+        {
+            error = string.Empty;
+            Plan plan = _db.FreeSql.Select<Plan>().Where(p => p.Id == planId).ToOne();
+            if (plan == null)
+            {
+                error = "计划记录已不存在";
+                return false;
+            }
+            string value = (rowId ?? "").Trim();
+            if (value.Length > 64)
+            {
+                error = "eLab 记录 ROWID 过长";
+                return false;
+            }
+            string user = _permission?.CurrentUser ?? "";
+            _db.FreeSql.Update<Plan>()
+                .Set(p => p.ManualElabRowId, value.Length == 0 ? null : value)
+                .Set(p => p.UpdatedAt, DateTime.Now)
+                .Set(p => p.UpdatedBy, user)
+                .Where(p => p.Id == planId)
+                .ExecuteAffrows();
+            _logger.Info($"计划 {plan.JobNo} 人工指定 eLab ROWID 改为：{(value.Length == 0 ? "（清除，自动匹配）" : value)}，操作者 {user}");
+            return true;
+        }
 
         /* ###############################  第一步  ################################ */
 
@@ -94,11 +166,13 @@ namespace ORT一键报告.Services
                 {
                     return new List<OrtAutoPlanRow>();
                 }
+                Dictionary<long, OrtPlanPairingResult> pairings = OrtPlanPairing.ResolveAll(allPlans, allReqs);
                 var result = new List<OrtAutoPlanRow>();
                 foreach (Plan plan in selected)
                 {
                     var modelRows = elabRows.Where(r => OrtPlanPairRules.SameText(r.PartNo, plan.ModelName)).ToList();
-                    result.Add(BuildPlanRow(plan, allPlans, allReqs, modelRows, settings));
+                    pairings.TryGetValue(plan.Id, out OrtPlanPairingResult cached);
+                    result.Add(BuildPlanRow(plan, allPlans, allReqs, modelRows, settings, cached));
                 }
                 return result;
             }
@@ -111,7 +185,8 @@ namespace ORT一键报告.Services
         }
 
         private static OrtAutoPlanRow BuildPlanRow(Plan plan, IReadOnlyList<Plan> allPlans,
-            IReadOnlyList<Requisition> allReqs, IReadOnlyList<OrtReportRecord> elabRows, SapSettings settings)
+            IReadOnlyList<Requisition> allReqs, IReadOnlyList<OrtReportRecord> elabRows, SapSettings settings,
+            OrtPlanPairingResult cachedPairing = null)
         {
             var row = new OrtAutoPlanRow
             {
@@ -125,24 +200,16 @@ namespace ORT一键报告.Services
                 StartDate = OrtPlanPairRules.DateKey(plan.StartDate),
                 TestUser = (settings?.OrtTestUser ?? "").Trim()
             };
-            List<Requisition> reqs = OrtPlanPairRules.RequisitionsForPlan(plan, allReqs);
-            if (reqs.Count == 0)
+            OrtPlanPairingResult pairing = cachedPairing ?? OrtPlanPairing.Resolve(plan, allPlans, allReqs);
+            if (!pairing.IsResolved)
             {
-                return SkipPlan(row, "未找到对应领退记录");
+                return SkipPlan(row, pairing.Reason + "（可在计划表右键「领退配对…」人工指定）");
             }
-            if (reqs.Count > 1)
-            {
-                return SkipPlan(row, $"配对到 {reqs.Count} 条领退记录，无法唯一确定");
-            }
-            Requisition req = reqs[0];
+            Requisition req = pairing.Requisition;
             row.RequisitionId = req.Id;
             row.RequisitionNo = (req.RequisitionNo ?? "").Trim();
             row.WorkOrder = (req.WorkOrder ?? "").Trim();
             row.Barcode = OrtPlanPairRules.FirstLine(req.SN);
-            if (OrtPlanPairRules.PlansForRequisition(req, allPlans).Count != 1)
-            {
-                return SkipPlan(row, "一条领退对应多条计划");
-            }
             if (string.IsNullOrWhiteSpace(row.Model)) return SkipPlan(row, "计划没有机种");
             if (string.IsNullOrWhiteSpace(row.StartDate)) return SkipPlan(row, "计划没有开始日期");
             if (string.IsNullOrWhiteSpace(row.TestProject)) return SkipPlan(row, "计划没有测试项目");
@@ -150,23 +217,24 @@ namespace ORT一键报告.Services
             if (string.IsNullOrWhiteSpace(row.TestUser)) return SkipPlan(row, "未设置预设测试人员");
             if (string.IsNullOrWhiteSpace(row.Barcode)) return SkipPlan(row, "领退记录没有 S/N（外控条码）");
 
-            List<OrtReportRecord> strong = OrtElabMatchRules.StrongMatches(elabRows, req);
-            if (strong.Count == 1)
+            int tolerance = OrtStartDateRules.NormalizeGraceDays(settings?.OrtPlanStartToleranceDays ?? 0);
+            OrtElabResolution existing = OrtElabMatchRules.ResolveForPlan(plan, req, elabRows, tolerance);
+            if (existing.Record != null)
             {
-                OrtReportRecord existing = strong[0];
+                OrtReportRecord found = existing.Record;
                 row.Status = "已存在";
-                row.Message = $"eLab 已有记录（ROWID {existing.RowId}）";
-                row.ElabRowId = existing.RowId;
-                row.ElabMoNo = existing.MoNo;
-                row.ElabBarCode = existing.BarCode;
-                row.ElabFileName = existing.FileName;
-                row.ElabFilePath = existing.FilePath;
+                row.Message = $"eLab 已有记录（{existing.Basis}，ROWID {found.RowId}）";
+                row.ElabRowId = found.RowId;
+                row.ElabMoNo = found.MoNo;
+                row.ElabBarCode = found.BarCode;
+                row.ElabFileName = found.FileName;
+                row.ElabFilePath = found.FilePath;
                 row.CanInsert = false;
                 return row;
             }
-            if (strong.Count > 1)
+            if (existing.Candidates.Count > 1)
             {
-                return SkipPlan(row, $"eLab 按工令+条码匹配到 {strong.Count} 条记录，无法唯一确定");
+                return SkipPlan(row, existing.Note + "；请在计划表右键「指定 eLab 报告…」选定");
             }
             row.Status = "待新增";
             row.CanInsert = true;
@@ -206,11 +274,9 @@ namespace ORT一键报告.Services
                 Requisition req = allReqs.FirstOrDefault(r => r.Id == row.RequisitionId);
                 if (plan == null) return FailPlan(row, "计划记录已不存在");
                 if (req == null) return FailPlan(row, "领退记录已不存在");
-                List<Requisition> pairs = OrtPlanPairRules.RequisitionsForPlan(plan, allReqs);
-                if (pairs.Count != 1 || pairs[0].Id != req.Id)
-                    return FailPlan(row, "计划↔领退配对已变化或不唯一，请重新预览");
-                if (OrtPlanPairRules.PlansForRequisition(req, allPlans).Count != 1)
-                    return FailPlan(row, "一条领退对应多条计划，不能自动新增");
+                OrtPlanPairingResult pairing = OrtPlanPairing.Resolve(plan, allPlans, allReqs);
+                if (!pairing.IsResolved || pairing.Requisition.Id != req.Id)
+                    return FailPlan(row, "计划↔领退配对已变化或不明确，请重新预览或指定领退记录");
                 if (string.IsNullOrWhiteSpace(plan.TestItem)) return FailPlan(row, "计划没有测试项目");
                 if (string.IsNullOrWhiteSpace(plan.SampleSize)) return FailPlan(row, "计划没有样品数");
                 string sn = OrtPlanPairRules.FirstLine(req.SN);
@@ -572,9 +638,9 @@ namespace ORT一键报告.Services
                     outcome.Message = "未设置预设上传人员，请先在 ORT 上传预设里填写";
                     return outcome;
                 }
-                if (plan == null || req == null)
+                if (plan == null)
                 {
-                    outcome.Message = "未找到对应计划或领退记录";
+                    outcome.Message = "未找到对应计划记录";
                     return outcome;
                 }
                 if (link == null || string.IsNullOrWhiteSpace(link.ReportDir) || !Directory.Exists(link.ReportDir))
@@ -591,17 +657,21 @@ namespace ORT一键报告.Services
                 List<Plan> allPlans = LoadPlans();
                 List<Requisition> allReqs = LoadRequisitions();
                 Plan dbPlan = allPlans.FirstOrDefault(p => p.Id == plan.Id);
-                Requisition dbReq = allReqs.FirstOrDefault(r => r.Id == req.Id);
-                if (dbPlan == null || dbReq == null)
+                if (dbPlan == null)
                 {
-                    outcome.Message = "计划或领退记录已不存在";
+                    outcome.Message = "计划记录已不存在";
                     return outcome;
                 }
-                List<Requisition> pairs = OrtPlanPairRules.RequisitionsForPlan(dbPlan, allReqs);
-                if (pairs.Count != 1 || pairs[0].Id != dbReq.Id
-                    || OrtPlanPairRules.PlansForRequisition(dbReq, allPlans).Count != 1)
+                OrtPlanPairingResult pairing = OrtPlanPairing.Resolve(dbPlan, allPlans, allReqs);
+                if (!pairing.IsResolved)
                 {
-                    outcome.Message = "计划↔领退配对不唯一，不能静默执行";
+                    outcome.Message = pairing.Reason;
+                    return outcome;
+                }
+                Requisition dbReq = pairing.Requisition;
+                if (req != null && req.Id != dbReq.Id)
+                {
+                    outcome.Message = $"传入的领退 {req.RequisitionNo} 与当前配对 {dbReq.RequisitionNo} 不一致，请重新确认领退记录";
                     return outcome;
                 }
                 if (string.IsNullOrWhiteSpace(dbPlan.TestItem) || string.IsNullOrWhiteSpace(dbPlan.SampleSize)
@@ -613,16 +683,25 @@ namespace ORT一键报告.Services
 
                 // 先查 eLab：已有同报告且共享文件存在就直接成功（不重复检查打包）。
                 string sn = OrtPlanPairRules.FirstLine(dbReq.SN);
-                List<OrtReportRecord> existingRows = _sap.QueryElabRecords(dbPlan.ModelName, "", "", "", sn, "",
+                List<OrtReportRecord> existingRows = _sap.QueryElabRecords(dbPlan.ModelName, "", "", "", sn, "", 
                     "00000000", "99999999", false, 5000);
-                List<OrtReportRecord> strong = OrtElabMatchRules.StrongMatches(existingRows, dbReq)
-                    .Where(r => OrtPlanPairRules.SameText(r.PartNo, dbPlan.ModelName)).ToList();
-                if (strong.Count > 1)
+                int planGraceDays = OrtStartDateRules.NormalizeGraceDays(settings.OrtPlanStartToleranceDays);
+                OrtElabResolution existingResolution = OrtElabMatchRules.ResolveForPlan(
+                    dbPlan, dbReq, existingRows, planGraceDays);
+                if (existingResolution.Record == null && existingResolution.Candidates.Count > 1)
                 {
-                    outcome.Message = "eLab 按工令+条码命中多条记录，不能自动执行";
+                    outcome.ElabAmbiguous = true;
+                    outcome.ElabCandidates = existingResolution.Candidates;
+                    outcome.Message = existingResolution.Note + "；请选择对应的 eLab 报告";
                     return outcome;
                 }
-                OrtReportRecord existing = strong.Count == 1 ? strong[0] : null;
+                if (existingResolution.Record == null && !string.IsNullOrWhiteSpace(plan.ManualElabRowId)
+                    && !string.IsNullOrWhiteSpace(existingResolution.Note))
+                {
+                    outcome.Message = existingResolution.Note;
+                    return outcome;
+                }
+                OrtReportRecord existing = existingResolution.Record;
 
                 // 检查/打包报告，并做写库前的预检（机种、开始日期、共享、目标冲突）。
                 string packageOutDir = OrtReportCheckService.ResolvePackageOutDir(settings);
@@ -635,7 +714,6 @@ namespace ORT一键报告.Services
                     outcome.Message = $"报告打包目录不可用：{packageOutDir}（{ex.Message}）";
                     return outcome;
                 }
-                int planGraceDays = OrtStartDateRules.NormalizeGraceDays(settings.OrtPlanStartToleranceDays);
                 OrtReportCheckOptions options = new()
                 {
                     OutDir = packageOutDir,

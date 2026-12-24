@@ -15,7 +15,7 @@
     <MapFileExtensions>true</MapFileExtensions>
     <PublisherName>Lucas Li%28AcBel ORT%29</PublisherName>
     <ApplicationRevision>0</ApplicationRevision>
-    <ApplicationVersion>0.6.23.9</ApplicationVersion>
+    <ApplicationVersion>0.6.24.0</ApplicationVersion>
     <UseApplicationTrust>false</UseApplicationTrust>
     <CreateDesktopShortcut>true</CreateDesktopShortcut>
     <PublishWizardCompleted>true</PublishWizardCompleted>
@@ -190,6 +190,7 @@
     <Compile Include="Services\OrtReportStatusService.cs" />
     <Compile Include="Services\OrtReportFileLocator.cs" />
     <Compile Include="Models\OrtAutoUpload.cs" />
+    <Compile Include="Models\OrtPlanPairing.cs" />
     <Compile Include="Utils\MessageBoxEx.cs" />
     <Compile Include="Models\RequisitionDispositionKind.cs" />
     <Compile Include="Services\ReportTemplateService.cs" />
@@ -333,6 +334,12 @@
     </Compile>
     <Compile Include="Plans\Views\WindowOrtUploadSettings.xaml.cs">
       <DependentUpon>WindowOrtUploadSettings.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\WindowOrtPlanPairing.xaml.cs">
+      <DependentUpon>WindowOrtPlanPairing.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Plans\Views\WindowOrtElabRecordPicker.xaml.cs">
+      <DependentUpon>WindowOrtElabRecordPicker.xaml</DependentUpon>
     </Compile>
     <Compile Include="Plans\Views\WindowOrtReportCompletion.xaml.cs">
       <DependentUpon>WindowOrtReportCompletion.xaml</DependentUpon>
@@ -747,6 +754,14 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Plans\Views\WindowOrtUploadSettings.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Plans\Views\WindowOrtPlanPairing.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Plans\Views\WindowOrtElabRecordPicker.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

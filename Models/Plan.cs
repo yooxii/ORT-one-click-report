@@ -246,6 +246,29 @@ namespace ORT一键报告.Models
             set => SetProperty(ref _ortRegisteredAt, value);
         }
 
+        private long? _manualRequisitionId;
+        /// <summary>
+        /// 人工指定的领退记录 Id（优先于自动配对，重新扫描/刷新不会覆盖；为空时自动配对）。
+        /// 同一条领退可被多条计划共用，所以存计划这一侧即可。
+        /// </summary>
+        [Column(IsNullable = true)]
+        public long? ManualRequisitionId
+        {
+            get => _manualRequisitionId;
+            set => SetProperty(ref _manualRequisitionId, value);
+        }
+
+        private string _manualElabRowId;
+        /// <summary>
+        /// 人工指定的 eLab 报告记录 ROWID（自动匹配不到唯一报告时由用户选定；为空时自动匹配）。
+        /// </summary>
+        [Column(StringLength = 64, IsNullable = true)]
+        public string ManualElabRowId
+        {
+            get => _manualElabRowId;
+            set => SetProperty(ref _manualElabRowId, value);
+        }
+
         private bool _registerOrtOnSave;
         /// <summary>
         /// 「同时登记 SAP和BAP 测试记录（ORT）」的勾选状态：只在内存里传，不落库

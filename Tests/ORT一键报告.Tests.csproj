@@ -86,6 +86,7 @@
     <Compile Include="MultiSortAndUploadSettingsTests.cs" />
     <Compile Include="OrtReportCacheAndEmiTests.cs" />
     <Compile Include="OqcAndReportStatusFilterTests.cs" />
+    <Compile Include="OrtPlanPairingTests.cs" />
     <Compile Include="ElabStatusJobFallbackTests.cs" />
     <Compile Include="OrtStartDateRulesTests.cs" />
     <Compile Include="ReportFolderBindingTests.cs" />
